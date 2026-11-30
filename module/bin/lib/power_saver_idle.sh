@@ -227,14 +227,21 @@ qsc_ps_native_wait() {
 				_park_seg=300
 			_park_left=$secs
 			rc=124
-			while [ "$_park_left" -gt 0 ] 2>/dev/null; do
+			_ran=0
+			# 至少跑一轮：secs=0（自测瞬时 wait）也必须调到 qscd
+			while [ "$_ran" = "0" ] || [ "$_park_left" -gt 0 ] 2>/dev/null; do
 				_this=$_park_seg
-				[ "$_park_left" -lt "$_this" ] 2>/dev/null && _this=$_park_left
+				if [ "$_park_left" -le 0 ] 2>/dev/null; then
+					_this=0
+				elif [ "$_park_left" -lt "$_this" ] 2>/dev/null; then
+					_this=$_park_left
+				fi
 				# shellcheck disable=SC2086
 				qsc_ps_native_exec "$_this" "$BINDIR/qscd" watch --max "$_this" --floor "$floor" \
 					--stop "${QSC_PS_STOP:-80}" --near "${QSC_PS_NEAR:-3}" \
 					--temp-stop 999 $wake_args > /dev/null 2>"$error_file"
 				rc="$?"
+				_ran=1
 				[ "$rc" -eq 0 ] 2>/dev/null && break
 				# 无 XP 分段超时：已插电则当成功叫醒
 				if [ "$_xp_edge" != "1" ] && [ "$rc" -eq 124 ] 2>/dev/null &&
@@ -243,6 +250,7 @@ qsc_ps_native_wait() {
 					QSC_PS_NATIVE_WAKE=plug_poll
 					break
 				fi
+				[ "$_park_left" -le 0 ] 2>/dev/null && break
 				_park_left=$((_park_left - _this))
 				[ "$rc" -ne 124 ] 2>/dev/null && break
 				# 有 XP 或非驻停：不继续分段

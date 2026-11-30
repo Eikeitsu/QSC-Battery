@@ -441,7 +441,15 @@ impl PowerState {
     pub(crate) fn read(root: &str) -> Self {
         let base = format!("{root}/sys/class/power_supply");
 
-        for name in ["usb", "qc_usb", "ac", "dc", "wireless", "charger", "main-charger"] {
+        for name in [
+            "usb",
+            "qc_usb",
+            "ac",
+            "dc",
+            "wireless",
+            "charger",
+            "main-charger",
+        ] {
             if read_int(&format!("{base}/{name}/online")) == Some(1) {
                 // Discharging + online：需 VBUS/MCA 旁证（与 shell online_corroborated 对齐）
                 if Self::looks_discharging(&base) {
@@ -499,12 +507,20 @@ impl PowerState {
 
         // 类型/VBUS 不能单信：需另有端口
         if Self::type_live(&base) {
-            let any_port = ["usb", "qc_usb", "ac", "dc", "wireless", "charger", "main-charger"]
-                .into_iter()
-                .any(|n| {
-                    read_int(&format!("{base}/{n}/online")) == Some(1)
-                        || read_int(&format!("{base}/{n}/present")) == Some(1)
-                });
+            let any_port = [
+                "usb",
+                "qc_usb",
+                "ac",
+                "dc",
+                "wireless",
+                "charger",
+                "main-charger",
+            ]
+            .into_iter()
+            .any(|n| {
+                read_int(&format!("{base}/{n}/online")) == Some(1)
+                    || read_int(&format!("{base}/{n}/present")) == Some(1)
+            });
             if any_port || Self::vbus_live(&base) {
                 return Self { plugged: true };
             }
