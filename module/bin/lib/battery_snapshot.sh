@@ -85,8 +85,11 @@ qsc_battery_snapshot_read() {
 			case "$_snap_uv" in
 				""|*[!0-9]*) ;;
 				*)
-					if [ "$_snap_uv" -gt 3000000 ] 2>/dev/null ||
-						{ [ "$_snap_uv" -ge 3000 ] 2>/dev/null && [ "$_snap_uv" -le 20000 ] 2>/dev/null; }; then
+					if [ "$_snap_uv" -gt 3000000 ] 2>/dev/null; then
+						QSC_BATTERY_POWERED="powered: true"
+					elif [ "$_snap_uv" -ge 3000 ] 2>/dev/null &&
+						[ "$_snap_uv" -le 20000 ] 2>/dev/null &&
+						{ [ "$_snap_uo" = "1" ] || [ "$_snap_up" = "1" ]; }; then
 						QSC_BATTERY_POWERED="powered: true"
 					fi
 					;;

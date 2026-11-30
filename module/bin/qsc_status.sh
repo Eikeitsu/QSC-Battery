@@ -43,8 +43,10 @@ _qsc_status_print_snapshot() {
 				case "$_uv" in
 					""|*[!0-9]*) ;;
 					*)
-						if [ "$_uv" -gt 3000000 ] 2>/dev/null ||
-							{ [ "$_uv" -ge 3000 ] 2>/dev/null && [ "$_uv" -le 20000 ] 2>/dev/null; }; then
+						if [ "$_uv" -gt 3000000 ] 2>/dev/null; then
+							_pl=1
+						elif [ "$_uv" -ge 3000 ] 2>/dev/null &&
+							[ "$_uv" -le 20000 ] 2>/dev/null; then
 							_pl=1
 						fi
 						;;

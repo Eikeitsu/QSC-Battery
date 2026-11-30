@@ -37,17 +37,24 @@ qsc_ps_looks_discharging() {
 }
 
 # USB VBUS 约 >3V（µV 或 mV）
-# µV：>3_000_000；mV：3_000..20_000（3V..20V）。
-# Pixel 7a 未插电 usb/voltage_now≈25000（噪声 µV）——旧阈值 <100000 会当成 25V 假插电。
+# µV：>3_000_000 直接信；mV(3k..20k) 仅当 usb present/online=1（避免 18000/25000 噪声假插电）。
 qsc_ps_vbus_live() {
-	local v
+	local v _uo _up
 	qsc_ps_read "$PSDIR/usb/voltage_now" || return 1
 	v="$QSC_PS_VAL"
 	case "$v" in
 		""|*[!0-9]*) return 1 ;;
 	esac
-	if [ "$v" -gt 3000000 ] 2>/dev/null || \
-		{ [ "$v" -ge 3000 ] 2>/dev/null && [ "$v" -le 20000 ] 2>/dev/null; }; then
+	if [ "$v" -gt 3000000 ] 2>/dev/null; then
+		return 0
+	fi
+	# mV 口径：无端口旁证不认（Pixel/K90U 未插电噪声常落在此区间）
+	if [ "$v" -ge 3000 ] 2>/dev/null && [ "$v" -le 20000 ] 2>/dev/null; then
+		_uo=""
+		_up=""
+		qsc_ps_read "$PSDIR/usb/online" && _uo="$QSC_PS_VAL"
+		qsc_ps_read "$PSDIR/usb/present" && _up="$QSC_PS_VAL"
+		[ "$_uo" = "1" ] || [ "$_up" = "1" ] || return 1
 		return 0
 	fi
 	return 1

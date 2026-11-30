@@ -22,7 +22,7 @@ qsc_note_unplug_edge() {
 }
 
 qsc_charger_really_gone() {
-	local p v now last _has_side
+	local p v now last _has_side _uo _up
 	# K90U：MCA 适配器信号仍有效 = 线还在（online 常为 0）
 	if type qsc_ps_mca_adapter_live >/dev/null 2>&1 && qsc_ps_mca_adapter_live; then
 		qsc_log_once unplug_sig debug "MCA real_type/power_max 有效，判定充电器仍在"
@@ -97,11 +97,18 @@ qsc_charger_really_gone() {
 	case "$v" in
 		""|*[!0-9]*) ;;
 		*)
-			# µV>3V，或 mV 3..20V；Pixel 未插电噪声≈25000 不得当 25V
-			if [ "$v" -gt 3000000 ] 2>/dev/null || \
-				{ [ "$v" -ge 3000 ] 2>/dev/null && [ "$v" -le 20000 ] 2>/dev/null; }; then
+			# µV>3V 直接信；mV 3..20V 需 present/online（与 qsc_ps_vbus_live 对齐）
+			if [ "$v" -gt 3000000 ] 2>/dev/null; then
 				qsc_log_once unplug_sig debug "usb/voltage_now=$v，判定充电器仍在"
 				return 1
+			fi
+			if [ "$v" -ge 3000 ] 2>/dev/null && [ "$v" -le 20000 ] 2>/dev/null; then
+				_uo="$(cat "$PSDIR/usb/online" 2>/dev/null | tr -d ' \r\n')"
+				_up="$(cat "$PSDIR/usb/present" 2>/dev/null | tr -d ' \r\n')"
+				if [ "$_uo" = "1" ] || [ "$_up" = "1" ]; then
+					qsc_log_once unplug_sig debug "usb/voltage_now=$v 且端口在，判定充电器仍在"
+					return 1
+				fi
 			fi
 			;;
 	esac

@@ -337,15 +337,35 @@ impl PowerState {
     fn vbus_live(base: &str) -> bool {
         match read_int(&format!("{base}/usb/voltage_now")) {
             Some(v) if v > 3_000_000 => true,
-            Some(v) if v > 3_000 && v < 100_000 => true,
+            // mV 3..20V：仅当 present/online=1（拒 18000/25000 噪声假插电）
+            Some(v) if (3_000..=20_000).contains(&v) => {
+                read_int(&format!("{base}/usb/online")) == Some(1)
+                    || read_int(&format!("{base}/usb/present")) == Some(1)
+            }
             _ => false,
         }
     }
 
     fn type_live(base: &str) -> bool {
+        // usb_type 方括号选型：Pixel 插电 [DCP]，未插电 [Unknown]
+        if let Some(value) = read_text(&format!("{base}/usb/usb_type")) {
+            if value.contains("[Unknown]")
+                || value.contains("[UNKNOWN]")
+                || value.contains("[None]")
+                || value.contains("[NONE]")
+            {
+                // fall through to real_type/type
+            } else if value.contains('[') && value.contains(']') {
+                return true;
+            }
+        }
         for path in [format!("{base}/usb/real_type"), format!("{base}/usb/type")] {
             if let Some(value) = read_text(&path) {
-                if !matches!(value.as_str(), "" | "Unknown" | "UNKNOWN" | "None" | "NONE") {
+                // 裸 USB 在 Pixel 上插拔不变，不当证据
+                if !matches!(
+                    value.as_str(),
+                    "" | "Unknown" | "UNKNOWN" | "None" | "NONE" | "USB"
+                ) {
                     return true;
                 }
             }
@@ -421,16 +441,42 @@ impl PowerState {
     pub(crate) fn read(root: &str) -> Self {
         let base = format!("{root}/sys/class/power_supply");
 
-        for name in ["usb", "qc_usb", "ac", "dc", "wireless", "charger"] {
+        for name in ["usb", "qc_usb", "ac", "dc", "wireless", "charger", "main-charger"] {
             if read_int(&format!("{base}/{name}/online")) == Some(1) {
+                // Discharging + online：需 VBUS/MCA 旁证（与 shell online_corroborated 对齐）
+                if Self::looks_discharging(&base) {
+                    if Self::vbus_live(&base) || Self::device_is_mca(root) {
+                        return Self { plugged: true };
+                    }
+                    continue;
+                }
                 return Self { plugged: true };
             }
         }
         if read_int(&format!("{base}/battery/charger_online")) == Some(1) {
             return Self { plugged: true };
         }
+        // UCSI / Pixel TCPM
+        if let Ok(entries) = std::fs::read_dir(&base) {
+            for ent in entries.flatten() {
+                let name = ent.file_name().to_string_lossy().to_string();
+                if !(name.starts_with("ucsi") || name.starts_with("tcpm")) {
+                    continue;
+                }
+                let online = ent.path().join("online");
+                if read_int(&online.to_string_lossy()) == Some(1) {
+                    if Self::looks_discharging(&base) {
+                        if Self::vbus_live(&base) || Self::device_is_mca(root) {
+                            return Self { plugged: true };
+                        }
+                        continue;
+                    }
+                    return Self { plugged: true };
+                }
+            }
+        }
 
-        for name in ["usb", "qc_usb", "wireless", "ac"] {
+        for name in ["usb", "qc_usb", "wireless", "ac", "main-charger"] {
             if read_int(&format!("{base}/{name}/present")) == Some(1) {
                 if Self::vbus_live(&base) || Self::type_live(&base) {
                     return Self { plugged: true };
@@ -451,8 +497,17 @@ impl PowerState {
             }
         }
 
+        // 类型/VBUS 不能单信：需另有端口
         if Self::type_live(&base) {
-            return Self { plugged: true };
+            let any_port = ["usb", "qc_usb", "ac", "dc", "wireless", "charger", "main-charger"]
+                .into_iter()
+                .any(|n| {
+                    read_int(&format!("{base}/{n}/online")) == Some(1)
+                        || read_int(&format!("{base}/{n}/present")) == Some(1)
+                });
+            if any_port || Self::vbus_live(&base) {
+                return Self { plugged: true };
+            }
         }
         if Self::vbus_live(&base) {
             return Self { plugged: true };

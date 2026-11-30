@@ -123,7 +123,7 @@ export const cases = [
   },
 
   {
-    // Pixel 7a 未插电：usb/type 恒 USB，voltage_now≈25000 噪声；旧 mV 上限 100000 会假插电
+    // Pixel 7a 未插电：usb/type 恒 USB，voltage_now≈25000 噪声；旧 mV 上限会假插电
     name: "Pixel 未插电噪声 VBUS=25000 + sticky type=USB → 不停充",
     sysfs: {
       "battery/capacity": "95",
@@ -137,6 +137,28 @@ export const cases = [
       "usb/usb_type": "[Unknown] SDP CDP DCP",
       "main-charger/online": "0",
       "main-charger/present": "0",
+    },
+    config: { ...FAST, power_stop: "80", power_start: "75", temperature_switch: "0" },
+    node: { initial: "0", stop: "1", start: "0" },
+    expect: {
+      node: "0",
+      files: { power_switch: false },
+      descIncludes: "未充电",
+    },
+  },
+
+  {
+    // K90U 未插电噪声 VBUS≈18000µV + present=0：不得当 18V 假插电
+    name: "未插电 VBUS=18000 无端口 → 不停充",
+    sysfs: {
+      "battery/capacity": "95",
+      "battery/status": "Discharging",
+      "battery/temp": COOL,
+      "battery/current_now": "-500000",
+      "usb/online": "0",
+      "usb/present": "0",
+      "usb/voltage_now": "18000",
+      "usb/type": "Unknown",
     },
     config: { ...FAST, power_stop: "80", power_start: "75", temperature_switch: "0" },
     node: { initial: "0", stop: "1", start: "0" },

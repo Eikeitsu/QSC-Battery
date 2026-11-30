@@ -626,10 +626,17 @@ mod tests {
     }
 
     #[test]
-    fn power_state_accepts_type_and_vbus_signals() {
-        let type_root = fake_sysfs(&[("usb/type", "USB_PD")]);
+    fn power_state_accepts_type_with_port() {
+        let type_root = fake_sysfs(&[("usb/type", "USB_PD"), ("usb/present", "1")]);
         assert!(PowerState::read(type_root.to_str().unwrap()).plugged);
         std::fs::remove_dir_all(&type_root).ok();
+    }
+
+    #[test]
+    fn power_state_rejects_sticky_usb_type_alone() {
+        let root = fake_sysfs(&[("usb/type", "USB"), ("usb/voltage_now", "25000")]);
+        assert!(!PowerState::read(root.to_str().unwrap()).plugged);
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
@@ -638,7 +645,7 @@ mod tests {
         assert!(PowerState::read(microvolt.to_str().unwrap()).plugged);
         std::fs::remove_dir_all(&microvolt).ok();
 
-        let millivolt = fake_sysfs(&[("usb/voltage_now", "5000")]);
+        let millivolt = fake_sysfs(&[("usb/voltage_now", "5000"), ("usb/present", "1")]);
         assert!(PowerState::read(millivolt.to_str().unwrap()).plugged);
         std::fs::remove_dir_all(&millivolt).ok();
     }

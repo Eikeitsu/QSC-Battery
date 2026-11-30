@@ -165,14 +165,17 @@ impl Thresholds {
         if snapshot.plugged != plugged_at_start {
             return Some("plug_changed");
         }
-        if let (Some(stop), Some(level)) = (self.stop, snapshot.level) {
-            if level >= stop - self.near {
-                return Some("near_level");
+        // 电量/温度阈值仅在「当前判为插电」时叫醒，避免未插电 DeepPark 被高电量误醒
+        if snapshot.plugged {
+            if let (Some(stop), Some(level)) = (self.stop, snapshot.level) {
+                if level >= stop - self.near {
+                    return Some("near_level");
+                }
             }
-        }
-        if let (Some(ts), Some(temp)) = (self.temp_stop, snapshot.temp) {
-            if temp >= ts - 3 {
-                return Some("near_temp");
+            if let (Some(ts), Some(temp)) = (self.temp_stop, snapshot.temp) {
+                if temp >= ts - 3 {
+                    return Some("near_temp");
+                }
             }
         }
         None

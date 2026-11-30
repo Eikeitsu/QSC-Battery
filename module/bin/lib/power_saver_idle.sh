@@ -212,14 +212,52 @@ qsc_ps_native_wait() {
 				$wake_args > /dev/null 2>"$error_file"
 			rc="$?"
 		else
-			# shellcheck disable=SC2086
-			qsc_ps_native_exec "$secs" "$BINDIR/qscd" watch --max "$secs" --floor "$floor" \
-				--temp-stop 999 $wake_args > /dev/null 2>"$error_file"
-			rc="$?"
+			# 未插电 DeepPark：
+			# - 有 XP：一次长等（uevent / wake-file / 插电短脉冲），不轮询打断 Doze
+			# - 无 XP：分段≤300s + 段间查插电（兜底，避免盲睡 3600s 漏停充）
+			_xp_edge=0
+			type qsc_ps_xp_event_ok >/dev/null 2>&1 && qsc_ps_xp_event_ok && _xp_edge=1
+			_park_seg=$secs
+			case "${QSC_PS_MODE:-}" in
+				deep|screen_off)
+					[ "$_xp_edge" = "1" ] || _park_seg=300
+					;;
+			esac
+			[ "${QSC_PS_PARK_ACTIVE:-0}" = "1" ] && [ "$_xp_edge" != "1" ] &&
+				_park_seg=300
+			_park_left=$secs
+			rc=124
+			while [ "$_park_left" -gt 0 ] 2>/dev/null; do
+				_this=$_park_seg
+				[ "$_park_left" -lt "$_this" ] 2>/dev/null && _this=$_park_left
+				# shellcheck disable=SC2086
+				qsc_ps_native_exec "$_this" "$BINDIR/qscd" watch --max "$_this" --floor "$floor" \
+					--stop "${QSC_PS_STOP:-80}" --near "${QSC_PS_NEAR:-3}" \
+					--temp-stop 999 $wake_args > /dev/null 2>"$error_file"
+				rc="$?"
+				[ "$rc" -eq 0 ] 2>/dev/null && break
+				# 无 XP 分段超时：已插电则当成功叫醒
+				if [ "$_xp_edge" != "1" ] && [ "$rc" -eq 124 ] 2>/dev/null &&
+					type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged; then
+					rc=0
+					QSC_PS_NATIVE_WAKE=plug_poll
+					break
+				fi
+				_park_left=$((_park_left - _this))
+				[ "$rc" -ne 124 ] 2>/dev/null && break
+				# 有 XP 或非驻停：不继续分段
+				[ "$_xp_edge" = "1" ] && break
+				case "${QSC_PS_MODE:-}" in
+					deep|screen_off) ;;
+					*)
+						[ "${QSC_PS_PARK_ACTIVE:-0}" = "1" ] || break
+						;;
+				esac
+			done
 		fi
 	else
-		# C 版只有 wait-event（无法过滤）。未插电若照用，效果同上：电池噪声
-		# 整夜唤醒。改为直接走外层 sleep（含拔线迟滞残留 power_switch）。
+		# C 版只有 wait-event（无法过滤）。未插电：fallback
+		# （有 XP 靠边沿；无 XP 驻停时分段查插电）
 		if ! qsc_ps_plugged; then
 			QSC_PS_NATIVE_MODE=sleep-idle
 			QSC_PS_NATIVE_ERROR=idle_no_watch
@@ -227,7 +265,7 @@ qsc_ps_native_wait() {
 			type qsc_runtime_trace >/dev/null 2>&1 &&
 				qsc_runtime_trace "H3" "native_wait_enter" "$QSC_PS_NATIVE_MODE:$secs:$floor"
 			# endregion
-			sleep "$secs"
+			qsc_ps_fallback_sleep "$secs"
 			rc=0
 			rm -f "$error_file" 2>/dev/null
 			# region agent log
@@ -308,6 +346,13 @@ qsc_ps_xp_plug_fresh() {
 	now="$(date +%s 2>/dev/null || echo 0)"
 	case "$mt:$now" in *[!0-9:]*) return 1 ;; esac
 	[ "$mt" -gt 0 ] 2>/dev/null && [ "$((now - mt))" -le 20 ] 2>/dev/null
+}
+
+# 深睡可否纯事件驱动：XP 已注入且未软关（否则走分段查插电兜底）
+qsc_ps_xp_event_ok() {
+	[ -f /data/system/qsc_xp_off ] && return 1
+	type qsc_fg_xp_injected >/dev/null 2>&1 || return 1
+	qsc_fg_xp_injected
 }
 
 # 读 Doze 事实 → QSC_PS_XP_DOZE=idle|active，QSC_PS_XP_DOZE_AGE
@@ -480,14 +525,30 @@ qsc_ps_wait_race_viewer() {
 }
 
 # qscd 不可用时的睡眠：武装 XP / 简介边沿 / 插拔·亮灭屏·Doze 事实均可短片打断
-# 无 XP：整段 sleep（充电仍靠 loop 间隔发现插拔）
+# 有 XP：纯边沿；无 XP 驻停：分段查插电（兜底，避免盲睡漏停充）
 qsc_ps_fallback_sleep() {
-	local secs="${1:-3}" left chunk=3 _xp=0
+	local secs="${1:-3}" left chunk=3 _xp=0 _park=0
 	case "$secs" in ""|*[!0-9]*) secs=3 ;; esac
 	if qsc_ps_xp_viewer_pending; then
 		return 0
 	fi
+	case "${QSC_PS_MODE:-}" in
+		deep|screen_off) _park=1 ;;
+	esac
+	[ "${QSC_PS_PARK_ACTIVE:-0}" = "1" ] && _park=1
 	if [ -f /data/system/qsc_xp_off ]; then
+		# 软关 XP：驻停仍分段查插电
+		if [ "$_park" = "1" ] && [ "$secs" -gt 60 ] 2>/dev/null; then
+			left=$secs
+			while [ "$left" -gt 0 ] 2>/dev/null; do
+				chunk=90
+				[ "$left" -lt "$chunk" ] 2>/dev/null && chunk=$left
+				sleep "$chunk"
+				left=$((left - chunk))
+				type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged && return 0
+			done
+			return 0
+		fi
 		sleep "$secs"
 		return 0
 	fi
@@ -501,9 +562,9 @@ qsc_ps_fallback_sleep() {
 		qsc_desc_viewing_active; then
 		_desc_wake=1
 	fi
-	# 无 XP：不轮询事实文件
+	# 无 XP 且非驻停：整段睡（日用靠 loop 间隔）
 	if [ "$_xp" != "1" ] && [ "$_desc_wake" != "1" ] &&
-		[ ! -f /data/system/qsc_xp_arm ]; then
+		[ ! -f /data/system/qsc_xp_arm ] && [ "$_park" != "1" ]; then
 		sleep "$secs"
 		return 0
 	fi
@@ -514,10 +575,16 @@ qsc_ps_fallback_sleep() {
 			qsc_ps_xp_consume_eval_edges || true
 		return 0
 	fi
-	# no_wake：仍允许简介与插拔事实，不写 armed wake
+	# 驻停无 XP：分段查插电
+	if [ "$_park" = "1" ] && [ "$_xp" != "1" ] &&
+		type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged; then
+		return 0
+	fi
 	left=$secs
 	while [ "$left" -gt 0 ] 2>/dev/null; do
 		chunk=30
+		# 无 XP 驻停：90s 查一次；有 XP 仍用较长片，靠边沿打断
+		[ "$_park" = "1" ] && [ "$_xp" != "1" ] && chunk=90
 		[ "$_desc_wake" = "1" ] && chunk=5
 		[ -f /data/system/qsc_xp_arm ] && [ "$chunk" -gt 15 ] 2>/dev/null && chunk=15
 		[ "$left" -lt "$chunk" ] 2>/dev/null && chunk=$left
@@ -528,6 +595,11 @@ qsc_ps_fallback_sleep() {
 			rm -f /data/system/qsc_xp_wake 2>/dev/null || true
 			type qsc_ps_xp_consume_eval_edges >/dev/null 2>&1 &&
 				qsc_ps_xp_consume_eval_edges || true
+			return 0
+		fi
+		if [ "$_park" = "1" ] && [ "$_xp" != "1" ] &&
+			type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged; then
+			qsc_dbg "fallback_sleep：无 XP 驻停检测到插电，提前结束睡眠"
 			return 0
 		fi
 	done

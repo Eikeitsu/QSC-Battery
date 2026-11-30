@@ -73,6 +73,7 @@ class QscXposedModule : XposedModule() {
     private var enterStableRunnable: Runnable? = null
     private var leaveStableRunnable: Runnable? = null
     private var fgStableRunnable: Runnable? = null
+    private var plugWakeUnlockRunnable: Runnable? = null
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
         if (!param.isSystemServer) {
@@ -813,9 +814,38 @@ class QscXposedModule : XposedModule() {
         val reason = if (plugged) "plug" else "unplug"
         // 事实总线始终写（供 Magisk / qscd wake-file）；不依赖 arm
         writePlugFact(reason)
+        // 插电边沿：短脉冲内核 wakelock，把 DeepPark/Doze 冻住的 Magisk 服务叫醒去停充
+        if (plugged) {
+            pulseKernelWakeLock(PLUG_WAKELOCK_TAG, PLUG_WAKELOCK_HOLD_MS)
+        }
         // 武装 wake 仅在 qscd 降级路径打断 sleep；尊重 no_wake
         if (!File(XpPrefs.NO_WAKE_PATH).isFile && isArmedCached()) {
             writeWake(reason)
+        }
+    }
+
+    /**
+     * system_server 写 /sys/power/wake_lock 短持锁，避免深睡服务冻住错过插电停充。
+     * 持锁约 [PLUG_WAKELOCK_HOLD_MS] 后自动 unlock；失败静默（无 XP 权限时不崩）。
+     */
+    private fun pulseKernelWakeLock(tag: String, holdMs: Long) {
+        if (File(XpPrefs.NO_WAKE_PATH).isFile) return
+        val lock = File("/sys/power/wake_lock")
+        val unlock = File("/sys/power/wake_unlock")
+        if (!lock.canWrite() && !lock.exists()) return
+        runCatching {
+            FileOutputStream(lock, false).use { it.write("$tag\n".toByteArray()) }
+            plugWakeUnlockRunnable?.let { fgHandler.removeCallbacks(it) }
+            val r = Runnable {
+                runCatching {
+                    FileOutputStream(unlock, false).use { it.write("$tag\n".toByteArray()) }
+                }
+            }
+            plugWakeUnlockRunnable = r
+            fgHandler.postDelayed(r, holdMs.coerceIn(500L, 15_000L))
+            if (isVerbose()) xpLog(Log.DEBUG, "pulse wake_lock $tag ${holdMs}ms")
+        }.onFailure {
+            if (isVerbose()) xpLog(Log.DEBUG, "pulse wake_lock skip: ${it.message}")
         }
     }
 
@@ -1041,7 +1071,13 @@ class QscXposedModule : XposedModule() {
             "/sys/class/power_supply/ac/online",
             "/sys/class/power_supply/wireless/online",
             "/sys/class/power_supply/dc/online",
+            "/sys/class/power_supply/main-charger/online",
+            "/sys/class/power_supply/battery/charger_online",
         )
+
+        /** 插电边沿短持锁：叫醒 DeepPark 中的 Magisk 主循环 */
+        private const val PLUG_WAKELOCK_TAG = "qsc_xp_plug"
+        private const val PLUG_WAKELOCK_HOLD_MS = 5_000L
 
         /** 与 module/bin/lib/manager_viewers.sh 内置表保持同步（冷启动尚无 pkgs 文件时也能命中） */
         private val BUILTIN_MANAGER_PKGS = setOf(
