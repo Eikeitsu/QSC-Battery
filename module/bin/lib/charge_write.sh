@@ -106,10 +106,12 @@ qsc_load_user_switches() {
 
 # 策略/温控类节点：不是可靠供电开关，自动扫描与盲写一律跳过（用户显式 power_switch 仍可用）
 # night_charging / cool_mode / batt_protect
+# 注意：charge_control_end_threshold 是 Linux/QCOM 标准停充 ABI（写 N%=停充点，0=关闭），
+# 荣耀 Win 等机无 classic enable/suspend 时靠它；勿与 charge_control_limit（电流档）混为一谈。
 qsc_is_policy_switch_node() {
 	case "$1" in
 		*night_charging*|*cool_mode*|*batt_protect*|*smart_charging*|*adapter_cc_mode*|\
-		*step_charging*|*restrict_chg*|*restricted_charging*|*charge_control_end*|\
+		*step_charging*|*restrict_chg*|*restricted_charging*|\
 		*charge_control_start*|*charge_control_limit*|*thermal_input*)
 			return 0
 			;;

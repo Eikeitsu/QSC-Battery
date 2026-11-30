@@ -41,13 +41,14 @@ qsc_is_plugged() {
 }
 
 # 跳过电流墙类「伪开关」，避免测试时乱改限流
+# charge_control_end_threshold 允许测（荣耀/QCOM 标准停充点）；limit/start 仍跳过
 qsc_switch_entry_safe() {
 	local entry="$1"
 	case "$entry" in
 		*constant_charge_current*|*input_current_max*|*charge_current*|*fast_charge*|*current_max*)
 			return 1
 			;;
-		*charge_type*|*charge_control_end*|*charger_limit,*)
+		*charge_type*|*charge_control_limit*|*charge_control_start*|*charger_limit,*)
 			return 1
 			;;
 	esac

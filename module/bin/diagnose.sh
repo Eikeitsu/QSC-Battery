@@ -167,6 +167,12 @@ for node in \
   "/sys/class/power_supply/battery/charge_behaviour" \
   "/sys/class/power_supply/battery/charge_control_limit" \
   "/sys/class/power_supply/battery/charge_control_limit_max" \
+  "/sys/class/power_supply/battery/charge_control_end_threshold" \
+  "/sys/class/power_supply/battery/charge_control_start_threshold" \
+  "/sys/class/power_supply/bk_battery/charge_control_end_threshold" \
+  "/sys/class/power_supply/bk_battery/charge_control_start_threshold" \
+  "/sys/class/power_supply/usb/input_current_limit" \
+  "/sys/class/power_supply/USB/input_current_limit" \
   "/sys/class/power_supply/bms/charging_enabled" \
   "/sys/class/power_supply/charger/charge_disable" \
   "/sys/class/qcom-battery/charging_enabled" \

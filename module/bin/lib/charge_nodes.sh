@@ -47,7 +47,10 @@ QSC_FALLBACK_SWITCHES="\
 /sys/devices/platform/google,charger/charge_disable,start=0,stop=1 \
 /sys/devices/platform/google,charger/charge_stop_level,start=100,stop=1 \
 /sys/devices/platform/charger/bypass_charger,start=0,stop=1 \
+/sys/class/power_supply/bk_battery/charge_control_end_threshold,start=0,stop=1 \
+/sys/class/power_supply/battery/charge_control_end_threshold,start=0,stop=1 \
 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend,start=0,stop=1 \
+/sys/devices/platform/soc/soc:pmic-glink/soc:pmic-glink:battery-charger/force_charger_suspend,start=0,stop=1 \
 /sys/class/power_supply/battery/charge_behaviour,start=auto,stop=inhibit-charge \
 /sys/class/oplus_chg/battery/mmi_charging_enable,start=1,stop=0 \
 /sys/devices/virtual/oplus_chg/battery/mmi_charging_enable,start=1,stop=0 \
@@ -84,6 +87,7 @@ QSC_LAST_RESORT_SWITCHES="\
 /sys/class/power_supply/battery/current_max,start=3000000,stop=0 \
 /sys/class/power_supply/battery/input_current_max,start=3000000,stop=0 \
 /sys/class/power_supply/battery/fast_charge_current_max,start=3000000,stop=0 \
+/sys/class/power_supply/usb/input_current_limit,start=3000000,stop=0 \
 /sys/class/power_supply/usb/input_suspend,start=0,stop=1 \
 /sys/class/power_supply/qc_usb/input_suspend,start=0,stop=1 \
 /sys/class/power_supply/dc/input_suspend,start=0,stop=1 \

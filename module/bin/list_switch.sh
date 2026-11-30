@@ -109,6 +109,9 @@ find /sys/devices/virtual/oplus_chg/ -maxdepth 3 -type f -iname "*charging_enabl
 # 机型 ABI：内核 power_supply charge_behaviour（auto / inhibit-charge）
 find /sys/class/power_supply/*/ -maxdepth 1 -type f -iname "charge_behaviour" 2>/dev/null \
 	| sed -n 's/$/,start=auto,stop=inhibit-charge/g;p' >>"$LIST_SWITCH"
+# 荣耀 / QCOM pmic-glink：charge_control_end_threshold（写 N%=停充点，0=关闭；立即停充用 1）
+find /sys/class/power_supply/*/ -maxdepth 1 -type f -iname "charge_control_end_threshold" 2>/dev/null \
+	| sed -n 's/$/,start=0,stop=1/g;p' >>"$LIST_SWITCH"
 find /sys/kernel/nubia_charge/ -maxdepth 1 -type f -iname "charger_bypass" 2>/dev/null \
 	| sed -n 's/$/,start=off,stop=on/g;p' >>"$LIST_SWITCH"
 find /sys/kernel/debug/google_charger/ -maxdepth 1 -type f \( \
@@ -205,7 +208,10 @@ cat >>"$LIST_SWITCH" << 'EOF'
 /sys/devices/platform/google,charger/charge_disable,start=0,stop=1
 /sys/devices/platform/google,charger/charge_stop_level,start=100,stop=1
 /sys/devices/platform/charger/bypass_charger,start=0,stop=1
+/sys/class/power_supply/bk_battery/charge_control_end_threshold,start=0,stop=1
+/sys/class/power_supply/battery/charge_control_end_threshold,start=0,stop=1
 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend,start=0,stop=1
+/sys/devices/platform/soc/soc:pmic-glink/soc:pmic-glink:battery-charger/force_charger_suspend,start=0,stop=1
 /sys/class/power_supply/battery/charge_behaviour,start=auto,stop=inhibit-charge
 /sys/class/oplus_chg/battery/mmi_charging_enable,start=1,stop=0
 /sys/devices/virtual/oplus_chg/battery/mmi_charging_enable,start=1,stop=0
