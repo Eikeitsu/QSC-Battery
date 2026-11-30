@@ -1,8 +1,8 @@
 {
-  "version": "2026.11.30.ci.17",
-  "versionCode": 2026112622,
-  "rustVersion": "2026.11.30.ci.17",
-  "rustVersionCode": 2026112622,
+  "version": "2026.11.30.ci.18",
+  "versionCode": 2026112625,
+  "rustVersion": "2026.11.30.ci.18",
+  "rustVersionCode": 2026112625,
   "cVersion": "2026.10.09.ci.12",
   "cVersionCode": 2026100805,
   "channel": "ci",
