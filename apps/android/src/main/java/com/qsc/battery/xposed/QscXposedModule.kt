@@ -1091,6 +1091,7 @@ class QscXposedModule : XposedModule() {
             "com.sukisu.ultra",
             "org.bakasu.bakasu",
             "com.resukisu.resukisu",
+            "me.yuki.fina",
             "me.bmax.apatch",
             "me.garfieldhan.apatch.next",
             "me.yuki.folk",
