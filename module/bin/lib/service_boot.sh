@@ -216,6 +216,20 @@ else
 	qsc_detect_and_write_profile > /dev/null 2>&1 || true
 	qsc_log warn "缺少 detect_device.sh，使用内置机型探测"
 fi
+# 机型资料：用户已同意则本 versionCode 尝试上报一次（失败静默）
+if type qsc_device_report_maybe_auto >/dev/null 2>&1; then
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh -c '
+			. "$1/bin/common.sh" 2>/dev/null
+			qsc_device_report_maybe_auto
+		' sh "$MODDIR" </dev/null >/dev/null 2>&1 &
+	else
+		(
+			. "$MODDIR/bin/common.sh" 2>/dev/null
+			qsc_device_report_maybe_auto
+		) </dev/null >/dev/null 2>&1 &
+	fi
+fi
 rm -f "$DATADIR/now_c"
 rm -f "$DATADIR/history_last_lv"
 # 启动清理：临时/调试类文件可清；充放电历史与事件线保留。

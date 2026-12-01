@@ -52,6 +52,8 @@ fun MoreScreen(
     val vm: MoreViewModel = viewModel(factory = factory)
     val ui by vm.ui.collectAsStateWithLifecycle()
     var tileSheet by remember { mutableStateOf(false) }
+    var consentDialog by remember { mutableStateOf(false) }
+    var pendingReportKind by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect { vm.refreshMeta() }
 
@@ -139,6 +141,50 @@ fun MoreScreen(
                 )
             }
 
+            ChargeSection(title = "机型资料库") {
+                ChargeToggleRow(
+                    title = "同意上报机型资料",
+                    checked = ui.reportConsent,
+                    summary = "仅型号/代号/系统与充电节点摘要；同意后安装或更新可自动上报一次",
+                    onCheckedChange = { on ->
+                        if (on && !ui.reportConsent) {
+                            consentDialog = true
+                            pendingReportKind = null
+                        } else {
+                            vm.setReportConsent(on) { _, msg -> snackbar.showSnackbar(msg) }
+                        }
+                    },
+                )
+                ChargeDivider()
+                ChargeListRow(
+                    title = if (ui.reportBusy) "提交中…" else "提交本机适配",
+                    summary = "需已测出 preferred；创建 GitHub Issue（排重）",
+                    onClick = {
+                        if (!ui.reportBusy) {
+                            vm.submitDeviceReport("device-adapt") {
+                                snackbar.showSnackbar(it)
+                            }
+                        }
+                    },
+                )
+                ChargeDivider()
+                ChargeListRow(
+                    title = if (ui.reportBusy) "提交中…" else "上报本机资料",
+                    summary = "不含完整诊断；用于建资料库，本期不自动改停充",
+                    onClick = {
+                        if (ui.reportBusy) return@ChargeListRow
+                        if (!ui.reportConsent) {
+                            pendingReportKind = "device-report"
+                            consentDialog = true
+                        } else {
+                            vm.submitDeviceReport("device-report") {
+                                snackbar.showSnackbar(it)
+                            }
+                        }
+                    },
+                )
+            }
+
             ChargeSection(title = "排障") {
                 ChargeToggleRow(
                     title = "详细调试日志",
@@ -196,6 +242,47 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    if (consentDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                consentDialog = false
+                pendingReportKind = null
+            },
+            title = { Text("帮助完善机型资料库") },
+            text = {
+                Text("仅上传型号/代号/系统与充电节点摘要，不含账号。同意后可在安装或更新后自动上报一次。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        consentDialog = false
+                        val kind = pendingReportKind
+                        pendingReportKind = null
+                        vm.setReportConsent(true) { ok, msg ->
+                            if (!ok) {
+                                snackbar.showSnackbar(msg)
+                                return@setReportConsent
+                            }
+                            if (kind != null) {
+                                vm.submitDeviceReport(kind) { snackbar.showSnackbar(it) }
+                            } else {
+                                snackbar.showSnackbar(msg)
+                            }
+                        }
+                    },
+                ) { Text("同意") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        consentDialog = false
+                        pendingReportKind = null
+                    },
+                ) { Text("取消") }
+            },
+        )
     }
 
     if (tileSheet) {

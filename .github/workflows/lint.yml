@@ -72,6 +72,9 @@ jobs:
       - name: Hot update and release contracts
         run: npm run test:hot-update && npm run test:stamp-ci && npm run test:version-code && npm run test:release-version && node tooling/scripts/check-frozen-contracts.mjs
 
+      - name: Device-db index / dedupe
+        run: node tooling/scripts/check-device-db.mjs
+
   rust:
     name: Rust (fmt / clippy / test)
     runs-on: ubuntu-latest

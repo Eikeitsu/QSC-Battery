@@ -18,6 +18,8 @@ data class MoreUiState(
     val xpStatus: XpRuntime.Status? = null,
     val debugOn: Boolean = false,
     val exporting: Boolean = false,
+    val reportConsent: Boolean = false,
+    val reportBusy: Boolean = false,
 )
 
 class MoreViewModel(
@@ -33,6 +35,7 @@ class MoreViewModel(
             val snap = checker.snapshot(st.modulePresent, container.root)
             val xp = XpRuntime.probe(container.appContext, container.root)
             val debugOn = container.root.exists(ModulePaths.DEBUG_ON)
+            val consent = container.deviceReportRepository.isConsented()
             val hint = buildString {
                 append(if (snap.root == PermStatus.Ok) "Root ✓  " else "Root ✗  ")
                 append(if (snap.modulePresent) "模块 ✓  " else "模块 ✗  ")
@@ -47,7 +50,42 @@ class MoreViewModel(
                     },
                 )
             }
-            _ui.update { it.copy(permHint = hint, xpStatus = xp, debugOn = debugOn) }
+            _ui.update {
+                it.copy(
+                    permHint = hint,
+                    xpStatus = xp,
+                    debugOn = debugOn,
+                    reportConsent = consent,
+                )
+            }
+        }
+    }
+
+    fun setReportConsent(
+        on: Boolean,
+        onResult: suspend (ok: Boolean, message: String) -> Unit = { _, _ -> },
+    ) {
+        viewModelScope.launch {
+            val ok = container.deviceReportRepository.setConsent(on)
+            if (ok) {
+                _ui.update { it.copy(reportConsent = on) }
+                onResult(true, if (on) "已同意上报机型资料" else "已关闭自动上报")
+            } else {
+                onResult(false, "无法写入同意标记")
+            }
+        }
+    }
+
+    fun submitDeviceReport(kind: String, onResult: suspend (String) -> Unit) {
+        if (_ui.value.reportBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(reportBusy = true) }
+            val result = container.deviceReportRepository.submit(kind)
+            _ui.update { it.copy(reportBusy = false) }
+            result.fold(
+                onSuccess = { onResult(it) },
+                onFailure = { onResult(it.message ?: "提交失败") },
+            )
         }
     }
 

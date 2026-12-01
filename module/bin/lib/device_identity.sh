@@ -1,0 +1,90 @@
+#!/system/bin/sh
+# 机型身份字段：诊断头 / meta / 资料库上报共用
+
+qsc_prop() {
+	getprop "$1" 2>/dev/null | tr -d '\r'
+}
+
+# 市场名：多厂商兜底
+qsc_device_marketname() {
+	local v
+	for v in \
+		"$(qsc_prop ro.product.marketname)" \
+		"$(qsc_prop ro.product.odm.marketname)" \
+		"$(qsc_prop ro.vendor.product.marketname)" \
+		"$(qsc_prop ro.oppo.market.name)" \
+		"$(qsc_prop ro.vendor.oplus.market.name)"
+	do
+		[ -n "$v" ] && { printf '%s' "$v"; return 0; }
+	done
+	printf '%s' "$(qsc_prop ro.product.model)"
+}
+
+# 打印人类可读诊断头（无尾部分隔线）
+qsc_device_identity_print_header() {
+	local market model device brand manu release sdk display incr fp board plat soc
+	market="$(qsc_device_marketname)"
+	model="$(qsc_prop ro.product.model)"
+	device="$(qsc_prop ro.product.device)"
+	brand="$(qsc_prop ro.product.brand)"
+	manu="$(qsc_prop ro.product.manufacturer)"
+	release="$(qsc_prop ro.build.version.release)"
+	sdk="$(qsc_prop ro.build.version.sdk)"
+	display="$(qsc_prop ro.build.display.id)"
+	incr="$(qsc_prop ro.build.version.incremental)"
+	fp="$(qsc_prop ro.build.fingerprint)"
+	board="$(qsc_prop ro.product.board)"
+	plat="$(qsc_prop ro.board.platform)"
+	soc="$(qsc_prop ro.soc.model)"
+	# fingerprint 过长时截断展示（完整值留给 key=value meta）
+	case "$fp" in
+		????????????????????????????????????????*)
+			fp="$(printf '%s' "$fp" | cut -c1-96)…"
+			;;
+	esac
+	echo "机型名称: ${market:-?}"
+	echo "机型型号: ${model:-?}"
+	echo "机型代号: ${device:-?}"
+	echo "品牌/厂商: ${brand:-?}/${manu:-?}"
+	echo "系统: Android ${release:-?} (SDK ${sdk:-?}) display=${display:-?} incremental=${incr:-?}"
+	echo "指纹: ${fp:-?}"
+	echo "芯片: ${board:-?} / ${plat:-?}"
+	echo "SOC: ${soc:-?}"
+	echo "内核: $(uname -r 2>/dev/null)"
+	_mi="$(qsc_prop ro.mi.os.version.incremental)"
+	[ -z "$_mi" ] && _mi="$(qsc_prop ro.mi.os.version)"
+	[ -n "$_mi" ] && echo "HyperOS/MIUI: $_mi"
+}
+
+# key=value 块（bugreport meta / 上报）
+qsc_device_identity_print_kv() {
+	echo "marketname=$(qsc_device_marketname)"
+	echo "model=$(qsc_prop ro.product.model)"
+	echo "device=$(qsc_prop ro.product.device)"
+	echo "brand=$(qsc_prop ro.product.brand)"
+	echo "manufacturer=$(qsc_prop ro.product.manufacturer)"
+	echo "release=$(qsc_prop ro.build.version.release)"
+	echo "sdk=$(qsc_prop ro.build.version.sdk)"
+	echo "display_id=$(qsc_prop ro.build.display.id)"
+	echo "incremental=$(qsc_prop ro.build.version.incremental)"
+	echo "fingerprint=$(qsc_prop ro.build.fingerprint)"
+	echo "board=$(qsc_prop ro.product.board)"
+	echo "platform=$(qsc_prop ro.board.platform)"
+	echo "soc=$(qsc_prop ro.soc.model)"
+}
+
+# 目录/文件名安全片段
+qsc_device_sanitize_id() {
+	printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-64
+}
+
+# fingerprint 短摘要（12 hex 风格：取 sha 不可用时用截断）
+qsc_device_fp_short() {
+	local fp
+	fp="$(qsc_prop ro.build.fingerprint)"
+	if command -v sha256sum >/dev/null 2>&1 && [ -n "$fp" ]; then
+		printf '%s' "$fp" | sha256sum 2>/dev/null | awk '{print substr($1,1,12)}'
+		return 0
+	fi
+	printf '%s' "$fp" | tr -c 'A-Za-z0-9' '' | cut -c1-12
+}

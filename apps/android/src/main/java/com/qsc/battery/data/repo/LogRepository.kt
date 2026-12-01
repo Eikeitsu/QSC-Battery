@@ -205,11 +205,17 @@ class LogRepository(
             appendLine(
                 root.exec(
                     """
-                    echo "model=$(getprop ro.product.model 2>/dev/null)"
-                    echo "device=$(getprop ro.product.device 2>/dev/null)"
-                    echo "fingerprint=$(getprop ro.build.fingerprint 2>/dev/null)"
-                    echo "sdk=$(getprop ro.build.version.sdk 2>/dev/null)"
-                    echo "release=$(getprop ro.build.version.release 2>/dev/null)"
+                    MODDIR='${ModulePaths.MODDIR}'
+                    if [ -f "${'$'}MODDIR/bin/lib/device_identity.sh" ]; then
+                      . "${'$'}MODDIR/bin/lib/device_identity.sh"
+                      qsc_device_identity_print_kv
+                    else
+                      echo "model=$(getprop ro.product.model 2>/dev/null)"
+                      echo "device=$(getprop ro.product.device 2>/dev/null)"
+                      echo "fingerprint=$(getprop ro.build.fingerprint 2>/dev/null)"
+                      echo "sdk=$(getprop ro.build.version.sdk 2>/dev/null)"
+                      echo "release=$(getprop ro.build.version.release 2>/dev/null)"
+                    fi
                     echo "magisk=$(magisk -v 2>/dev/null || true)"
                     [ -f '${ModulePaths.POWER_SWITCH_FLAG}' ] && echo power_switch=1 || echo power_switch=0
                     [ -f '${ModulePaths.DEBUG_ON}' ] && echo debug_on=1 || echo debug_on=0

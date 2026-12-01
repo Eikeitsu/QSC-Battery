@@ -1,0 +1,17 @@
+name: 机型适配 / 资料上报
+description: 粘贴 Worker 或客户端生成的 JSON（也可由 APP/WebUI 一键提交自动开 Issue）
+title: "[device-adapt] device/model dedupe_key="
+labels: ["device-adapt"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        推荐直接用 APP / Magisk WebUI 的「提交本机适配」。
+        手工粘贴时请只贴精简 JSON（身份 + preferred + 测开关摘要），不要贴完整 diagnose。
+  - type: textarea
+    id: payload
+    attributes:
+      label: JSON 载荷
+      render: json
+    validations:
+      required: true

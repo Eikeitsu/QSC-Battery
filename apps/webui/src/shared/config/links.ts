@@ -10,6 +10,8 @@ export const LINKS = {
   devicePresets: "https://eikeitsu.github.io/QSC-Battery/device-presets.json",
   devicePresetsRaw:
     "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/device-presets.json",
+  /** 机型资料上报接口 */
+  deviceReportApi: "https://qsc-device-db.eikeitsu.workers.dev/v1/report",
 } as const;
 
 export const DEVICE_PRESETS_URLS = [LINKS.devicePresets, LINKS.devicePresetsRaw] as const;

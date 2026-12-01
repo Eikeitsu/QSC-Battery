@@ -4,6 +4,7 @@ import android.content.Context
 import com.qsc.battery.core.RootBridge
 import com.qsc.battery.data.repo.ConfigRepository
 import com.qsc.battery.data.repo.DaemonRepository
+import com.qsc.battery.data.repo.DeviceReportRepository
 import com.qsc.battery.data.repo.LogRepository
 import com.qsc.battery.data.repo.ModuleInstallRepository
 import com.qsc.battery.data.repo.ProfilesRepository
@@ -27,6 +28,7 @@ class AppContainer(context: Context) {
     val statusRepository = StatusRepository(root)
     val configRepository = ConfigRepository(root)
     val logRepository = LogRepository(appContext, root)
+    val deviceReportRepository = DeviceReportRepository(root)
     val updateRepository = UpdateRepository(appContext, root)
     val moduleInstallRepository = ModuleInstallRepository(appContext, root, updateRepository)
     val daemonRepository = DaemonRepository(root)

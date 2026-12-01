@@ -48,4 +48,16 @@
 3. 仍不行：Action 音量下→音量上写诊断，或执行 `bin/diagnose.sh` / `qsc diagnose`；插电后 Action 音量下→音量下测开关。报告见 `/sdcard/qsc_diagnose.txt`。
 4. 也可在 WebUI「我的」使用机型节点社区预设（导入前注意勿带隐私信息）。
 
+## 贡献机型资料（社区）
+
+APP / Magisk WebUI「机型资料库」可一键提交：
+
+| 操作             | 说明                                                                |
+| :--------------- | :------------------------------------------------------------------ |
+| 同意上报机型资料 | 知情同意后，安装或更新可按 versionCode 自动上报一次精简资料         |
+| 提交本机适配     | 需已测出 `preferred`；开 GitHub Issue（`device-adapt`），维护者入库 |
+| 上报本机资料     | 身份 + 节点摘要，不含完整诊断；开 Issue（`device-report`）          |
+
+提交后由维护者校验、排重并归档到仓库 [`docs/public/device-db/`](https://github.com/Eikeitsu/QSC-Battery/tree/main/docs/public/device-db)。
+
 更多排障见 [常见问题 · 停充与机型](/guide/faq#停充与机型)。

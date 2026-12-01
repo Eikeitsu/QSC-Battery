@@ -16,6 +16,11 @@ import {
   type DevicePreset,
   type RepoPresetCacheMeta,
 } from "@/shared/data/devicePresets";
+import {
+  readDeviceReportConsent,
+  setDeviceReportConsent,
+  submitDeviceReport,
+} from "@/shared/api/deviceReport";
 
 interface CommunitySharePayload {
   v: 1;
@@ -37,6 +42,8 @@ const localPresets = ref<DevicePreset[]>([]);
 const repoPresets = ref<DevicePreset[]>([]);
 const repoMeta = ref<RepoPresetCacheMeta>({});
 const presetNameDraft = ref("");
+const reportConsent = ref(false);
+const reportBusy = ref(false);
 
 function extractModelFromDeviceName(deviceName: string): string {
   const first = String(deviceName || "")
@@ -285,14 +292,86 @@ function sourceLabel(p: DevicePreset): string {
   return "内置兜底";
 }
 
+async function refreshReportConsent() {
+  reportConsent.value = await readDeviceReportConsent();
+}
+
+async function onToggleReportConsent(on: boolean) {
+  const ok = await setDeviceReportConsent(on);
+  if (!ok) {
+    showToast("无法写入同意标记");
+    await refreshReportConsent();
+    return;
+  }
+  reportConsent.value = on;
+  showSuccessToast(on ? "已同意上报机型资料" : "已关闭自动上报");
+}
+
+async function onSubmitReport(kind: "device-report" | "device-adapt") {
+  if (kind === "device-report" && !reportConsent.value) {
+    try {
+      await showConfirmDialog({
+        title: "帮助完善机型资料库",
+        message:
+          "仅上传型号/代号/系统与充电节点摘要，不含账号。同意后可自动在安装或更新后上报一次。",
+      });
+    } catch {
+      return;
+    }
+    await onToggleReportConsent(true);
+  }
+  reportBusy.value = true;
+  try {
+    const r = await submitDeviceReport(kind);
+    if (r.ok) showSuccessToast(r.message);
+    else showToast(r.message);
+  } finally {
+    reportBusy.value = false;
+  }
+}
+
 onMounted(async () => {
   reloadPresetCaches();
   presetNameDraft.value = "";
-  await loadCurrentShareText();
+  await Promise.all([loadCurrentShareText(), refreshReportConsent()]);
 });
 </script>
 
 <template>
+  <SectionHead title="机型资料库" hint="提交到 GitHub Issue，由维护者整理入库" />
+  <ThemedCard>
+    <van-cell center title="同意上报机型资料">
+      <template #right-icon>
+        <van-switch
+          :model-value="reportConsent"
+          size="20px"
+          @update:model-value="onToggleReportConsent"
+        />
+      </template>
+    </van-cell>
+    <div class="actions">
+      <van-button
+        size="small"
+        type="primary"
+        block
+        round
+        :loading="reportBusy"
+        @click="onSubmitReport('device-adapt')"
+      >
+        提交本机适配
+      </van-button>
+      <van-button
+        size="small"
+        block
+        round
+        :loading="reportBusy"
+        @click="onSubmitReport('device-report')"
+      >
+        上报本机资料
+      </van-button>
+    </div>
+  </ThemedCard>
+
   <SectionHead
     title="机型节点分享"
     hint="复制/粘贴 preferred · MCA 档案；可保存为本机预制档"

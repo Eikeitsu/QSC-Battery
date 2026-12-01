@@ -10,3 +10,4 @@ export * from "./batterySnapshot";
 export * from "./statusBundle";
 export * from "./events";
 export * from "./deviceArchive";
+export * from "./deviceReport";

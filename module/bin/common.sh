@@ -52,6 +52,8 @@ fi
 
 . "$LIBDIR/util.sh"
 # keys.sh 由 customize / action 按需 . 引入，不在此加载
+[ -f "$LIBDIR/device_identity.sh" ] && . "$LIBDIR/device_identity.sh"
+[ -f "$LIBDIR/device_report.sh" ] && . "$LIBDIR/device_report.sh"
 . "$LIBDIR/battery_info.sh"
 . "$LIBDIR/profile.sh"
 . "$LIBDIR/charge.sh"

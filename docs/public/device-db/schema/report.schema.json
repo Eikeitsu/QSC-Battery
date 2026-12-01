@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eikeitsu.github.io/QSC-Battery/device-db/schema/report.schema.json",
+  "title": "QSCDeviceReport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "dedupe_key", "identity", "reported_at"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "kind": { "type": "string", "enum": ["device-report", "device-adapt"] },
+    "dedupe_key": { "type": "string", "minLength": 8, "maxLength": 128 },
+    "reported_at": { "type": "string", "minLength": 8 },
+    "app_version": { "type": "string" },
+    "module_version": { "type": "string" },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "device"],
+      "properties": {
+        "marketname": { "type": "string" },
+        "model": { "type": "string", "minLength": 1 },
+        "device": { "type": "string", "minLength": 1 },
+        "brand": { "type": "string" },
+        "manufacturer": { "type": "string" },
+        "release": { "type": "string" },
+        "sdk": { "type": "string" },
+        "display_id": { "type": "string" },
+        "incremental": { "type": "string" },
+        "fingerprint": { "type": "string" },
+        "fp_short": { "type": "string" },
+        "board": { "type": "string" },
+        "platform": { "type": "string" },
+        "soc": { "type": "string" }
+      }
+    },
+    "preferred": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "start": { "type": "string" },
+        "stop": { "type": "string" },
+        "reassert": { "type": "string" }
+      }
+    },
+    "switch_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "before_status": { "type": "string" },
+        "before_ua": { "type": "integer" },
+        "after_status": { "type": "string" },
+        "after_ua": { "type": "integer" },
+        "restored_status": { "type": "string" },
+        "restored_ua": { "type": "integer" },
+        "ok": { "type": "boolean" }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": { "type": "string" },
+      "maxItems": 40
+    },
+    "note": { "type": "string", "maxLength": 500 }
+  }
+}

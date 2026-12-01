@@ -1,0 +1,7 @@
+name = "qsc-device-db"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+GITHUB_REPO = "Eikeitsu/QSC-Battery"
+# GITHUB_TOKEN 用 wrangler secret put，勿写入本文件

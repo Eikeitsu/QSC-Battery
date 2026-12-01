@@ -25,15 +25,23 @@ qsc_diag_line() {
   echo "  $f = ${val:-?} | mode=${perm:-?} writable:$w | $lsline"
 }
 
+# 尽量加载身份库（独立执行 diagnose 时 MODDIR 可能未知）
+_QSC_DIAG_BIN="${0%/*}"
+[ -f "$_QSC_DIAG_BIN/lib/device_identity.sh" ] && . "$_QSC_DIAG_BIN/lib/device_identity.sh"
+
 echo "========================================" > "$OUT"
-echo "QSC 充电控制节点诊断报告 v3" >> "$OUT"
+echo "QSC 充电控制节点诊断报告 v4" >> "$OUT"
 echo "时间: $(date +%F_%T)" >> "$OUT"
-echo "设备: $(getprop ro.product.model)" >> "$OUT"
-echo "芯片: $(getprop ro.product.board) / $(getprop ro.board.platform)" >> "$OUT"
-echo "系统: $(getprop ro.build.version.incremental)" >> "$OUT"
-echo "内核: $(uname -r)" >> "$OUT"
-echo "HyperOS: $(getprop ro.mi.os.version)" >> "$OUT"
-echo "SOC: $(getprop ro.soc.model)" >> "$OUT"
+if type qsc_device_identity_print_header >/dev/null 2>&1; then
+  qsc_device_identity_print_header >> "$OUT"
+else
+  echo "机型型号: $(getprop ro.product.model)" >> "$OUT"
+  echo "机型代号: $(getprop ro.product.device)" >> "$OUT"
+  echo "芯片: $(getprop ro.product.board) / $(getprop ro.board.platform)" >> "$OUT"
+  echo "系统: $(getprop ro.build.version.release) incremental=$(getprop ro.build.version.incremental)" >> "$OUT"
+  echo "内核: $(uname -r)" >> "$OUT"
+  echo "SOC: $(getprop ro.soc.model)" >> "$OUT"
+fi
 echo "说明: writable 按文件模式位判定（非 test -w），root 下更接近真实可写性" >> "$OUT"
 echo "========================================" >> "$OUT"
 
