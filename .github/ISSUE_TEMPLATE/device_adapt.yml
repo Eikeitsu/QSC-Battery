@@ -1,17 +1,65 @@
-name: 机型适配 / 资料上报
-description: 粘贴 Worker 或客户端生成的 JSON（也可由 APP/WebUI 一键提交自动开 Issue）
-title: "[device-adapt] device/model dedupe_key="
+name: 机型适配
+description: 提交本机停充适配（preferred 节点）。提交前请先搜索同机型 Issue，避免重复。
+title: "[device-adapt] device/model "
 labels: ["device-adapt"]
 body:
   - type: markdown
     attributes:
       value: |
-        推荐直接用 APP / Magisk WebUI 的「提交本机适配」。
-        手工粘贴时请只贴精简 JSON（身份 + preferred + 测开关摘要），不要贴完整 diagnose。
+        **推荐**：APP / Magisk WebUI →「提交本机适配」（会走 Worker，并做同机型排重）。
+
+        手工开 Issue 前请先在仓库 Issues 搜索你的 `device` / `model`（例如 `AAP-AN00`），
+        **已有同机型 `device-adapt` Issue 时请直接评论补充，不要再开新单。**
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 已搜索 Issues，确认没有相同 device/model 的 device-adapt
+          required: true
+        - label: 已插电完成「测开关」，并写出 preferred（或等价可用节点）
+          required: true
+        - label: 未粘贴完整 diagnose 原文（只贴精简 JSON / 节点摘要）
+          required: true
+  - type: input
+    id: brand
+    attributes:
+      label: 品牌 / 市场名
+      placeholder: 荣耀 / MagicOS …
+    validations:
+      required: true
+  - type: input
+    id: device_model
+    attributes:
+      label: device / model
+      description: 对应 ro.product.device 与 ro.product.model
+      placeholder: AAP-AN00 / AAP-AN00
+    validations:
+      required: true
+  - type: input
+    id: soc_platform
+    attributes:
+      label: SoC / platform（可选）
+      placeholder: SM8850 / pineapple …
+  - type: textarea
+    id: preferred
+    attributes:
+      label: preferred 开关
+      description: 路径 + start/stop（或测开关输出中的首选行）
+      placeholder: |
+        path=/sys/.../charge_control_end_threshold
+        start=0
+        stop=pct
+    validations:
+      required: true
   - type: textarea
     id: payload
     attributes:
-      label: JSON 载荷
+      label: JSON 载荷（可选，APP/Worker 生成）
+      description: 有则粘贴；与上面字段二选一补全即可
       render: json
-    validations:
-      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 实测说明
+      description: 系统版本、是否可逆、过夜是否回充、特殊节点行为等

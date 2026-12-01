@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 使用文档
+    url: https://eikeitsu.github.io/QSC-Battery/
+    about: 安装、配置与常见问题（提问前请先翻一遍）
+  - name: 讨论 / 闲聊
+    url: https://github.com/Eikeitsu/QSC-Battery/discussions
+    about: 非缺陷、非适配的讨论请走 Discussions（若已开启）

@@ -1,0 +1,28 @@
+name: 机型资料（分析原料）
+description: 仅身份 + 节点摘要，供维护者入库分析；不是远程下发配置。
+title: "[device-report] device/model "
+labels: ["device-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        用于社区机型分析原料归档（仓库根目录 `device-db/`）。  
+        **不要**把完整 diagnose 贴进来。日常更推荐在 APP/WebUI 勾选同意后由模块自动上报。
+  - type: input
+    id: device_model
+    attributes:
+      label: device / model
+      placeholder: AAP-AN00 / AAP-AN00
+    validations:
+      required: true
+  - type: textarea
+    id: payload
+    attributes:
+      label: JSON 载荷
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充说明（可选）
