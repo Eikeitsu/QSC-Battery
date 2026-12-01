@@ -31,6 +31,7 @@ const MANAGER_PACKAGES = [
   "me.yuki.fina",
   "me.bmax.apatch",
   "me.garfieldhan.apatch.next",
+  "me.yuki.aster",
   "me.yuki.folk",
   "com.dergoogler.mmrl",
   "com.dergoogler.mmrl.wx",
