@@ -1,14 +1,74 @@
 # QSC device-db Worker
 
-接收 APP/WebUI/模块的精简 JSON，校验后创建 GitHub Issue（`device-report` / `device-adapt`）。
+| kind            | 行为                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `device-adapt`  | 即时开 GitHub Issue（同机型 / `dedupe_key` 排重）                                             |
+| `device-report` | 入 **KV 队列**（同 `dedupe_key` 覆盖）；满阈值或定时/手动冲刷 → **草稿 PR** 写入 `device-db/` |
 
-## 部署
+## 生产 URL（优先级）
 
-1. `npx wrangler secret put GITHUB_TOKEN`（fine-grained：本仓 `issues:write`）
-2. 可选：`GITHUB_REPO=Eikeitsu/QSC-Battery`（默认见 `wrangler.toml`）
-3. `npx wrangler deploy`
-4. 把 Worker URL 写入模块 `data/device_report_url` 或改 `device_report.sh` 默认值 / WebUI `links.ts`
+1. `https://qsc.angelxyj.dpdns.org/v1/report`
+2. `https://qsc.angelxyj.ds5.net/v1/report`
+3. `https://qsc-device-db.xuxiaomo.workers.dev/v1/report`
 
-## 排重
+| 方法 | 路径         | 说明                                                                        |
+| ---- | ------------ | --------------------------------------------------------------------------- |
+| GET  | `/health`    | 健康检查                                                                    |
+| POST | `/v1/report` | 上报                                                                        |
+| GET  | `/v1/queue`  | 查队列（需 `FLUSH_SECRET`）                                                 |
+| POST | `/v1/flush`  | 手动冲刷开草稿 PR（需 `FLUSH_SECRET`；默认强制，`?force=0` 则仅满阈值才冲） |
 
-请求带 `dedupe_key`。Worker 用 Issue search（标题含该 key）命中则返回 409。
+## 批量草稿 PR 规则
+
+- **数量**：队列 ≥ `BATCH_THRESHOLD`（默认 **25**）时，入队后异步冲刷
+- **时间**：Cron **每周一 00:00 UTC** 强制冲刷（有积压就开/更新 PR）
+- **手动**：`POST /v1/flush` + `Authorization: Bearer <FLUSH_SECRET>`
+- **分支**：固定 `bot/device-db-inbox`（有则追加 commit，无则新建 **draft** PR）
+- **去重**：
+  1. 入队：同 `dedupe_key` 覆盖
+  2. 对照 `main` 与 bot 分支上的 `device-db/index.json`，已存在则出队不写文件
+  3. `device-adapt` 另按 device/model 拒重开 Issue
+
+## 一次性配置
+
+```bash
+cd tooling/device-db-worker
+npm install
+npx wrangler login
+
+# 1) KV
+npx wrangler kv namespace create qsc-device-db-queue
+# 把输出的 id 填进 wrangler.toml → [[kv_namespaces]].id
+
+# 2) Secrets
+npx wrangler secret put GITHUB_TOKEN
+# fine-grained PAT 建议权限：Issues + Contents + Pull requests（本仓）
+npx wrangler secret put FLUSH_SECRET
+# 自拟一串随机口令，仅你冲刷/查队列用
+
+# 3) 部署
+npm run deploy
+```
+
+可选：`wrangler.toml` `[vars]` 里改 `BATCH_THRESHOLD` / `DEVICE_DB_BRANCH` / `GITHUB_REPO`。
+
+### 手动冲刷示例
+
+```bash
+curl -sS -X POST "https://qsc.angelxyj.dpdns.org/v1/flush" \
+  -H "Authorization: Bearer $FLUSH_SECRET"
+
+curl -sS "https://qsc.angelxyj.dpdns.org/v1/queue" \
+  -H "Authorization: Bearer $FLUSH_SECRET"
+```
+
+## Cloudflare 控制台关联本仓库
+
+| 项                  | 值                                   |
+| ------------------- | ------------------------------------ |
+| Root directory      | `tooling/device-db-worker`           |
+| Deploy command      | `npx wrangler deploy`                |
+| Build watch paths   | `tooling/device-db-worker/*`         |
+| Variables / Secrets | `GITHUB_TOKEN`、`FLUSH_SECRET`       |
+| KV                  | 绑定名为 `QUEUE`                     |
+| Triggers → Cron     | `0 0 * * 1`（与 wrangler.toml 一致） |

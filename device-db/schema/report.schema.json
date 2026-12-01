@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://eikeitsu.github.io/QSC-Battery/device-db/schema/report.schema.json",
+  "$id": "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/device-db/schema/report.schema.json",
   "title": "QSCDeviceReport",
   "type": "object",
   "additionalProperties": false,
@@ -41,6 +41,16 @@
         "start": { "type": "string" },
         "stop": { "type": "string" },
         "reassert": { "type": "string" }
+      }
+    },
+    "active": {
+      "type": "object",
+      "description": "本次停充实际生效节点（data/active_switch）",
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "start": { "type": "string" },
+        "stop": { "type": "string" }
       }
     },
     "switch_test": {

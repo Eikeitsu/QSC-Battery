@@ -52,12 +52,13 @@
 
 APP / Magisk WebUI「机型资料库」可一键提交：
 
-| 操作             | 说明                                                                |
-| :--------------- | :------------------------------------------------------------------ |
-| 同意上报机型资料 | 知情同意后，安装或更新可按 versionCode 自动上报一次精简资料         |
-| 提交本机适配     | 需已测出 `preferred`；开 GitHub Issue（`device-adapt`），维护者入库 |
-| 上报本机资料     | 身份 + 节点摘要，不含完整诊断；开 Issue（`device-report`）          |
+| 操作             | 说明                                                                                   |
+| :--------------- | :------------------------------------------------------------------------------------- |
+| 同意上报机型资料 | 知情同意后：安装/更新按 versionCode 上报一次；停充实测正常后再上报一次（标记后不再报） |
+| 提交本机适配     | 需已测出 `preferred`；开 GitHub Issue（`device-adapt`）；同机型已有 Issue 会排重拒重开 |
+| 上报本机资料     | 身份 + 节点摘要入队；满约 25 条或每周一由 Worker 开**草稿 PR** 写入 `device-db/`       |
 
-提交后由维护者校验、排重并归档到仓库 [`docs/public/device-db/`](https://github.com/Eikeitsu/QSC-Battery/tree/main/docs/public/device-db)。
+适配 Issue / 自动资料草稿 PR 审过后归档到 [`device-db/`](https://github.com/Eikeitsu/QSC-Battery/tree/main/device-db)。  
+`docs/public/` 仅放远程下发配置（如预制档），与自动上报原料分开。
 
 更多排障见 [常见问题 · 停充与机型](/guide/faq#停充与机型)。

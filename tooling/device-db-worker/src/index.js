@@ -1,10 +1,21 @@
 /**
- * POST /v1/report  body: QSCDeviceReport JSON
- * Secrets: GITHUB_TOKEN
- * Vars: GITHUB_REPO
+ * QSC device-db Worker
+ *
+ * POST /v1/report
+ *   device-adapt  → 即时开 Issue（同机型排重）
+ *   device-report → 入 KV 队列（同 dedupe_key 覆盖）；满 BATCH_THRESHOLD 或 Cron/手动冲刷 → 草稿 PR
+ *
+ * POST /v1/flush          Authorization: Bearer FLUSH_SECRET
+ * GET  /v1/queue          同上
+ * GET  /health
+ *
+ * Secrets: GITHUB_TOKEN, FLUSH_SECRET
+ * Bindings: QUEUE (KV)
+ * Vars: GITHUB_REPO, BATCH_THRESHOLD, DEVICE_DB_BRANCH, GITHUB_BASE
  */
 
 const PATH_OK = /^\/(sys|proc)\//;
+const UA = "qsc-device-db-worker";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -12,14 +23,38 @@ function json(data, status = 200) {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": "*",
-      "access-control-allow-methods": "POST, OPTIONS",
-      "access-control-allow-headers": "content-type",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "content-type, authorization",
     },
   });
 }
 
 function bad(msg, status = 400) {
   return json({ ok: false, error: msg }, status);
+}
+
+function corsOk() {
+  return json({ ok: true });
+}
+
+function sanitize(s) {
+  return (
+    String(s || "")
+      .replace(/[^A-Za-z0-9._-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 64) || "unknown"
+  );
+}
+
+function shortHash(s) {
+  // FNV-1a 32-bit → hex（Worker 无 node:crypto；足够做文件名短摘要）
+  let h = 0x811c9dc5;
+  const str = String(s || "");
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
 }
 
 function validate(body) {
@@ -33,10 +68,13 @@ function validate(body) {
   }
   const id = body.identity;
   if (!id || !id.model || !id.device) return "identity.model/device required";
-  const path = body.preferred && body.preferred.path;
-  if (path) {
+  for (const [label, path] of [
+    ["preferred.path", body.preferred && body.preferred.path],
+    ["active.path", body.active && body.active.path],
+  ]) {
+    if (!path) continue;
     if (typeof path !== "string" || !PATH_OK.test(path) || path.includes("..")) {
-      return "preferred.path not allowed";
+      return `${label} not allowed`;
     }
   }
   if (Array.isArray(body.candidates)) {
@@ -50,43 +88,72 @@ function validate(body) {
   return null;
 }
 
-async function issueExists(repo, token, dedupeKey) {
-  const q = encodeURIComponent(`repo:${repo} is:issue in:title ${dedupeKey}`);
-  const res = await fetch(`https://api.github.com/search/issues?q=${q}&per_page=1`, {
-    headers: {
-      accept: "application/vnd.github+json",
-      authorization: `Bearer ${token}`,
-      "user-agent": "qsc-device-db-worker",
-    },
+function ghHeaders(token, extra = {}) {
+  return {
+    accept: "application/vnd.github+json",
+    authorization: `Bearer ${token}`,
+    "user-agent": UA,
+    "x-github-api-version": "2022-11-28",
+    ...extra,
+  };
+}
+
+async function ghSearch(repo, token, query) {
+  const q = encodeURIComponent(query);
+  const res = await fetch(`https://api.github.com/search/issues?q=${q}&per_page=5`, {
+    headers: ghHeaders(token),
   });
-  if (!res.ok) return false;
+  if (!res.ok) return { total: 0, items: [] };
   const data = await res.json();
-  return Number(data.total_count || 0) > 0;
+  return { total: Number(data.total_count || 0), items: data.items || [] };
+}
+
+async function issueExistsByDedupe(repo, token, dedupeKey) {
+  const r = await ghSearch(repo, token, `repo:${repo} is:issue in:title ${dedupeKey}`);
+  return r.total > 0;
+}
+
+async function adaptDeviceIssueExists(repo, token, device, model) {
+  const deviceSafe = String(device || "")
+    .replace(/[^\w.-]/g, " ")
+    .trim();
+  const modelSafe = String(model || "")
+    .replace(/[^\w.-]/g, " ")
+    .trim();
+  if (!deviceSafe || !modelSafe) return { exists: false };
+  const needle = `${deviceSafe}/${modelSafe}`;
+  const queries = [
+    `repo:${repo} is:issue label:device-adapt in:title "${needle}"`,
+    `repo:${repo} is:issue in:title "[device-adapt] ${needle}"`,
+  ];
+  for (const q of queries) {
+    const r = await ghSearch(repo, token, q);
+    if (r.total > 0) {
+      const hit = r.items[0] || {};
+      return { exists: true, number: hit.number, html_url: hit.html_url };
+    }
+  }
+  return { exists: false };
 }
 
 async function createIssue(repo, token, body) {
   const id = body.identity || {};
   const title = `[${body.kind}] ${id.device}/${id.model} dedupe_key=${body.dedupe_key}`;
-  const labels = body.kind === "device-adapt" ? ["device-adapt"] : ["device-report"];
+  const labels = ["device-adapt"];
   const md = [
     "<!-- qsc-device-db auto -->",
+    `<!-- device=${id.device} model=${id.model} kind=${body.kind} -->`,
     "```json",
     JSON.stringify(body, null, 2),
     "```",
   ].join("\n");
-  const headers = {
-    accept: "application/vnd.github+json",
-    authorization: `Bearer ${token}`,
-    "content-type": "application/json",
-    "user-agent": "qsc-device-db-worker",
-  };
+  const headers = ghHeaders(token, { "content-type": "application/json" });
   let res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: "POST",
     headers,
     body: JSON.stringify({ title, body: md, labels }),
   });
   let data = await res.json().catch(() => ({}));
-  // 仓库尚未建 label 时降级为无 label
   if (!res.ok && /label/i.test(String(data.message || ""))) {
     res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
       method: "POST",
@@ -95,50 +162,583 @@ async function createIssue(repo, token, body) {
     });
     data = await res.json().catch(() => ({}));
   }
-  if (!res.ok) {
-    throw new Error(data.message || `github ${res.status}`);
-  }
+  if (!res.ok) throw new Error(data.message || `github ${res.status}`);
   return data;
 }
 
-export default {
-  async fetch(request, env) {
-    if (request.method === "OPTIONS") {
-      return json({ ok: true });
-    }
-    const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, service: "qsc-device-db" });
-    }
-    if (request.method !== "POST" || url.pathname !== "/v1/report") {
-      return bad("not found", 404);
-    }
-    const token = env.GITHUB_TOKEN;
-    const repo = env.GITHUB_REPO || "Eikeitsu/QSC-Battery";
-    if (!token) return bad("server misconfigured", 500);
+/* ---------------- KV queue ---------------- */
 
-    let body;
+async function loadMeta(kv) {
+  const raw = await kv.get("meta");
+  if (!raw) return { keys: [], updated_at: null };
+  try {
+    const m = JSON.parse(raw);
+    return {
+      keys: Array.isArray(m.keys) ? m.keys : [],
+      updated_at: m.updated_at || null,
+    };
+  } catch {
+    return { keys: [], updated_at: null };
+  }
+}
+
+async function saveMeta(kv, meta) {
+  await kv.put(
+    "meta",
+    JSON.stringify({
+      keys: meta.keys,
+      updated_at: new Date().toISOString(),
+      count: meta.keys.length,
+    }),
+  );
+}
+
+async function enqueueReport(kv, body) {
+  const key = String(body.dedupe_key);
+  const meta = await loadMeta(kv);
+  const existed = meta.keys.includes(key);
+  await kv.put(`r:${key}`, JSON.stringify(body));
+  if (!existed) meta.keys.push(key);
+  await saveMeta(kv, meta);
+  return { queue_size: meta.keys.length, updated: existed };
+}
+
+async function loadQueuedReports(kv) {
+  const meta = await loadMeta(kv);
+  const reports = [];
+  for (const k of meta.keys) {
+    const raw = await kv.get(`r:${k}`);
+    if (!raw) continue;
     try {
-      body = await request.json();
+      reports.push(JSON.parse(raw));
     } catch {
-      return bad("invalid json");
+      /* skip corrupt */
     }
-    const err = validate(body);
-    if (err) return bad(err);
+  }
+  return { meta, reports };
+}
 
-    try {
-      if (await issueExists(repo, token, String(body.dedupe_key))) {
-        return json({ ok: false, error: "duplicate", dedupe_key: body.dedupe_key }, 409);
+async function removeKeys(kv, keysToRemove) {
+  const set = new Set(keysToRemove);
+  const meta = await loadMeta(kv);
+  for (const k of set) {
+    await kv.delete(`r:${k}`);
+  }
+  meta.keys = meta.keys.filter((k) => !set.has(k));
+  await saveMeta(kv, meta);
+  return meta.keys.length;
+}
+
+/* ---------------- GitHub repo / draft PR ---------------- */
+
+async function ghJson(url, token, init = {}) {
+  const res = await fetch(url, {
+    ...init,
+    headers: ghHeaders(token, {
+      "content-type": "application/json",
+      ...(init.headers || {}),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { res, data };
+}
+
+async function getFileText(repo, token, path, ref) {
+  const url = `https://api.github.com/repos/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`;
+  const { res, data } = await ghJson(url, token);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(data.message || `get ${path} ${res.status}`);
+  if (data.encoding === "base64" && data.content) {
+    return atob(String(data.content).replace(/\n/g, ""));
+  }
+  return null;
+}
+
+async function loadIndexFromRepo(repo, token, ref) {
+  const text = await getFileText(repo, token, "device-db/index.json", ref);
+  if (!text) return { version: 1, updated_at: "", entries: [] };
+  try {
+    const idx = JSON.parse(text);
+    if (!Array.isArray(idx.entries)) idx.entries = [];
+    return idx;
+  } catch {
+    return { version: 1, updated_at: "", entries: [] };
+  }
+}
+
+function reportRelPaths(body) {
+  const id = body.identity || {};
+  const brand = sanitize(id.brand || id.manufacturer || "Unknown");
+  const device = sanitize(id.device);
+  const model = sanitize(id.model);
+  const day = String(body.reported_at || new Date().toISOString()).slice(0, 10);
+  const fp = sanitize(id.fp_short || shortHash(id.fingerprint || ""));
+  const fileName = `${day}_${fp}_${shortHash(body.dedupe_key)}.json`;
+  const reportRel = `device-db/devices/${brand}/${device}/${model}/reports/${fileName}`;
+  const metaRel = `device-db/devices/${brand}/${device}/${model}/meta.json`;
+  return { brand, device, model, reportRel, metaRel, fileName };
+}
+
+function buildMeta(body, prevMeta) {
+  const { brand, device, model } = reportRelPaths(body);
+  const prevCount =
+    prevMeta && typeof prevMeta.sample_count === "number" ? prevMeta.sample_count : 0;
+  return {
+    brand,
+    device,
+    model,
+    marketname: (body.identity && body.identity.marketname) || "",
+    last_seen: body.reported_at || new Date().toISOString(),
+    last_dedupe_key: body.dedupe_key,
+    preferred: body.preferred || null,
+    active: body.active || null,
+    sample_count: prevCount + 1,
+  };
+}
+
+async function ensureDraftPr(repo, token, base, branch) {
+  const q = encodeURIComponent(
+    `repo:${repo} is:pr is:open head:${repo.split("/")[0]}:${branch}`,
+  );
+  const search = await fetch(`https://api.github.com/search/issues?q=${q}&per_page=1`, {
+    headers: ghHeaders(token),
+  });
+  if (search.ok) {
+    const data = await search.json();
+    if (Number(data.total_count || 0) > 0 && data.items && data.items[0]) {
+      return {
+        number: data.items[0].number,
+        html_url: data.items[0].html_url,
+        created: false,
+      };
+    }
+  }
+  // fallback pulls API
+  const { res, data } = await ghJson(
+    `https://api.github.com/repos/${repo}/pulls?state=open&head=${encodeURIComponent(
+      `${repo.split("/")[0]}:${branch}`,
+    )}&base=${encodeURIComponent(base)}`,
+    token,
+  );
+  if (res.ok && Array.isArray(data) && data.length > 0) {
+    return { number: data[0].number, html_url: data[0].html_url, created: false };
+  }
+  const created = await ghJson(`https://api.github.com/repos/${repo}/pulls`, token, {
+    method: "POST",
+    body: JSON.stringify({
+      title: "[device-db-batch] 自动机型资料入库",
+      head: branch,
+      base,
+      draft: true,
+      body: [
+        "<!-- qsc-device-db batch -->",
+        "由 Cloudflare Worker 批量写入 `device-db/` 的**草稿 PR**。",
+        "",
+        "- 来源：知情同意后的 `device-report` 队列",
+        "- 已按 `dedupe_key` 与仓库 `index.json` 排重",
+        "- 请维护者审阅后 Merge；不合适直接 Close",
+        "",
+        "手动冲刷：`POST /v1/flush`（需 `FLUSH_SECRET`）",
+      ].join("\n"),
+    }),
+  });
+  if (!created.res.ok) {
+    throw new Error(created.data.message || `create pull ${created.res.status}`);
+  }
+  return {
+    number: created.data.number,
+    html_url: created.data.html_url,
+    created: true,
+  };
+}
+
+/**
+ * 将 reports 合入仓库 device-db，提交到固定 bot 分支并确保 draft PR 存在。
+ * @returns {{ flushed: number, skipped: number, pr?: object, branch: string }}
+ */
+async function commitReportsAsDraftPr(env, reports) {
+  const token = env.GITHUB_TOKEN;
+  const repo = env.GITHUB_REPO || "Eikeitsu/QSC-Battery";
+  const base = env.GITHUB_BASE || "main";
+  const branch = env.DEVICE_DB_BRANCH || "bot/device-db-inbox";
+
+  if (!reports.length) {
+    return { flushed: 0, skipped: 0, branch };
+  }
+
+  const baseRef = await ghJson(
+    `https://api.github.com/repos/${repo}/git/ref/heads/${encodeURIComponent(base)}`,
+    token,
+  );
+  if (!baseRef.res.ok) {
+    throw new Error(baseRef.data.message || `base ref ${baseRef.res.status}`);
+  }
+  const baseSha = baseRef.data.object.sha;
+  const baseCommit = await ghJson(
+    `https://api.github.com/repos/${repo}/git/commits/${baseSha}`,
+    token,
+  );
+  if (!baseCommit.res.ok) {
+    throw new Error(baseCommit.data.message || "base commit");
+  }
+  let parentSha = baseSha;
+  let baseTree = baseCommit.data.tree.sha;
+
+  // 若 bot 分支已存在，以该分支为父提交（在未合并草稿上追加）
+  const branchRef = await ghJson(
+    `https://api.github.com/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`,
+    token,
+  );
+  if (branchRef.res.ok) {
+    parentSha = branchRef.data.object.sha;
+    const brCommit = await ghJson(
+      `https://api.github.com/repos/${repo}/git/commits/${parentSha}`,
+      token,
+    );
+    if (brCommit.res.ok) baseTree = brCommit.data.tree.sha;
+  }
+
+  // 排重：main index ∪ bot 分支 index
+  const mainIndex = await loadIndexFromRepo(repo, token, base);
+  const branchIndex = branchRef.res.ok
+    ? await loadIndexFromRepo(repo, token, branch)
+    : { entries: [] };
+  const known = new Set([
+    ...mainIndex.entries.map((e) => e.dedupe_key),
+    ...branchIndex.entries.map((e) => e.dedupe_key),
+  ]);
+
+  const index = {
+    version: 1,
+    updated_at: new Date().toISOString().slice(0, 10),
+    entries: [...mainIndex.entries],
+  };
+  // 合并 branch 上已有、main 没有的条目
+  for (const e of branchIndex.entries || []) {
+    if (!index.entries.some((x) => x.dedupe_key === e.dedupe_key)) {
+      index.entries.push(e);
+    }
+  }
+
+  const treeInputs = [];
+  const acceptedKeys = [];
+  let skipped = 0;
+  let written = 0;
+  const metaCache = new Map(); // metaRel → object
+
+  for (const body of reports) {
+    const key = String(body.dedupe_key);
+    if (known.has(key)) {
+      skipped++;
+      acceptedKeys.push(key); // 已在库中：出队即可
+      continue;
+    }
+    const { brand, device, model, reportRel, metaRel, fileName } = reportRelPaths(body);
+
+    let prevMeta = metaCache.get(metaRel);
+    if (prevMeta === undefined) {
+      const fromBranch = branchRef.res.ok
+        ? await getFileText(repo, token, metaRel, branch)
+        : null;
+      const fromMain = fromBranch ? null : await getFileText(repo, token, metaRel, base);
+      const raw = fromBranch || fromMain;
+      if (raw) {
+        try {
+          prevMeta = JSON.parse(raw);
+        } catch {
+          prevMeta = null;
+        }
+      } else {
+        prevMeta = null;
       }
-      const issue = await createIssue(repo, token, body);
+    }
+    const meta = buildMeta(body, prevMeta);
+    metaCache.set(metaRel, meta);
+
+    const indexEntryPath = `devices/${brand}/${device}/${model}/reports/${fileName}`;
+
+    treeInputs.push({
+      path: reportRel,
+      mode: "100644",
+      type: "blob",
+      content: `${JSON.stringify(body, null, 2)}\n`,
+    });
+
+    index.entries.push({
+      dedupe_key: key,
+      kind: body.kind || "device-report",
+      brand,
+      device,
+      model,
+      path: indexEntryPath,
+      updated_at: meta.last_seen,
+    });
+    known.add(key);
+    acceptedKeys.push(key);
+    written++;
+  }
+
+  if (!written) {
+    return { flushed: 0, skipped, branch, acceptedKeys };
+  }
+
+  for (const [metaRel, meta] of metaCache.entries()) {
+    treeInputs.push({
+      path: metaRel,
+      mode: "100644",
+      type: "blob",
+      content: `${JSON.stringify(meta, null, 2)}\n`,
+    });
+  }
+
+  treeInputs.push({
+    path: "device-db/index.json",
+    mode: "100644",
+    type: "blob",
+    content: `${JSON.stringify(index, null, 2)}\n`,
+  });
+
+  const treeRes = await ghJson(`https://api.github.com/repos/${repo}/git/trees`, token, {
+    method: "POST",
+    body: JSON.stringify({ base_tree: baseTree, tree: treeInputs }),
+  });
+  if (!treeRes.res.ok) {
+    throw new Error(treeRes.data.message || `tree ${treeRes.res.status}`);
+  }
+
+  const commitRes = await ghJson(
+    `https://api.github.com/repos/${repo}/git/commits`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        message: `chore(device-db): batch ingest ${treeInputs.length - 1} file(s)`,
+        tree: treeRes.data.sha,
+        parents: [parentSha],
+      }),
+    },
+  );
+  if (!commitRes.res.ok) {
+    throw new Error(commitRes.data.message || `commit ${commitRes.res.status}`);
+  }
+
+  if (branchRef.res.ok) {
+    const upd = await ghJson(
+      `https://api.github.com/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`,
+      token,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ sha: commitRes.data.sha, force: false }),
+      },
+    );
+    if (!upd.res.ok) throw new Error(upd.data.message || `update ref ${upd.res.status}`);
+  } else {
+    const cre = await ghJson(`https://api.github.com/repos/${repo}/git/refs`, token, {
+      method: "POST",
+      body: JSON.stringify({
+        ref: `refs/heads/${branch}`,
+        sha: commitRes.data.sha,
+      }),
+    });
+    if (!cre.res.ok) throw new Error(cre.data.message || `create ref ${cre.res.status}`);
+  }
+
+  const pr = await ensureDraftPr(repo, token, base, branch);
+  return {
+    flushed: written,
+    skipped,
+    branch,
+    pr,
+    acceptedKeys,
+    commit: commitRes.data.sha,
+  };
+}
+
+async function flushQueue(env, { force = false } = {}) {
+  const kv = env.QUEUE;
+  if (!kv) throw new Error("QUEUE KV not bound");
+  const threshold = Math.max(1, parseInt(String(env.BATCH_THRESHOLD || "25"), 10) || 25);
+  const { reports } = await loadQueuedReports(kv);
+  if (!reports.length) {
+    return { ok: true, flushed: 0, skipped: 0, reason: "empty", queue_size: 0 };
+  }
+  if (!force && reports.length < threshold) {
+    // Cron 仍冲刷：scheduled 调用时传 force=true；手动默认 force
+    return {
+      ok: true,
+      flushed: 0,
+      skipped: 0,
+      reason: "below_threshold",
+      queue_size: reports.length,
+      threshold,
+    };
+  }
+
+  const result = await commitReportsAsDraftPr(env, reports);
+  if (result.acceptedKeys && result.acceptedKeys.length) {
+    await removeKeys(kv, result.acceptedKeys);
+  }
+  const left = await loadMeta(kv);
+  return {
+    ok: true,
+    flushed: result.flushed,
+    skipped: result.skipped,
+    queue_size: left.keys.length,
+    branch: result.branch,
+    pr: result.pr || null,
+    commit: result.commit || null,
+  };
+}
+
+function authorizeFlush(request, env) {
+  const secret = env.FLUSH_SECRET;
+  if (!secret) return false;
+  const h = request.headers.get("authorization") || "";
+  if (h === `Bearer ${secret}`) return true;
+  if (request.headers.get("x-flush-secret") === secret) return true;
+  return false;
+}
+
+/* ---------------- HTTP / Cron ---------------- */
+
+async function handleReport(request, env, ctx) {
+  const token = env.GITHUB_TOKEN;
+  const repo = env.GITHUB_REPO || "Eikeitsu/QSC-Battery";
+  if (!token) return bad("server misconfigured", 500);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return bad("invalid json");
+  }
+  const err = validate(body);
+  if (err) return bad(err);
+
+  // —— 适配：仍开 Issue ——
+  if (body.kind === "device-adapt") {
+    if (await issueExistsByDedupe(repo, token, String(body.dedupe_key))) {
+      return json({ ok: false, error: "duplicate", dedupe_key: body.dedupe_key }, 409);
+    }
+    const id = body.identity || {};
+    const hit = await adaptDeviceIssueExists(repo, token, id.device, id.model);
+    if (hit && hit.exists) {
+      return json(
+        {
+          ok: false,
+          error: "duplicate_device",
+          message: "same device/model adapt issue already exists",
+          existing_number: hit.number,
+          existing_url: hit.html_url,
+          dedupe_key: body.dedupe_key,
+        },
+        409,
+      );
+    }
+    const issue = await createIssue(repo, token, body);
+    return json({
+      ok: true,
+      channel: "issue",
+      number: issue.number,
+      html_url: issue.html_url,
+      dedupe_key: body.dedupe_key,
+    });
+  }
+
+  // —— 自动资料：入队，满阈值可冲刷 ——
+  if (!env.QUEUE) return bad("QUEUE KV not bound", 500);
+
+  const base = env.GITHUB_BASE || "main";
+  const index = await loadIndexFromRepo(repo, token, base);
+  if (index.entries.some((e) => e.dedupe_key === body.dedupe_key)) {
+    return json({ ok: false, error: "duplicate", dedupe_key: body.dedupe_key }, 409);
+  }
+
+  const q = await enqueueReport(env.QUEUE, body);
+  const threshold = Math.max(1, parseInt(String(env.BATCH_THRESHOLD || "25"), 10) || 25);
+  let flushResult = null;
+  if (q.queue_size >= threshold) {
+    const run = flushQueue(env, { force: true });
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(
+        run.catch((e) => {
+          console.error("auto-flush", e);
+        }),
+      );
+      flushResult = { scheduled: true };
+    } else {
+      flushResult = await run;
+    }
+  }
+
+  return json({
+    ok: true,
+    channel: "queue",
+    queued: true,
+    updated: q.updated,
+    queue_size: q.queue_size,
+    threshold,
+    dedupe_key: body.dedupe_key,
+    flush: flushResult,
+  });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === "OPTIONS") return corsOk();
+    const url = new URL(request.url);
+
+    if (request.method === "GET" && url.pathname === "/health") {
       return json({
         ok: true,
-        number: issue.number,
-        html_url: issue.html_url,
-        dedupe_key: body.dedupe_key,
+        service: "qsc-device-db",
+        queue_bound: Boolean(env.QUEUE),
+        batch_threshold: Number(env.BATCH_THRESHOLD || 25),
       });
-    } catch (e) {
-      return bad(String(e && e.message ? e.message : e), 502);
     }
+
+    if (url.pathname === "/v1/queue" && request.method === "GET") {
+      if (!authorizeFlush(request, env)) return bad("unauthorized", 401);
+      if (!env.QUEUE) return bad("QUEUE KV not bound", 500);
+      const meta = await loadMeta(env.QUEUE);
+      return json({
+        ok: true,
+        queue_size: meta.keys.length,
+        updated_at: meta.updated_at,
+        keys: meta.keys,
+        threshold: Number(env.BATCH_THRESHOLD || 25),
+      });
+    }
+
+    if (url.pathname === "/v1/flush" && request.method === "POST") {
+      if (!authorizeFlush(request, env)) return bad("unauthorized", 401);
+      try {
+        // 手动默认强制冲刷（无视阈值）
+        const force = url.searchParams.get("force") !== "0";
+        const result = await flushQueue(env, { force });
+        return json(result);
+      } catch (e) {
+        return bad(String(e && e.message ? e.message : e), 502);
+      }
+    }
+
+    if (url.pathname === "/v1/report" && request.method === "POST") {
+      try {
+        return await handleReport(request, env, ctx);
+      } catch (e) {
+        return bad(String(e && e.message ? e.message : e), 502);
+      }
+    }
+
+    return bad("not found", 404);
+  },
+
+  async scheduled(_event, env, ctx) {
+    // 周 Cron：有积压就冲刷（force）
+    ctx.waitUntil(
+      flushQueue(env, { force: true }).catch((e) => {
+        console.error("cron-flush", e);
+      }),
+    );
   },
 };

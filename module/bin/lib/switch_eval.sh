@@ -188,6 +188,10 @@ if [ "$charge_eval" = "1" ]; then
 						qsc_event_stop "电量停充 [$stop_nodes]"
 				fi
 			fi
+			# 首次停充成功且电流态像已停住 → 知情同意下上报一次（标记后不再报）
+			if [ "$first_stop" = "1" ] && type qsc_device_report_maybe_stop_ok >/dev/null 2>&1; then
+				qsc_device_report_maybe_stop_ok >/dev/null 2>&1 || true
+			fi
 		elif [ "$first_stop" = "1" ]; then
 			if [ ! -f "$DATADIR/no_node_logged" ]; then
 				qsc_log error "电量$battery_level 未找到有效充电控制节点！请插电后在 Action 测开关，或执行 bin/test_switch.sh"

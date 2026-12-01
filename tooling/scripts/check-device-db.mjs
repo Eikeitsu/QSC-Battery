@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const dbRoot = join(root, "docs/public/device-db");
+const dbRoot = join(root, "device-db");
 const indexPath = join(dbRoot, "index.json");
 const PATH_OK = /^\/(sys|proc)\//;
 
@@ -39,6 +39,11 @@ for (const e of index.entries || []) {
       const p = body.preferred?.path;
       if (p && (!PATH_OK.test(p) || p.includes(".."))) {
         console.error(`[check-device-db] bad path in ${e.path}: ${p}`);
+        failed++;
+      }
+      const ap = body.active?.path;
+      if (ap && (!PATH_OK.test(ap) || ap.includes(".."))) {
+        console.error(`[check-device-db] bad active.path in ${e.path}: ${ap}`);
         failed++;
       }
     }

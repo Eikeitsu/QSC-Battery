@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 将一份 report JSON 合入 docs/public/device-db（排重）。
+ * 将一份 report JSON 合入 device-db/（排重）。
  * 用法: node tooling/scripts/device-db-ingest.mjs path/to/report.json
  * 或:   type report.json | node tooling/scripts/device-db-ingest.mjs -
  */
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const dbRoot = join(root, "docs/public/device-db");
+const dbRoot = join(root, "device-db");
 const indexPath = join(dbRoot, "index.json");
 
 const PATH_OK = /^\/(sys|proc)\//;
@@ -45,6 +45,10 @@ function validate(body) {
   const p = body.preferred?.path;
   if (p && (!PATH_OK.test(p) || p.includes(".."))) {
     throw new Error("preferred.path");
+  }
+  const ap = body.active?.path;
+  if (ap && (!PATH_OK.test(ap) || ap.includes(".."))) {
+    throw new Error("active.path");
   }
 }
 
@@ -91,6 +95,7 @@ const meta = {
   last_seen: body.reported_at || new Date().toISOString(),
   last_dedupe_key: body.dedupe_key,
   preferred: body.preferred || null,
+  active: body.active || null,
   sample_count: existsSync(metaPath)
     ? (JSON.parse(readFileSync(metaPath, "utf8")).sample_count || 0) + 1
     : 1,

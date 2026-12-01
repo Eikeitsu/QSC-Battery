@@ -2,19 +2,33 @@
 # 机型资料上报：组 JSON → POST Worker（开 GitHub Issue）
 # 同意文件：data/device_report_consent=1
 # 成功标记：data/device_report_sent（version + dedupe_key）
+# 停充正常上报：data/device_report_stop_ok_sent（成功后不再上报）
 
-QSC_DEVICE_REPORT_URL_DEFAULT="https://qsc-device-db.eikeitsu.workers.dev/v1/report"
+# 默认三域名：org → net → workers.dev
+QSC_DEVICE_REPORT_URL_ORG="https://qsc.angelxyj.dpdns.org/v1/report"
+QSC_DEVICE_REPORT_URL_NET="https://qsc.angelxyj.ds5.net/v1/report"
+QSC_DEVICE_REPORT_URL_DEV="https://qsc-device-db.xuxiaomo.workers.dev/v1/report"
 
-qsc_device_report_url() {
+# 输出待尝试的上报 URL（每行一个）
+qsc_device_report_urls() {
 	if [ -n "${QSC_DEVICE_REPORT_URL:-}" ]; then
-		printf '%s' "$QSC_DEVICE_REPORT_URL"
+		printf '%s\n' "$QSC_DEVICE_REPORT_URL"
 		return 0
 	fi
 	if [ -f "$DATADIR/device_report_url" ]; then
-		tr -d '\r\n' <"$DATADIR/device_report_url"
+		# 支持多行覆盖；忽略空行与 # 注释
+		awk 'NF && $1 !~ /^#/ { gsub(/\r/,""); print }' "$DATADIR/device_report_url" 2>/dev/null
 		return 0
 	fi
-	printf '%s' "$QSC_DEVICE_REPORT_URL_DEFAULT"
+	printf '%s\n' \
+		"$QSC_DEVICE_REPORT_URL_ORG" \
+		"$QSC_DEVICE_REPORT_URL_NET" \
+		"$QSC_DEVICE_REPORT_URL_DEV"
+}
+
+# 兼容旧调用：返回第一个 URL
+qsc_device_report_url() {
+	qsc_device_report_urls | head -n 1
 }
 
 qsc_device_report_consented() {
@@ -53,10 +67,34 @@ qsc_device_report_dedupe_key() {
 	fi
 }
 
+# 读 data/active_switch → 置 QSC_REPORT_ACTIVE_{PATH,START,STOP}；无则返回 1
+qsc_device_report_read_active() {
+	local entry
+	QSC_REPORT_ACTIVE_PATH=
+	QSC_REPORT_ACTIVE_START=
+	QSC_REPORT_ACTIVE_STOP=
+	[ -f "$DATADIR/active_switch" ] || return 1
+	entry="$(cat "$DATADIR/active_switch" 2>/dev/null | tr -d ' \r\n')"
+	[ -n "$entry" ] || return 1
+	if type qsc_parse_normalized_switch_entry >/dev/null 2>&1 &&
+		qsc_parse_normalized_switch_entry "$entry"; then
+		QSC_REPORT_ACTIVE_PATH="$QSC_SW_ROUTE"
+		QSC_REPORT_ACTIVE_START="$QSC_SW_START"
+		QSC_REPORT_ACTIVE_STOP="$QSC_SW_STOP"
+		[ -n "$QSC_REPORT_ACTIVE_PATH" ] || return 1
+		return 0
+	fi
+	# 兜底：仅路径
+	QSC_REPORT_ACTIVE_PATH="${entry%%,*}"
+	[ -n "$QSC_REPORT_ACTIVE_PATH" ] || return 1
+	return 0
+}
+
 qsc_device_report_build_json() {
 	local kind="${1:-device-report}"
 	local dedupe market model device brand manu release sdk display incr fp fps board plat soc
 	local pref_path pref_start pref_stop pref_re path_json=""
+	local act_path="" act_start="" act_stop=""
 	type qsc_device_identity_print_kv >/dev/null 2>&1 || return 1
 	dedupe="$(qsc_device_report_dedupe_key "$kind")"
 	market="$(qsc_device_marketname)"
@@ -77,6 +115,11 @@ qsc_device_report_build_json() {
 	pref_start="$(qsc_profile_get preferred_start 2>/dev/null)"
 	pref_stop="$(qsc_profile_get preferred_stop 2>/dev/null)"
 	pref_re="$(qsc_profile_get reassert 2>/dev/null)"
+	if qsc_device_report_read_active; then
+		act_path="$QSC_REPORT_ACTIVE_PATH"
+		act_start="$QSC_REPORT_ACTIVE_START"
+		act_stop="$QSC_REPORT_ACTIVE_STOP"
+	fi
 	# 候选路径：list_switch 前 20 行仅路径
 	if [ -f "$LIST_SWITCH" ]; then
 		path_json="$(
@@ -115,44 +158,95 @@ qsc_device_report_build_json() {
 		printf '"reassert":"%s"' "$(qsc_json_escape "$pref_re")"
 		printf '},'
 	fi
+	# 本次实际生效停充节点（power_stop 成功时写入的 active_switch）
+	if [ -n "$act_path" ]; then
+		printf '"active":{'
+		printf '"path":"%s",' "$(qsc_json_escape "$act_path")"
+		printf '"start":"%s",' "$(qsc_json_escape "$act_start")"
+		printf '"stop":"%s"' "$(qsc_json_escape "$act_stop")"
+		printf '},'
+	fi
 	printf '"candidates":[%s]' "${path_json}"
 	printf '}'
 	echo
 }
 
-qsc_device_report_post() {
-	local kind="${1:-device-report}" body url rc
-	type qsc_device_report_build_json >/dev/null 2>&1 || return 1
-	body="$(qsc_device_report_build_json "$kind")" || return 1
-	url="$(qsc_device_report_url)"
+# POST 单个 URL；0=成功/409 已存在；非 0=失败
+qsc_device_report_post_one() {
+	local url="$1" code=0
 	[ -n "$url" ] || return 1
-	# 无 curl/wget 则落盘待 WebUI/APP 代发
-	mkdir -p "$DATADIR" 2>/dev/null
-	printf '%s\n' "$body" >"$DATADIR/device_report_pending.json"
+	rm -f "$DATADIR/device_report_last_response" "$DATADIR/device_report_last_error" 2>/dev/null
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsS -X POST -H 'Content-Type: application/json' \
-			--data-binary @"$DATADIR/device_report_pending.json" \
-			"$url" >"$DATADIR/device_report_last_response" 2>"$DATADIR/device_report_last_error"
-		rc=$?
+		code="$(
+			curl -sS -o "$DATADIR/device_report_last_response" \
+				-w '%{http_code}' \
+				-X POST -H 'Content-Type: application/json' \
+				--data-binary @"$DATADIR/device_report_pending.json" \
+				"$url" 2>"$DATADIR/device_report_last_error"
+		)" || code="000"
 	elif command -v wget >/dev/null 2>&1; then
-		wget -qO "$DATADIR/device_report_last_response" \
+		# wget 难取状态码：成功写文件即认；失败看 stderr
+		if wget -qO "$DATADIR/device_report_last_response" \
 			--header='Content-Type: application/json' \
 			--post-file="$DATADIR/device_report_pending.json" \
-			"$url" 2>"$DATADIR/device_report_last_error"
-		rc=$?
+			"$url" 2>"$DATADIR/device_report_last_error"; then
+			if grep -q '"ok"[[:space:]]*:[[:space:]]*true' "$DATADIR/device_report_last_response" 2>/dev/null; then
+				code=200
+			elif grep -qi 'duplicate' "$DATADIR/device_report_last_response" 2>/dev/null; then
+				code=409
+			else
+				code=200
+			fi
+		else
+			code=000
+			if grep -qi 'duplicate\|409' "$DATADIR/device_report_last_error" 2>/dev/null \
+				|| grep -qi 'duplicate\|409' "$DATADIR/device_report_last_response" 2>/dev/null; then
+				code=409
+			fi
+		fi
 	else
 		return 2
 	fi
-	[ "$rc" -eq 0 ] || return "$rc"
-	_dedupe="$(qsc_device_report_dedupe_key "$kind")"
-	{
-		echo "kind=$kind"
-		echo "dedupe_key=$_dedupe"
-		echo "at=$(date +%s 2>/dev/null)"
-		echo "version=$(grep '^versionCode=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
-	} >"$DATADIR/device_report_sent"
-	rm -f "$DATADIR/device_report_pending.json" 2>/dev/null
-	return 0
+	case "$code" in
+		200|201|204) return 0 ;;
+		409) return 0 ;; # 服务端排重：视为已送达
+		*)
+			printf 'http=%s url=%s\n' "$code" "$url" >>"$DATADIR/device_report_last_error" 2>/dev/null
+			return 1
+			;;
+	esac
+}
+
+qsc_device_report_post() {
+	local kind="${1:-device-report}" body url rc=1 any=0
+	type qsc_device_report_build_json >/dev/null 2>&1 || return 1
+	body="$(qsc_device_report_build_json "$kind")" || return 1
+	mkdir -p "$DATADIR" 2>/dev/null
+	printf '%s\n' "$body" >"$DATADIR/device_report_pending.json"
+	if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+		return 2
+	fi
+	while IFS= read -r url; do
+		[ -n "$url" ] || continue
+		any=1
+		if qsc_device_report_post_one "$url"; then
+			_dedupe="$(qsc_device_report_dedupe_key "$kind")"
+			{
+				echo "kind=$kind"
+				echo "dedupe_key=$_dedupe"
+				echo "at=$(date +%s 2>/dev/null)"
+				echo "version=$(grep '^versionCode=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
+				echo "url=$url"
+			} >"$DATADIR/device_report_sent"
+			rm -f "$DATADIR/device_report_pending.json" 2>/dev/null
+			return 0
+		fi
+		rc=1
+	done <<EOF
+$(qsc_device_report_urls)
+EOF
+	[ "$any" = "1" ] || return 1
+	return "$rc"
 }
 
 # 已同意且本 versionCode 未成功上报 → 尝试一次
@@ -163,4 +257,62 @@ qsc_device_report_maybe_auto() {
 	sent_ver="$(awk -F= '/^version=/{print $2; exit}' "$DATADIR/device_report_sent" 2>/dev/null)"
 	[ -n "$ver" ] && [ "$ver" = "$sent_ver" ] && return 0
 	qsc_device_report_post "device-report" >/dev/null 2>&1 || true
+}
+
+# 判定停充功能「正常」：
+# - 插电 + power_switch + 电流态像已停住
+# - 且能指出生效节点：优先 data/active_switch（本次实际写成功的节点），否则 preferred
+qsc_device_report_stop_ok_ready() {
+	local pref
+	type qsc_ps_plugged >/dev/null 2>&1 || return 1
+	qsc_ps_plugged || return 1
+	[ -f "$DATADIR/power_switch" ] || return 1
+	type qsc_charge_looks_stopped >/dev/null 2>&1 || return 1
+	qsc_charge_looks_stopped || return 1
+	if qsc_device_report_read_active; then
+		[ -e "$QSC_REPORT_ACTIVE_PATH" ] || [ -f "$QSC_REPORT_ACTIVE_PATH" ] || return 1
+		return 0
+	fi
+	pref="$(qsc_profile_get preferred_switch 2>/dev/null)"
+	[ -n "$pref" ] || return 1
+	[ -f "$pref" ] || [ -e "$pref" ] || return 1
+	return 0
+}
+
+# 停充正常后上报一次；成功写 device_report_stop_ok_sent，后续不再上报
+qsc_device_report_maybe_stop_ok() {
+	local path=""
+	qsc_device_report_consented || return 0
+	[ -f "$DATADIR/device_report_stop_ok_sent" ] && return 0
+	qsc_device_report_stop_ok_ready || return 0
+	if qsc_device_report_read_active; then
+		path="$QSC_REPORT_ACTIVE_PATH"
+	else
+		path="$(qsc_profile_get preferred_switch 2>/dev/null)"
+	fi
+	if qsc_device_report_post "device-report" >/dev/null 2>&1; then
+		{
+			echo "at=$(date +%s 2>/dev/null)"
+			echo "version=$(grep '^versionCode=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
+			echo "path=$path"
+			echo "trigger=stop_ok"
+		} >"$DATADIR/device_report_stop_ok_sent"
+	fi
+}
+
+# 测开关已验证可逆有效：不等待插电电流态，直接记一次（仍需同意）
+qsc_device_report_maybe_after_test() {
+	qsc_device_report_consented || return 0
+	[ -f "$DATADIR/device_report_stop_ok_sent" ] && return 0
+	local pref
+	pref="$(qsc_profile_get preferred_switch 2>/dev/null)"
+	[ -n "$pref" ] || return 0
+	if qsc_device_report_post "device-report" >/dev/null 2>&1; then
+		{
+			echo "at=$(date +%s 2>/dev/null)"
+			echo "version=$(grep '^versionCode=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
+			echo "path=$pref"
+			echo "trigger=test_switch"
+		} >"$DATADIR/device_report_stop_ok_sent"
+	fi
 }

@@ -332,6 +332,10 @@ if [ -n "$BEST_ENTRY" ]; then
 	echo "ok path=$ENTRY_PATH" >"$DATADIR/switch_test_result"
 	echo "done ok path=$ENTRY_PATH ts=$(date +%s)" >"$DATADIR/switch_test_status"
 	qsc_log info "首选开关 $ENTRY_PATH start=$ENTRY_START stop=$ENTRY_STOP"
+	# 测开关已验证可逆有效：同意上报则记一次停充正常资料（有标记则跳过）
+	if type qsc_device_report_maybe_after_test >/dev/null 2>&1; then
+		qsc_device_report_maybe_after_test >/dev/null 2>&1 || true
+	fi
 else
 	echo " 未找到可逆有效开关"
 	echo " 将继续使用多节点兜底；可查看 $OUT"

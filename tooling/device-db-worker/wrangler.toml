@@ -4,4 +4,22 @@ compatibility_date = "2024-11-01"
 
 [vars]
 GITHUB_REPO = "Eikeitsu/QSC-Battery"
-# GITHUB_TOKEN 用 wrangler secret put，勿写入本文件
+# 积满多少条 device-report 即尝试开草稿 PR（Cron 也会冲刷）
+BATCH_THRESHOLD = "25"
+# 草稿 PR 固定分支（有则追加提交，无则新建 draft PR）
+DEVICE_DB_BRANCH = "bot/device-db-inbox"
+GITHUB_BASE = "main"
+
+# Secrets（勿写入本文件）:
+#   wrangler secret put GITHUB_TOKEN   # issues + contents + pull_requests
+#   wrangler secret put FLUSH_SECRET   # 手动冲刷 / 查队列
+
+# 先创建 KV，再把 id 填到下面：
+#   npx wrangler kv namespace create qsc-device-db-queue
+[[kv_namespaces]]
+binding = "QUEUE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[triggers]
+# 每周一 00:00 UTC 冲刷队列 → 草稿 PR
+crons = ["0 0 * * 1"]
