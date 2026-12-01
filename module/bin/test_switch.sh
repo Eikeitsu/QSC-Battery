@@ -10,11 +10,27 @@ mkdir -p "$DATADIR" 2>/dev/null
 : >"$OUT"
 echo "running ts=$(date +%s)" >"$DATADIR/switch_test_status"
 
+# 与 charge_write / power_saver 一致：|I|<10000 按 mA→µA（荣耀 Win 等常报 3000~6000「mA」）
 qsc_abs_ua() {
 	local c
+	if type qsc_ps_current_abs_ua >/dev/null 2>&1; then
+		if qsc_ps_current_abs_ua; then
+			echo "${QSC_PS_CUR_UA:-0}"
+			return 0
+		fi
+	fi
 	c="$(qsc_safe_cat /sys/class/power_supply/battery/current_now 2>/dev/null)"
 	c="$(echo "$c" | sed 's/-//g' | tr -d ' \r\n')"
-	echo "${c:-0}"
+	case "$c" in
+		""|*[!0-9]*) echo 0 ;;
+		*)
+			if [ "$c" -gt 0 ] 2>/dev/null && [ "$c" -lt 10000 ] 2>/dev/null; then
+				echo $((c * 1000))
+			else
+				echo "$c"
+			fi
+			;;
+	esac
 }
 
 qsc_batt_status() {
@@ -41,7 +57,8 @@ qsc_is_plugged() {
 }
 
 # 跳过电流墙类「伪开关」，避免测试时乱改限流
-# charge_control_end_threshold 允许测（荣耀/QCOM 标准停充点）；limit/start 仍跳过
+# charge_control_end_threshold 允许测（写百分比=停充点；limit/start 仍跳过）
+# enable_charger 多 lane 文本勿当裸 0/1；charge_enable_hz 本机曾在 Full 涓流下假阳性，仍可测但依赖基线
 qsc_switch_entry_safe() {
 	local entry="$1"
 	case "$entry" in
@@ -51,12 +68,28 @@ qsc_switch_entry_safe() {
 		*charge_type*|*charge_control_limit*|*charge_control_start*|*charger_limit,*)
 			return 1
 			;;
-		*charge_turbo*)
-			# 快充协商开关：写 0 常不可逆，不作自动实测首选
+		*charge_turbo*|*hw_power/interface/enable_charger*|*ldo_enable_charger*)
+			# 多 lane 协议位（dcp 1 hvc 1…）：写裸 0/1 不对，跳过自动实测
 			return 1
 			;;
 	esac
 	return 0
+}
+
+# end_threshold 实测：写当前电量以立刻触及停充点，恢复写 0
+qsc_end_threshold_test_stop() {
+	local cap
+	cap="$(qsc_safe_cat /sys/class/power_supply/battery/capacity 2>/dev/null | tr -d ' \r\n')"
+	case "$cap" in
+		""|*[!0-9]*) echo 80 ;;
+		*)
+			if [ "$cap" -ge 1 ] 2>/dev/null && [ "$cap" -le 100 ] 2>/dev/null; then
+				echo "$cap"
+			else
+				echo 80
+			fi
+			;;
+	esac
 }
 
 qsc_parse_entry() {
@@ -215,6 +248,17 @@ while IFS= read -r entry; do
 		continue
 	fi
 
+	case "$ENTRY_PATH" in
+		*charge_control_end_threshold*)
+			ENTRY_STOP="$(qsc_end_threshold_test_stop)"
+			ENTRY_START="0"
+			echo "  end_threshold stop=$ENTRY_STOP start=0" | tee -a "$OUT"
+			;;
+	esac
+	case "$ENTRY_STOP" in
+		pct|PCT) ENTRY_STOP="$(qsc_end_threshold_test_stop)" ;;
+	esac
+
 	qsc_write_node "$ENTRY_PATH" "$ENTRY_STOP"
 	sleep 2
 	after_st="$(qsc_batt_status)"
@@ -274,6 +318,12 @@ echo ""
 echo "========================================"
 if [ -n "$BEST_ENTRY" ]; then
 	qsc_parse_entry "$BEST_ENTRY"
+	case "$ENTRY_PATH" in
+		*charge_control_end_threshold*)
+			ENTRY_START="0"
+			ENTRY_STOP="pct"
+			;;
+	esac
 	qsc_set_preferred_switch "$ENTRY_PATH" "$ENTRY_START" "$ENTRY_STOP"
 	echo " 已选定首选开关:"
 	echo "  $ENTRY_PATH"

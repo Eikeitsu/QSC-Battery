@@ -171,6 +171,10 @@ qsc_pref_write() {
 	if [ "$mode" = "stop" ]; then
 		val="$QSC_PREF_STOP"
 		[ -n "$val" ] || return 1
+		if type qsc_is_end_threshold_node >/dev/null 2>&1 &&
+			qsc_is_end_threshold_node "$QSC_PREF_PATH"; then
+			val="$(qsc_end_threshold_stop_val "$val")"
+		fi
 		qsc_write_node "$QSC_PREF_PATH" "$val" || return 1
 		stop_nodes="$QSC_PREF_PATH=$val (preferred)"
 		log_log=1
@@ -179,6 +183,11 @@ qsc_pref_write() {
 	else
 		val="$QSC_PREF_START"
 		[ -n "$val" ] || return 1
+		# end_threshold：恢复充电写 0 关闭上限
+		if type qsc_is_end_threshold_node >/dev/null 2>&1 &&
+			qsc_is_end_threshold_node "$QSC_PREF_PATH"; then
+			val="0"
+		fi
 		qsc_write_node "$QSC_PREF_PATH" "$val" || return 1
 		start_node="$QSC_PREF_PATH"
 		start_val="$val"

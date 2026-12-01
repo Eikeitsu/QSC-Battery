@@ -1,12 +1,12 @@
 package com.qsc.battery.data.repo
 
 import com.qsc.battery.core.ModulePaths
-import com.qsc.battery.core.RootShell
+import com.qsc.battery.core.RootBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class DeviceReportRepository(
-    private val root: RootShell,
+    private val root: RootBridge,
 ) {
     companion object {
         /** 与 WebUI links / module device_report.sh 默认一致 */
@@ -14,66 +14,63 @@ class DeviceReportRepository(
             "https://qsc-device-db.eikeitsu.workers.dev/v1/report"
     }
 
-    suspend fun isConsented(): Boolean =
-        withContext(Dispatchers.IO) {
-            val r =
-                root.exec(
-                    "cat '${ModulePaths.DATADIR}/device_report_consent' 2>/dev/null",
-                )
-            r.out.trim().startsWith("1")
-        }
-
-    suspend fun setConsent(on: Boolean): Boolean =
-        withContext(Dispatchers.IO) {
-            val v = if (on) "1" else "0"
+    suspend fun isConsented(): Boolean = withContext(Dispatchers.IO) {
+        val r =
             root.exec(
-                "mkdir -p '${ModulePaths.DATADIR}' 2>/dev/null; echo $v > '${ModulePaths.DATADIR}/device_report_consent'",
-            ).ok
-        }
+                "cat '${ModulePaths.DATADIR}/device_report_consent' 2>/dev/null",
+            )
+        r.out.trim().startsWith("1")
+    }
+
+    suspend fun setConsent(on: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val v = if (on) "1" else "0"
+        root.exec(
+            "mkdir -p '${ModulePaths.DATADIR}' 2>/dev/null; echo $v > '${ModulePaths.DATADIR}/device_report_consent'",
+        ).ok
+    }
 
     /**
      * @param kind `device-report` | `device-adapt`
      */
-    suspend fun submit(kind: String): Result<String> =
-        withContext(Dispatchers.IO) {
-            val url = DEFAULT_REPORT_URL.replace("'", "")
-            val k = if (kind == "device-adapt") "device-adapt" else "device-report"
-            val script =
-                """
-                MODDIR='${ModulePaths.MODDIR}'
-                . "${'$'}MODDIR/bin/common.sh" || exit 1
-                export QSC_DEVICE_REPORT_URL='$url'
-                qsc_device_report_post $k
-                echo RC:${'$'}?
-                """.trimIndent()
-            val r = root.exec(script)
-            val blob = "${r.out}\n${r.err}"
-            val rc =
-                Regex("""RC:(\d+)""")
-                    .find(blob)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.toIntOrNull()
-                    ?: if (r.ok) 0 else 1
-            when (rc) {
-                0 -> Result.success("已提交（将创建 GitHub Issue）")
-                2 ->
+    suspend fun submit(kind: String): Result<String> = withContext(Dispatchers.IO) {
+        val url = DEFAULT_REPORT_URL.replace("'", "")
+        val k = if (kind == "device-adapt") "device-adapt" else "device-report"
+        val script =
+            """
+            MODDIR='${ModulePaths.MODDIR}'
+            . "${'$'}MODDIR/bin/common.sh" || exit 1
+            export QSC_DEVICE_REPORT_URL='$url'
+            qsc_device_report_post $k
+            echo RC:${'$'}?
+            """.trimIndent()
+        val r = root.exec(script)
+        val blob = "${r.out}\n${r.err}"
+        val rc =
+            Regex("""RC:(\d+)""")
+                .find(blob)
+                ?.groupValues
+                ?.getOrNull(1)
+                ?.toIntOrNull()
+                ?: if (r.ok) 0 else 1
+        when (rc) {
+            0 -> Result.success("已提交（将创建 GitHub Issue）")
+            2 ->
+                Result.failure(
+                    IllegalStateException("无 curl/wget，已写入 pending，请稍后重试"),
+                )
+            else -> {
+                val err =
+                    root.exec(
+                        "cat '${ModulePaths.DATADIR}/device_report_last_error' 2>/dev/null; cat '${ModulePaths.DATADIR}/device_report_last_response' 2>/dev/null",
+                    ).out
+                if (err.contains("duplicate") || err.contains("409")) {
+                    Result.failure(IllegalStateException("资料库已有相同记录（排重）"))
+                } else {
                     Result.failure(
-                        IllegalStateException("无 curl/wget，已写入 pending，请稍后重试"),
+                        IllegalStateException(err.ifBlank { "提交失败 rc=$rc" }.take(200)),
                     )
-                else -> {
-                    val err =
-                        root.exec(
-                            "cat '${ModulePaths.DATADIR}/device_report_last_error' 2>/dev/null; cat '${ModulePaths.DATADIR}/device_report_last_response' 2>/dev/null",
-                        ).out
-                    if (err.contains("duplicate") || err.contains("409")) {
-                        Result.failure(IllegalStateException("资料库已有相同记录（排重）"))
-                    } else {
-                        Result.failure(
-                            IllegalStateException(err.ifBlank { "提交失败 rc=$rc" }.take(200)),
-                        )
-                    }
                 }
             }
         }
+    }
 }

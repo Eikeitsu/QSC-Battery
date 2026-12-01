@@ -106,8 +106,7 @@ qsc_load_user_switches() {
 
 # 策略/温控类节点：不是可靠供电开关，自动扫描与盲写一律跳过（用户显式 power_switch 仍可用）
 # night_charging / cool_mode / batt_protect
-# 注意：charge_control_end_threshold 是 Linux/QCOM 标准停充 ABI（写 N%=停充点，0=关闭），
-# 荣耀 Win 等机无 classic enable/suspend 时靠它；勿与 charge_control_limit（电流档）混为一谈。
+# charge_control_end_threshold：写停充百分比，0=关闭；勿与 charge_control_limit（电流档）混淆
 qsc_is_policy_switch_node() {
 	case "$1" in
 		*night_charging*|*cool_mode*|*batt_protect*|*smart_charging*|*adapter_cc_mode*|\
@@ -117,6 +116,32 @@ qsc_is_policy_switch_node() {
 			;;
 	esac
 	return 1
+}
+
+qsc_is_end_threshold_node() {
+	case "$1" in
+		*charge_control_end_threshold*) return 0 ;;
+	esac
+	return 1
+}
+
+# end_threshold 停充值：占位 pct/空/1 → 配置停止电量
+qsc_end_threshold_stop_val() {
+	local lvl="${1:-}"
+	case "$lvl" in
+		""|1|pct|PCT)
+			lvl="${power_stop:-${QSCV_power_stop:-}}"
+			;;
+	esac
+	case "$lvl" in
+		""|*[!0-9]*|110) lvl=80 ;;
+	esac
+	if [ "$lvl" -lt 1 ] 2>/dev/null; then
+		lvl=1
+	elif [ "$lvl" -gt 100 ] 2>/dev/null; then
+		lvl=100
+	fi
+	echo "$lvl"
 }
 
 # MCA 节点：直接 raw echo；若走 verify+chmod 易回滚或弄坏权限
@@ -192,6 +217,9 @@ qsc_write_switch_list() {
 		fi
 		if [ "$mode" = "stop" ]; then
 			val="$QSC_SW_STOP"
+			if qsc_is_end_threshold_node "$route"; then
+				val="$(qsc_end_threshold_stop_val "$val")"
+			fi
 			_wrote=0
 			if [ "$_is_mca" = "1" ]; then
 				qsc_mca_raw_echo "$route" "$val" && _wrote=1
@@ -416,6 +444,9 @@ qsc_reaffirm_active_stop() {
 	fi
 	val="$QSC_SW_STOP"
 	[ -n "$val" ] || return 1
+	if qsc_is_end_threshold_node "$route"; then
+		val="$(qsc_end_threshold_stop_val "$val")"
+	fi
 	case "$route" in
 		*handle_state*|*stop_handle_charge*)
 			qsc_mca_raw_echo "$route" "$val" || return 1

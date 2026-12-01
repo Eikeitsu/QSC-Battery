@@ -161,6 +161,46 @@ for node in \
   fi
 done
 
+# 6e. 荣耀/华为 hw_power 接口目录（MagicOS 常挂 virtual + class）
+echo "" >> "$OUT"
+echo "[6e] /sys/devices/virtual/hw_power 与 /sys/class/hw_power 目录:" >> "$OUT"
+for _hdir in \
+  /sys/devices/virtual/hw_power \
+  /sys/devices/virtual/hw_power/interface \
+  /sys/class/hw_power \
+  /sys/class/hw_power/charger \
+  /sys/class/hw_power/charger/charge_data \
+  /sys/class/hw_power/charger/direct_charger \
+  /sys/class/hw_power/charger/direct_charger_sc \
+  /sys/class/hw_power/charger/direct_charger_hsc
+do
+  if [ -d "$_hdir" ]; then
+    echo "  --- $_hdir ---" >> "$OUT"
+    ls -la "$_hdir/" 2>/dev/null | while IFS= read -r line; do
+      echo "    $line" >> "$OUT"
+    done
+    find "$_hdir" -maxdepth 1 -type f 2>/dev/null | while read -r f; do
+      qsc_diag_line "$f" >> "$OUT" || true
+    done
+  else
+    echo "  （无 $_hdir）" >> "$OUT"
+  fi
+done
+
+# 6f. qcom-battery class（restrict_cur / charging_enabled 等）
+echo "" >> "$OUT"
+echo "[6f] /sys/class/qcom-battery:" >> "$OUT"
+if [ -d /sys/class/qcom-battery ]; then
+  ls -la /sys/class/qcom-battery/ 2>/dev/null | while IFS= read -r line; do
+    echo "    $line" >> "$OUT"
+  done
+  find /sys/class/qcom-battery/ -maxdepth 1 -type f 2>/dev/null | while read -r f; do
+    qsc_diag_line "$f" >> "$OUT" || true
+  done
+else
+  echo "  （无 /sys/class/qcom-battery）" >> "$OUT"
+fi
+
 # 7. 候选开关：只读列举 + 真实 mode 可写性（不实际写入，避免干扰充电）
 echo "" >> "$OUT"
 echo "[7] 候选停充节点（只读；writable 按文件模式位）:" >> "$OUT"
@@ -185,7 +225,14 @@ for node in \
   "/sys/devices/virtual/hw_power/interface/ldo_enable_charger" \
   "/sys/devices/virtual/hw_power/interface/charge_enable_hz" \
   "/sys/devices/virtual/hw_power/interface/charge_turbo_enable" \
+  "/sys/devices/virtual/hw_power/interface/iin_limit" \
+  "/sys/devices/virtual/hw_power/interface/iin_thermal" \
   "/sys/class/hw_power/charger/charge_data/enable_charger" \
+  "/sys/class/hw_power/interface/enable_charger" \
+  "/sys/class/hw_power/interface/iin_limit" \
+  "/sys/devices/platform/soc/soc:pmic-glink/soc:pmic-glink:battery-charger/force_charger_suspend" \
+  "/sys/class/qcom-battery/restrict_cur" \
+  "/sys/class/qcom-battery/restrict_chg" \
   "/sys/class/power_supply/bms/charging_enabled" \
   "/sys/class/power_supply/charger/charge_disable" \
   "/sys/class/qcom-battery/charging_enabled" \

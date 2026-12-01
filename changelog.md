@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **机型资料库**：诊断/日志 meta 补市场名、代号、品牌、系统与指纹；仓库 `docs/public/device-db/` 结构化归档 + `dedupe_key` 排重；APP/WebUI 可「提交本机适配 / 上报资料」；知情同意后模块可按 versionCode 自动上报一次。
-- **荣耀 Win 适配推进**：放行 `charge_control_end_threshold`、扫描 `hw_power`；测开关收紧满电涓流误判
+- **荣耀 Win 适配**：测开关电流按 mA→µA 归一；`end_threshold` 按停止电量写入、测开关以当前电量试停；保留 `charge_enable_hz` 候选、跳过多 lane `enable_charger`；诊断补扫 `hw_power` / `qcom-battery`
 - **小米红米新机型停充优化**：停充改 xm_power 优先、handle_state 兜底，主路径成功则不自动停充持锁、维持间隔按非 handle 拉长；仅落到 `handle_state` 时才 auto 持锁。仍保留投票重申，过夜若回充可强制 `stop_hold_wakelock=1`
 - **修复拔线事件漏记**：`UNPLUG` 不再要求已停充；插电→未插电边沿即记；lean 跳过 `qsc_switch` 时由管家补记。K90U 拔线确认认 MCA/UCSI；`unplug_restore` 开且有停充标记时禁止 lean，避免节点卡死
 - **LSPosed 事实总线**：注入后始终写插拔/亮灭屏/Doze（`qsc_xp_plug|screen|doze`）；`plug` 参与 Magisk 插电旁证（否决粘 present）；Doze idle 拉长未插电睡眠、active 立刻 `conf_reload` 复评；广播边沿仍默认关。qscd 可多 `--wake-file`。无 XP / alive 过期完整回退 dumpsys

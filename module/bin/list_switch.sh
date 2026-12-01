@@ -110,15 +110,12 @@ find /sys/devices/virtual/oplus_chg/ -maxdepth 3 -type f -iname "*charging_enabl
 # 机型 ABI：内核 power_supply charge_behaviour（auto / inhibit-charge）
 find /sys/class/power_supply/*/ -maxdepth 1 -type f -iname "charge_behaviour" 2>/dev/null \
 	| sed -n 's/$/,start=auto,stop=inhibit-charge/g;p' >>"$LIST_SWITCH"
-# 荣耀 / QCOM pmic-glink：charge_control_end_threshold（写 N%=停充点，0=关闭；立即停充用 1）
+# charge_control_end_threshold：stop=pct 运行时解析为配置停止电量
 find /sys/class/power_supply/*/ -maxdepth 1 -type f -iname "charge_control_end_threshold" 2>/dev/null \
-	| sed -n 's/$/,start=0,stop=1/g;p' >>"$LIST_SWITCH"
-# 荣耀 / 华为 MagicOS：hw_power 虚拟接口（enable_charger 族）
-find /sys/devices/virtual/hw_power/interface/ -maxdepth 1 -type f \( \
-	-iname "enable_charger" -o -iname "ldo_enable_charger" -o \
-	-iname "charge_enable_hz" \
-	\) 2>/dev/null | sed -n 's/$/,start=1,stop=0/g;p' >>"$LIST_SWITCH"
-# charge_turbo_enable 偏快充协商，不作首选扫描（可手写 power_switch）
+	| sed -n 's/$/,start=0,stop=pct/g;p' >>"$LIST_SWITCH"
+find /sys/devices/virtual/hw_power/interface/ -maxdepth 1 -type f -iname "charge_enable_hz" 2>/dev/null \
+	| sed -n 's/$/,start=1,stop=0/g;p' >>"$LIST_SWITCH"
+# enable_charger / charge_turbo 多 token：不作 0/1 自动扫描
 find /sys/kernel/nubia_charge/ -maxdepth 1 -type f -iname "charger_bypass" 2>/dev/null \
 	| sed -n 's/$/,start=off,stop=on/g;p' >>"$LIST_SWITCH"
 find /sys/kernel/debug/google_charger/ -maxdepth 1 -type f \( \
@@ -215,10 +212,8 @@ cat >>"$LIST_SWITCH" << 'EOF'
 /sys/devices/platform/google,charger/charge_disable,start=0,stop=1
 /sys/devices/platform/google,charger/charge_stop_level,start=100,stop=1
 /sys/devices/platform/charger/bypass_charger,start=0,stop=1
-/sys/class/power_supply/bk_battery/charge_control_end_threshold,start=0,stop=1
-/sys/class/power_supply/battery/charge_control_end_threshold,start=0,stop=1
-/sys/devices/virtual/hw_power/interface/enable_charger,start=1,stop=0
-/sys/devices/virtual/hw_power/interface/ldo_enable_charger,start=1,stop=0
+/sys/class/power_supply/bk_battery/charge_control_end_threshold,start=0,stop=pct
+/sys/class/power_supply/battery/charge_control_end_threshold,start=0,stop=pct
 /sys/devices/virtual/hw_power/interface/charge_enable_hz,start=1,stop=0
 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend,start=0,stop=1
 /sys/devices/platform/soc/soc:pmic-glink/soc:pmic-glink:battery-charger/force_charger_suspend,start=0,stop=1

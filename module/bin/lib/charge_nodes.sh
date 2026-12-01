@@ -47,12 +47,9 @@ QSC_FALLBACK_SWITCHES="\
 /sys/devices/platform/google,charger/charge_disable,start=0,stop=1 \
 /sys/devices/platform/google,charger/charge_stop_level,start=100,stop=1 \
 /sys/devices/platform/charger/bypass_charger,start=0,stop=1 \
-/sys/class/power_supply/bk_battery/charge_control_end_threshold,start=0,stop=1 \
-/sys/class/power_supply/battery/charge_control_end_threshold,start=0,stop=1 \
-/sys/devices/virtual/hw_power/interface/enable_charger,start=1,stop=0 \
-/sys/devices/virtual/hw_power/interface/ldo_enable_charger,start=1,stop=0 \
+/sys/class/power_supply/bk_battery/charge_control_end_threshold,start=0,stop=pct \
+/sys/class/power_supply/battery/charge_control_end_threshold,start=0,stop=pct \
 /sys/devices/virtual/hw_power/interface/charge_enable_hz,start=1,stop=0 \
-/sys/class/hw_power/charger/charge_data/enable_charger,start=1,stop=0 \
 /sys/devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,battery_charger/force_charger_suspend,start=0,stop=1 \
 /sys/devices/platform/soc/soc:pmic-glink/soc:pmic-glink:battery-charger/force_charger_suspend,start=0,stop=1 \
 /sys/class/power_supply/battery/charge_behaviour,start=auto,stop=inhibit-charge \
