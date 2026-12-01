@@ -1,7 +1,7 @@
 {
   "channel": "ci",
-  "sourceSha": "609862b43d676c186756d7341ab38e293c34ea41",
+  "sourceSha": "60ffe3abc613f60c2f8f6243d883051d3e6962cc",
   "daemonSourceSha": "b6214f8d4fc713ccf67b40f7b114565475a4b52d",
-  "appSourceSha": "609862b43d676c186756d7341ab38e293c34ea41",
+  "appSourceSha": "60ffe3abc613f60c2f8f6243d883051d3e6962cc",
   "moduleSourceSha": "609862b43d676c186756d7341ab38e293c34ea41"
 }
