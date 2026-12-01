@@ -173,6 +173,11 @@ for node in \
   "/sys/class/power_supply/bk_battery/charge_control_start_threshold" \
   "/sys/class/power_supply/usb/input_current_limit" \
   "/sys/class/power_supply/USB/input_current_limit" \
+  "/sys/devices/virtual/hw_power/interface/enable_charger" \
+  "/sys/devices/virtual/hw_power/interface/ldo_enable_charger" \
+  "/sys/devices/virtual/hw_power/interface/charge_enable_hz" \
+  "/sys/devices/virtual/hw_power/interface/charge_turbo_enable" \
+  "/sys/class/hw_power/charger/charge_data/enable_charger" \
   "/sys/class/power_supply/bms/charging_enabled" \
   "/sys/class/power_supply/charger/charge_disable" \
   "/sys/class/qcom-battery/charging_enabled" \

@@ -51,6 +51,10 @@ qsc_switch_entry_safe() {
 		*charge_type*|*charge_control_limit*|*charge_control_start*|*charger_limit,*)
 			return 1
 			;;
+		*charge_turbo*)
+			# 快充协商开关：写 0 常不可逆，不作自动实测首选
+			return 1
+			;;
 	esac
 	return 0
 }
@@ -87,15 +91,38 @@ qsc_looks_stopped() {
 	return 1
 }
 
+# 测前基线：必须有明显充电电流。Full+涓流(~几 mA)不能当「在充」，
+# 否则 looks_stopped 测前已成立，任何节点都会被误判为有效（荣耀 Win 满电测开关即此坑）。
+qsc_looks_charging_baseline() {
+	local st cur
+	st="$(qsc_batt_status)"
+	cur="$(qsc_abs_ua)"
+	case "$st" in
+		Charging)
+			[ "$cur" -gt 100000 ] 2>/dev/null && return 0
+			;;
+		Full)
+			# Full 仅当仍有明显入电（非维持涓流）才可测
+			[ "$cur" -gt 200000 ] 2>/dev/null && return 0
+			;;
+	esac
+	[ "$cur" -gt 300000 ] 2>/dev/null && return 0
+	return 1
+}
+
+# 恢复判定：允许 Full+小电流（写回后回到充满维持）
 qsc_looks_charging() {
 	local st cur
 	st="$(qsc_batt_status)"
 	cur="$(qsc_abs_ua)"
 	case "$st" in
-		Charging|Full)
+		Charging)
+			[ "$cur" -gt 50000 ] 2>/dev/null && return 0
+			;;
+		Full)
 			[ "$cur" -gt 50000 ] 2>/dev/null && return 0
 			# Full 且电流很小也算恢复成功（已充满）
-			[ "$st" = "Full" ] && return 0
+			return 0
 			;;
 	esac
 	[ "$cur" -gt 100000 ] 2>/dev/null && return 0
@@ -175,9 +202,15 @@ while IFS= read -r entry; do
 	before_c="$(qsc_abs_ua)"
 	echo "  测前: status=$before_st current=${before_c}uA" | tee -a "$OUT"
 
-	# 基线需像在充电，否则跳过（避免误判）
-	if ! qsc_looks_charging; then
-		echo "  跳过: 测前未处于明显充电状态" | tee -a "$OUT"
+	# 基线需有明显充电电流，否则跳过（避免 Full 涓流误判）
+	if ! qsc_looks_charging_baseline; then
+		echo "  跳过: 测前未处于明显充电状态（请放电至 <95% 且 status=Charging 再测）" | tee -a "$OUT"
+		fail_n=$((fail_n + 1))
+		continue
+	fi
+	# 测前已像停充 → 无法证明写入有效
+	if qsc_looks_stopped; then
+		echo "  跳过: 测前电流过小，无法区分停充效果" | tee -a "$OUT"
 		fail_n=$((fail_n + 1))
 		continue
 	fi
@@ -193,6 +226,14 @@ while IFS= read -r entry; do
 		stopped=1
 	elif [ "$after_c" -lt "$((before_c / 3))" ] 2>/dev/null && [ "$after_c" -lt 200000 ]; then
 		stopped=1
+	fi
+	# 仍要求相对测前有实质下降，避免噪声抖动
+	if [ "$stopped" = "1" ] && [ "$after_c" -ge "$before_c" ] 2>/dev/null &&
+		[ "$after_st" = "$before_st" ]; then
+		case "$after_st" in
+			Discharging|"Not charging") ;;
+			*) stopped=0 ;;
+		esac
 	fi
 
 	# 无论成败，先恢复
