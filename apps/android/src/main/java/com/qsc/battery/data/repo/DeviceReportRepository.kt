@@ -58,11 +58,12 @@ class DeviceReportRepository(
             val resp = root.exec(
                 "cat '${ModulePaths.DATADIR}/device_report_last_response' 2>/dev/null",
             ).out
+            val commented =
+                resp.contains("\"action\":\"commented\"") ||
+                    resp.contains("\"action\": \"commented\"")
             val msg = when {
                 k != "device-adapt" -> "已入队（将批量开草稿 PR 入库）"
-                resp.contains("\"action\":\"commented\"") ||
-                    resp.contains("\"action\": \"commented\"") ->
-                    "已追加到既有适配 Issue（机器人无法在线聊，材料写在评论里）"
+                commented -> "已追加到既有适配 Issue（机器人无法在线聊，材料写在评论里）"
                 else -> "已提交（已创建 GitHub Issue）"
             }
             return@withContext Result.success(msg)

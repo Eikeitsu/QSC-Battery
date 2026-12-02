@@ -556,7 +556,10 @@ qsc_ps_policy_refresh() {
 	# 先刷新场景，再分支（停充维持也要息屏信息）
 	qsc_ps_policy_scene
 
-	# 仅「仍插电 + 停充标记」才走 maintain；未插电有标记视为迟滞，走下方 park/deep
+	# 仅「仍插电 + 停充标记」才走 maintain；未插电有标记：
+	# - unplug_restore=1（默认）：先尝试还原，禁止带着 suspend 节点进 DeepPark
+	#   （K60 Pro 日志：input_suspend 停充后 online 变 0 → 误判未插电 → 深睡不还原 → 翌日插座通电充不进）
+	# - unplug_restore=0：保留迟滞，可走下方 park/deep
 	if [ "$plugged" = "1" ] &&
 		[ -f "$DATADIR/power_switch" ] && [ ! -f "$MODULE_OFF_FLAG" ]; then
 		QSC_PS_MODE=maintain
@@ -566,6 +569,34 @@ qsc_ps_policy_refresh() {
 		fi
 		qsc_ps_policy_edge_log
 		return 0
+	fi
+
+	if [ "$plugged" != "1" ] && [ ! -f "$MODULE_OFF_FLAG" ] &&
+		type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
+		qsc_unplug_restore_enabled; then
+		_need_restore=0
+		[ -f "$DATADIR/power_switch" ] && _need_restore=1
+		if [ "$_need_restore" != "1" ] &&
+			type qsc_sticky_stop_nodes_present >/dev/null 2>&1 &&
+			qsc_sticky_stop_nodes_present; then
+			_need_restore=1
+		fi
+		if [ "$_need_restore" = "1" ]; then
+			type qsc_unplug_restore_after_edge >/dev/null 2>&1 &&
+				qsc_unplug_restore_after_edge >/dev/null 2>&1 || true
+			# 还原成功则继续按未插电省电；仍失败则短间隔，禁止 DeepPark 卡死充电
+			if [ -f "$DATADIR/power_switch" ] ||
+				{ type qsc_sticky_stop_nodes_present >/dev/null 2>&1 &&
+					qsc_sticky_stop_nodes_present; }; then
+				QSC_PS_MODE=park
+				QSC_PS_IDLE_EFF="$(qsc_clamp_int "${QSC_PS_IDLE:-30}" 5 120 30)"
+				QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
+				QSC_PS_DESC_FORCE_STATIC=1
+				qsc_ps_dbg ps_restore debug "停充节点未还原，抑制 DeepPark idle=${QSC_PS_IDLE_EFF}"
+				qsc_ps_policy_edge_log
+				return 0
+			fi
+		fi
 	fi
 
 	if [ "$plugged" = "1" ]; then
