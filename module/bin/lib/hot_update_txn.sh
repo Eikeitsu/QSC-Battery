@@ -353,17 +353,52 @@ esac
 }
 _i=0
 _verified=0
+_restarted=0
 # 接管判定：PID 存活 + 已进入主循环。
 # DeepPark v2 心跳只在 lean 醒时节流写盘（深睡可达数小时），故探活以 PID 为主，
 # 心跳窗口放宽到 deep_idle 上限 + 余量（15000s），避免误判未接管。
-while [ "$_i" -lt 180 ]; do
+hu_pid_alive() {
+	case "$1" in
+		""|*[!0-9]*) return 1 ;;
+	esac
+	kill -0 "$1" 2>/dev/null
+}
+hu_find_service_pid() {
 	_pid="$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n')"
+	if hu_pid_alive "$_pid"; then
+		echo "$_pid"
+		return 0
+	fi
+	# pid 文件空/过期时，回退找仍在跑的 service.sh（热更新后写盘失败常见）
+	_pid="$(pgrep -f "$OLD/service.sh" 2>/dev/null | head -n1 | tr -d ' \r\n')"
+	if hu_pid_alive "$_pid"; then
+		echo "$_pid"
+		return 0
+	fi
+	return 1
+}
+while [ "$_i" -lt 180 ]; do
+	_pid="$(hu_find_service_pid 2>/dev/null || true)"
 	_hb="$(cat "$OLD/data/service_heartbeat" 2>/dev/null | tr -d ' \r\n')"
 	_loops="$(cat "$OLD/data/service_loop_count" 2>/dev/null | tr -d ' \r\n')"
+	# 约 15s 仍无进程：主动再拉一次服务，避免 hotinstall 启动被 singleton/锁误伤
+	if [ "$_restarted" = "0" ] && [ "$_i" -ge 15 ] && ! hu_pid_alive "$_pid"; then
+		_restarted=1
+		rm -f "$OLD/data/service.lock" 2>/dev/null
+		rm -rf "$OLD/data/service.lock.d" 2>/dev/null
+		if [ -f "$OLD/service.sh" ]; then
+			hu_log "recover: 无 service 进程，清除锁并重拉 service.sh"
+			if command -v setsid >/dev/null 2>&1; then
+				setsid sh "$OLD/service.sh" </dev/null >/dev/null 2>&1 &
+			else
+				nohup sh "$OLD/service.sh" </dev/null >/dev/null 2>&1 &
+			fi
+		fi
+	fi
 	case "$_pid:$_loops" in
-		""|*[!0-9:]*) ;;
+		""|:*|*[!0-9:]*) ;;
 		*)
-			if kill -0 "$_pid" 2>/dev/null &&
+			if hu_pid_alive "$_pid" &&
 				[ "$_loops" -gt 0 ] 2>/dev/null; then
 				_now="$(date +%s 2>/dev/null)"
 				case "$_hb" in
@@ -385,11 +420,13 @@ while [ "$_i" -lt 180 ]; do
 	_i=$((_i + 1))
 done
 if [ "$_verified" -ne 1 ]; then
-	_pid="$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n')"
+	_pid="$(hu_find_service_pid 2>/dev/null || true)"
 	_hb="$(cat "$OLD/data/service_heartbeat" 2>/dev/null | tr -d ' \r\n')"
 	_loops="$(cat "$OLD/data/service_loop_count" 2>/dev/null | tr -d ' \r\n')"
 	_now="$(date +%s 2>/dev/null)"
-	hu_log "verify_fail: pid=${_pid:-?} alive=$(kill -0 "${_pid:-0}" 2>/dev/null && echo 1 || echo 0) loops=${_loops:-?} hb=${_hb:-?} now=${_now:-?}"
+	_alive=0
+	hu_pid_alive "$_pid" && _alive=1
+	hu_log "verify_fail: pid=${_pid:-?} alive=$_alive loops=${_loops:-?} hb=${_hb:-?} now=${_now:-?} file_pid=$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n')"
 	hu_fallback "服务接管校验失败"
 	exit 1
 fi
@@ -682,8 +719,13 @@ esac
 pkill -f "$OLD/service.sh" 2>/dev/null || true
 pkill -f "$OLD/bin/qsc_switch.sh" 2>/dev/null || true
 sleep 1
-# 服务已停：打 dirty + 尽量还原停充节点（worker 为独立脚本，逻辑内联）
+# 服务已停：打 dirty + 清单实例锁/旧 pid，避免随后 hotinstall 拉起的服务秒退
 mkdir -p "$OLD/data" 2>/dev/null
+rm -f "$OLD/data/service.lock" \
+	"$OLD/data/service_pid" \
+	"$OLD/data/service_loop_count" \
+	"$OLD/data/service_heartbeat" 2>/dev/null
+rm -rf "$OLD/data/service.lock.d" 2>/dev/null
 touch "$OLD/data/hot_update_charge_dirty" 2>/dev/null
 rm -f "$OLD/data/.orphan_checked" "$OLD/data/.orphan_checked_at" 2>/dev/null
 if [ -f "$OLD/bin/common.sh" ]; then

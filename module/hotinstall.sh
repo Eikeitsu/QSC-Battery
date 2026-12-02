@@ -76,6 +76,13 @@ do
 	pkill -f "$_pat" 2>/dev/null || true
 done
 sleep 1
+# pkill 后清单实例锁，避免新 service 秒退、verifier 读到空 pid/loops
+mkdir -p "$MODDIR/data" 2>/dev/null
+rm -f "$MODDIR/data/service.lock" \
+	"$MODDIR/data/service_pid" \
+	"$MODDIR/data/service_loop_count" \
+	"$MODDIR/data/service_heartbeat" 2>/dev/null
+rm -rf "$MODDIR/data/service.lock.d" 2>/dev/null
 
 # 停服后先还原可能残留的停充节点，避免热更新后插电充不进
 if type qsc_hot_prestop_safeguard >/dev/null 2>&1; then
@@ -87,13 +94,40 @@ elif [ -f "$MODDIR/bin/lib/hot_update_charge.sh" ]; then
 		qsc_hot_prestop_safeguard "$MODDIR" || true
 fi
 
-if [ -f "$MODDIR/service.sh" ]; then
+qsc_hot_start_service() {
+	[ -f "$MODDIR/service.sh" ] || return 1
 	# 安装器结束时可能连带清理当前会话；让常驻服务先脱离该会话。
 	if command -v setsid >/dev/null 2>&1; then
 		setsid sh "$MODDIR/service.sh" </dev/null >/dev/null 2>&1 &
 	else
 		nohup sh "$MODDIR/service.sh" </dev/null >/dev/null 2>&1 &
 	fi
+	return 0
+}
+qsc_hot_start_service || true
+# 最多等 10s 看到 service_pid；没有则清锁再拉一次
+_i=0
+while [ "$_i" -lt 10 ]; do
+	_spid="$(cat "$MODDIR/data/service_pid" 2>/dev/null | tr -d ' \r\n')"
+	case "$_spid" in
+		""|*[!0-9]*) ;;
+		*)
+			kill -0 "$_spid" 2>/dev/null && break
+			;;
+	esac
+	sleep 1
+	_i=$((_i + 1))
+done
+_spid="$(cat "$MODDIR/data/service_pid" 2>/dev/null | tr -d ' \r\n')"
+_alive=0
+case "$_spid" in
+	""|*[!0-9]*) ;;
+	*) kill -0 "$_spid" 2>/dev/null && _alive=1 ;;
+esac
+if [ "$_alive" != "1" ]; then
+	rm -f "$MODDIR/data/service.lock" 2>/dev/null
+	rm -rf "$MODDIR/data/service.lock.d" 2>/dev/null
+	qsc_hot_start_service || true
 fi
 
 if type hot_update_start_verifier >/dev/null 2>&1; then

@@ -16,7 +16,9 @@ if [ -f "$LIBDIR/hot_update.sh" ]; then
 	fi
 fi
 
-mkdir -p "$DATADIR"
+# 必须先有 data/：热更新后若目录尚未就绪，后面的 pid/心跳重定向会静默失败，
+# verifier 就会读到 pid=? loops=? 并误判接管失败。
+mkdir -p "$DATADIR" "$CONFDIR" "$ASSETDIR" 2>/dev/null
 # 单实例（#6）：避免 Magisk/热更新/手工重复拉起叠跑，放大电流失败黑名单写盘
 QSC_SERVICE_LOCK="$DATADIR/service.lock"
 QSC_SERVICE_LOCK_DIR="$DATADIR/service.lock.d"
@@ -25,7 +27,10 @@ qsc_service_try_singleton() {
 	local old
 	if command -v flock >/dev/null 2>&1; then
 		# FD 200 持锁至进程退出；非阻塞失败则已有实例
-		exec 200>"$QSC_SERVICE_LOCK" 2>/dev/null || return 0
+		if ! exec 200>"$QSC_SERVICE_LOCK" 2>/dev/null; then
+			echo "qsc: cannot create service lock，exit" >&2
+			return 1
+		fi
 		if flock -n 200 2>/dev/null; then
 			QSC_SERVICE_HAS_FLOCK=1
 			return 0
@@ -60,15 +65,22 @@ if ! qsc_service_try_singleton; then
 fi
 QSC_SERVICE_BOOT_AT="$(date +%s 2>/dev/null)"
 case "$QSC_SERVICE_BOOT_AT" in ""|*[!0-9]*) QSC_SERVICE_BOOT_AT=0 ;; esac
-printf '%s\n' "$$" >"$DATADIR/service_pid" 2>/dev/null
-# 立刻清掉上一进程的 loop_count。热更新校验在主循环开始前就会读它，
-# 残留的旧计数会让校验误判已经接管。
-printf '0\n' >"$DATADIR/service_loop_count" 2>/dev/null
-printf '%s\n' "$QSC_SERVICE_BOOT_AT" >"$DATADIR/service_heartbeat" 2>/dev/null
-printf 'pid=%s\nstarted_at=%s\nstate=starting\n' "$$" "$QSC_SERVICE_BOOT_AT" \
-	>"$DATADIR/service_start.state.tmp" 2>/dev/null &&
-	mv -f "$DATADIR/service_start.state.tmp" "$DATADIR/service_start.state" 2>/dev/null
-printf '%s\n' "$QSC_SERVICE_BOOT_AT" >"$DATADIR/service_start_at" 2>/dev/null
+qsc_service_write_boot_markers() {
+	printf '%s\n' "$$" >"$DATADIR/service_pid" 2>/dev/null || return 1
+	# 立刻清掉上一进程的 loop_count。热更新校验在主循环开始前就会读它，
+	# 残留的旧计数会让校验误判已经接管。
+	printf '0\n' >"$DATADIR/service_loop_count" 2>/dev/null || return 1
+	printf '%s\n' "$QSC_SERVICE_BOOT_AT" >"$DATADIR/service_heartbeat" 2>/dev/null || return 1
+	printf 'pid=%s\nstarted_at=%s\nstate=starting\n' "$$" "$QSC_SERVICE_BOOT_AT" \
+		>"$DATADIR/service_start.state.tmp" 2>/dev/null &&
+		mv -f "$DATADIR/service_start.state.tmp" "$DATADIR/service_start.state" 2>/dev/null
+	printf '%s\n' "$QSC_SERVICE_BOOT_AT" >"$DATADIR/service_start_at" 2>/dev/null
+	return 0
+}
+if ! qsc_service_write_boot_markers; then
+	mkdir -p "$DATADIR" 2>/dev/null
+	qsc_service_write_boot_markers || true
+fi
 # DeepPark v2：不再拉常驻 heartbeat 子进程（原先每 heartbeat_sec 必醒一次）。
 # 心跳只在 lean/满轮/开机由 qsc_service_heartbeat 节流写盘；升级时仍清旧 pid。
 qsc_service_exit() {
@@ -112,6 +124,8 @@ done
 
 sleep 5
 mkdir -p "$DATADIR" "$CONFDIR" "$ASSETDIR"
+# 补写一次：防止启动早期写盘失败后 verifier 一直读到空 pid
+qsc_service_write_boot_markers || true
 
 # 脚本权限由打包/安装阶段保证；不要在常驻服务启动时批量 chmod 整个 bin，
 # 某些 Android 文件系统会让这类 glob 操作长时间阻塞，导致服务永远起不来。
@@ -261,7 +275,9 @@ QSC_SERVICE_LOOP_COUNT=0
 QSC_SERVICE_FULL_ROUNDS=0
 QSC_SERVICE_SKIP_ROUNDS=0
 QSC_SERVICE_DIAG_LAST=0
-# 清掉上一进程残留，避免热更新 verifier 读到旧 loop_count 误判已接管
+# 清掉上一进程残留，避免热更新 verifier 读到旧 loop_count 误判已接管；
+# 同时再写一遍 service_pid，避免启动早期写盘失败后接管校验一直读空。
+printf '%s\n' "$$" >"$DATADIR/service_pid" 2>/dev/null
 printf '0\n' >"$DATADIR/service_loop_count" 2>/dev/null
 printf '%s\n' "$QSC_SERVICE_BOOT_AT" >"$DATADIR/service_heartbeat" 2>/dev/null
 
@@ -272,8 +288,23 @@ if [ -f "$QSC_HOT_TXN_STATE" ] && [ ! -f "$DATADIR/hot_update_at" ]; then
 		prepare|apply)
 			# 收尾作业还拿着锁时不要改成失败，避免和正在复制的 worker 打架
 			if [ ! -d /data/adb/qsc/hot_update/lock ]; then
-				sed -i 's/^state=.*/state=fallback/' "$QSC_HOT_TXN_STATE" 2>/dev/null || true
-				touch "$DATADIR/hot_update_fallback_reboot" 2>/dev/null
+				# Magisk 开机已换包 / commit 已删 modules_update 时，勿再误标「需重启」
+				if [ ! -f /data/adb/modules_update/QSC_Battery/module.prop ] &&
+					[ ! -f /data/adb/qsc/hot_update/payload/QSC_Battery/module.prop ]; then
+					if type qsc_hot_clear_stuck_markers >/dev/null 2>&1; then
+						qsc_hot_clear_stuck_markers \
+							"事务残留但无更新源，视为已完成" info
+					else
+						rm -f "$DATADIR/hot_update_fallback_reboot" \
+							"$DATADIR/hot_update_at" "$MODDIR/update" 2>/dev/null
+						rm -rf /data/adb/qsc/hot_update/transactions/QSC_Battery \
+							2>/dev/null
+					fi
+				else
+					sed -i 's/^state=.*/state=fallback/' "$QSC_HOT_TXN_STATE" \
+						2>/dev/null || true
+					touch "$DATADIR/hot_update_fallback_reboot" 2>/dev/null
+				fi
 			fi
 			;;
 	esac
@@ -651,6 +682,10 @@ qsc_hot_finalize_maybe() {
 }
 
 qsc_hot_finalize_maybe
+
+# finalize 之后仍可能只剩 sticky 标记（modules_update 已空）→ 清误报
+type qsc_hot_clear_false_fallback >/dev/null 2>&1 &&
+	qsc_hot_clear_false_fallback || true
 
 if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
 	qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \

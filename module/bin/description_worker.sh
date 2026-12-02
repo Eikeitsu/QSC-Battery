@@ -103,8 +103,14 @@ worker_poll_viewer() {
 worker_do_refresh() {
 	local force="${1:-0}"
 	if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
-		worker_state 125
-		return 125
+		# modules_update/payload 已空：误报，清掉后继续刷简介（含总开关关闭）
+		if type qsc_hot_clear_false_fallback >/dev/null 2>&1 &&
+			qsc_hot_clear_false_fallback; then
+			:
+		else
+			worker_state 125
+			return 125
+		fi
 	fi
 	if type qsc_description_enabled >/dev/null 2>&1 && ! qsc_description_enabled; then
 		type qsc_description_restore_static >/dev/null 2>&1 &&
@@ -307,9 +313,14 @@ worker_tick_fallback() {
 # —— 主循环：按需 —— 有 enter/观看才刷；离开或空闲则退出进程 ——
 while worker_parent_alive; do
 	if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
-		worker_state 125
-		sleep 5
-		continue
+		if type qsc_hot_clear_false_fallback >/dev/null 2>&1 &&
+			qsc_hot_clear_false_fallback; then
+			:
+		else
+			worker_state 125
+			sleep 5
+			continue
+		fi
 	fi
 
 	if worker_xp_mode; then

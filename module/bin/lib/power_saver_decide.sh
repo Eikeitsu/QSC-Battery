@@ -56,7 +56,14 @@ QSC_PS_DESC_FORCE=0
 qsc_ps_refresh_desc() {
 	local now="${1:-0}"
 	local lv temp digits off plugged stopped sig state_sig p viewer=0 gap
-	[ -f "$DATADIR/hot_update_fallback_reboot" ] && return 0
+	# 无 modules_update/payload 时清误报；仍有待应用包则保住「请重启」文案
+	if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
+		if type qsc_hot_clear_false_fallback >/dev/null 2>&1; then
+			qsc_hot_clear_false_fallback || return 0
+		else
+			return 0
+		fi
+	fi
 	if ! qsc_description_enabled 2>/dev/null; then
 		type qsc_description_restore_static >/dev/null 2>&1 &&
 			qsc_description_restore_static

@@ -25,10 +25,41 @@ qsc_description_enabled() {
 	esac
 }
 
+# modules_update / payload 都已不在时，「请重启完成更新」是误报：
+# Magisk 可能已在开机时换包，或热更新 commit 已清掉暂存，只剩 sticky 标记。
+# 有真实待应用更新源时返回 1，保留标准重启流程文案。
+qsc_hot_clear_false_fallback() {
+	local modid
+	[ -f "$DATADIR/hot_update_fallback_reboot" ] || return 1
+	modid="$(sed -n 's/^id=//p' "$MODDIR/module.prop" 2>/dev/null | head -n1 | tr -d ' \r')"
+	[ -n "$modid" ] || modid="QSC_Battery"
+	if [ -f "/data/adb/modules_update/$modid/module.prop" ] ||
+		[ -f "/data/adb/qsc/hot_update/payload/$modid/module.prop" ]; then
+		return 1
+	fi
+	if type qsc_hot_clear_stuck_markers >/dev/null 2>&1; then
+		qsc_hot_clear_stuck_markers "无待应用更新包，清除热更新误报" info
+	else
+		rm -f "$MODDIR/update" "$MODDIR/remove" \
+			"$DATADIR/hot_update_fallback_reboot" \
+			"$DATADIR/hot_update_at" \
+			"$DATADIR/hot_update_fin_tries" 2>/dev/null
+		rm -rf "/data/adb/qsc/hot_update/transactions/$modid" \
+			"/data/adb/qsc/hot_update/payload/$modid" 2>/dev/null
+		rmdir /data/adb/qsc/hot_update/transactions \
+			/data/adb/qsc/hot_update/payload \
+			/data/adb/qsc/hot_update 2>/dev/null
+	fi
+	return 0
+}
+
 qsc_description_restore_static() {
 	# 热更新失败后的「请重启」文案要留住。息屏、离开管理器都会走这里，
 	# 不拦住的话开机不久就会被默认简介盖掉，标记却还在。
-	[ -f "$DATADIR/hot_update_fallback_reboot" ] && return 0
+	# 但无 modules_update/payload 时是误报，先清掉再写静态简介。
+	if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
+		qsc_hot_clear_false_fallback || return 0
+	fi
 	# 只改 description=，不动 version 等其它字段
 	type qsc_write_module_description >/dev/null 2>&1 || return 0
 	qsc_write_module_description "充电控制" "" "${DESC_STATIC:-$DESC_INTRO}"
@@ -160,6 +191,10 @@ qsc_refresh_module_description() {
 	local level temp major inner outer
 	local cur_tag cur_mode stop_bits
 
+	# 无待应用更新源时清掉 sticky 误报，否则总开关关闭也一直显示「热更新未完成」
+	type qsc_hot_clear_false_fallback >/dev/null 2>&1 &&
+		qsc_hot_clear_false_fallback || true
+
 	if ! qsc_description_enabled; then
 		qsc_description_restore_static
 		return 0
@@ -167,6 +202,13 @@ qsc_refresh_module_description() {
 
 	level="${battery_level:-}"
 	temp="${temperature:-}"
+
+	# 仍有真实更新包时，热更新兜底文案优先于「已关闭」
+	if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
+		qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
+			"已保留标准更新流程"
+		return 0
+	fi
 
 	# 还原失败排在最前面：此时充电节点仍停在停充值上，手机充不进电，
 	# 是所有状态里最紧急的一个。尤其不能被下面「已关闭」那条提前 return 掉——
