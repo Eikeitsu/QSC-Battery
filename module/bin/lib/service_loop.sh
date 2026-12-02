@@ -191,6 +191,14 @@ qsc_service_unplug_housekeep() {
 			type qsc_note_unplug_edge >/dev/null 2>&1 &&
 				qsc_note_unplug_edge "充电器拔出"
 		fi
+		# 边沿已记过但仍卡停充节点 / power_switch：持续尝试还原（DeepPark 再入不会跑 switch_eval）
+		if type qsc_unplug_restore_after_edge >/dev/null 2>&1; then
+			if [ -f "$DATADIR/power_switch" ] ||
+				{ type qsc_sticky_stop_nodes_present >/dev/null 2>&1 &&
+					qsc_sticky_stop_nodes_present; }; then
+				qsc_unplug_restore_after_edge >/dev/null 2>&1 || true
+			fi
+		fi
 	fi
 	if type qsc_xp_sync_fg_policy >/dev/null 2>&1; then
 		_xp_plugged=0
@@ -234,6 +242,26 @@ qsc_service_loop_once() {
 		# —— 未插电 lean 再入：几乎只 wait；配置未变则跳过简介/XP 管家 ——
 		# 未插电 lean：允许残留 power_switch（拔线迟滞），勿因此卡出 DeepPark
 		# 例外：漏判未插电但大电流仍在充 → 退出 lean，避免 DeepPark 整夜满轮0漏停充
+		# 例外2：仍有 power_on /（power_switch 且需拔线还原）→ 禁止再入 lean，否则只记 UNPLUG 不还原节点
+		_lean_block=0
+		if [ "${QSC_SERVICE_LEAN_IDLE:-0}" = "1" ]; then
+			if [ -f "$DATADIR/power_on" ]; then
+				_lean_block=1
+			elif [ -f "$DATADIR/power_switch" ] &&
+				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
+				qsc_unplug_restore_enabled; then
+				_lean_block=1
+			elif type qsc_sticky_stop_nodes_present >/dev/null 2>&1 &&
+				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
+				qsc_unplug_restore_enabled &&
+				qsc_sticky_stop_nodes_present; then
+				_lean_block=1
+			fi
+		fi
+		if [ "$_lean_block" = "1" ]; then
+			QSC_SERVICE_LEAN_IDLE=0
+			qsc_runtime_trace "H1" "lean_break_restore" "$QSC_SERVICE_LOOP_COUNT"
+		fi
 		if [ "${QSC_SERVICE_LEAN_IDLE:-0}" = "1" ] &&
 			[ ! -f "$MODULE_OFF_FLAG" ] &&
 			type qsc_ps_plugged >/dev/null 2>&1 &&
@@ -258,35 +286,38 @@ qsc_service_loop_once() {
 			fi
 			type qsc_service_deeppark_harden >/dev/null 2>&1 &&
 				qsc_service_deeppark_harden
-			# 配置变了才完整管家；DeepPark 下仅清理遗留 worker，不刷简介
-			if [ "${QSC_PS_CONF_RELOADED:-0}" = "1" ]; then
-				qsc_service_unplug_housekeep 0
-				type qsc_service_deeppark_harden >/dev/null 2>&1 &&
-					qsc_service_deeppark_harden
-			elif type qsc_service_desc_work_needed >/dev/null 2>&1 &&
-				qsc_service_desc_work_needed; then
-				qsc_service_desc_ondemand_sync
-			fi
-			QSC_PS_LAST_PARK_SEC="${QSC_PS_IDLE_EFF:-30}"
-			QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
-			qsc_ps_wait "${QSC_PS_IDLE_EFF:-30}"
-			# region agent log
-			_wait_rc="$?"
-			qsc_runtime_trace "H1" "wait_exit" "$_wait_rc"
-			# endregion
-			# 等待返回：有边沿/观看才立刻 sync（XP enter 可能刚打断）
-			QSC_PS_SCREEN_CACHE_AT=0
-			type qsc_ps_now >/dev/null 2>&1 && qsc_ps_now
-			# 仍驻停则继续 harden，避免亮一下又回到 DeepPark 时误刷简介
-			type qsc_ps_idle_secs >/dev/null 2>&1 && qsc_ps_idle_secs
+			# 每次 lean 唤醒都做轻量拔线管家（含卡死节点还原）；勿只在改配置时跑
+			qsc_service_unplug_housekeep 0
 			type qsc_service_deeppark_harden >/dev/null 2>&1 &&
 				qsc_service_deeppark_harden
-			if type qsc_service_desc_work_needed >/dev/null 2>&1 &&
-				qsc_service_desc_work_needed &&
-				type qsc_service_desc_ondemand_sync >/dev/null 2>&1; then
-				qsc_service_desc_ondemand_sync
+			# 还原后若仍需满轮（失败重试），退出 lean 走下面完整路径
+			if [ -f "$DATADIR/power_switch" ] &&
+				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
+				qsc_unplug_restore_enabled; then
+				QSC_SERVICE_LEAN_IDLE=0
+				qsc_runtime_trace "H1" "lean_exit_after_housekeep" "$QSC_SERVICE_LOOP_COUNT"
+			else
+				QSC_PS_LAST_PARK_SEC="${QSC_PS_IDLE_EFF:-30}"
+				QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
+				qsc_ps_wait "${QSC_PS_IDLE_EFF:-30}"
+				# region agent log
+				_wait_rc="$?"
+				qsc_runtime_trace "H1" "wait_exit" "$_wait_rc"
+				# endregion
+				# 等待返回：有边沿/观看才立刻 sync（XP enter 可能刚打断）
+				QSC_PS_SCREEN_CACHE_AT=0
+				type qsc_ps_now >/dev/null 2>&1 && qsc_ps_now
+				# 仍驻停则继续 harden，避免亮一下又回到 DeepPark 时误刷简介
+				type qsc_ps_idle_secs >/dev/null 2>&1 && qsc_ps_idle_secs
+				type qsc_service_deeppark_harden >/dev/null 2>&1 &&
+					qsc_service_deeppark_harden
+				if type qsc_service_desc_work_needed >/dev/null 2>&1 &&
+					qsc_service_desc_work_needed &&
+					type qsc_service_desc_ondemand_sync >/dev/null 2>&1; then
+					qsc_service_desc_ondemand_sync
+				fi
+				return 0
 			fi
-			return 0
 		fi
 
 		qsc_ps_load_conf

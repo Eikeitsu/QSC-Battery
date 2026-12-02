@@ -4,6 +4,66 @@
 # 插电→未插电边沿：记 UNPLUG（不依赖是否已停充）。
 # lean 跳过 qsc_switch 时也会调这里，避免 charge_events 漏拔线。
 # 返回 0=本轮新记了边沿；1=本已是未插电态。
+# unplug_restore 是否开启（默认开；与 switch_eval / can_skip 一致）
+qsc_unplug_restore_enabled() {
+	local v="${QSCV_unplug_restore:-}"
+	if [ -z "$v" ] && [ -n "${CONF:-}" ] && [ -f "$CONF" ]; then
+		v="$(sed -n 's/^[[:space:]]*unplug_restore=//p' "$CONF" 2>/dev/null | head -n1 | tr -d ' \r')"
+	fi
+	case "$v" in
+		0|off|false|OFF|False) return 1 ;;
+	esac
+	return 0
+}
+
+# 常见停充节点是否仍停在 stop 值（lean 未跑满轮时的快检）
+qsc_sticky_stop_nodes_present() {
+	local p cur
+	for p in \
+		/sys/class/qcom-battery/input_suspend \
+		/sys/class/qcom-battery/charging_suspend_battery \
+		/sys/class/power_supply/battery/input_suspend \
+		/sys/class/power_supply/battery/battery_input_suspend; do
+		[ -f "$p" ] || continue
+		cur="$(cat "$p" 2>/dev/null | tr -d ' \r\n')"
+		[ "$cur" = "1" ] && return 0
+	done
+	return 1
+}
+
+# DeepPark/lean 跳过 qsc_switch 时：按配置立刻还原停充节点，避免翌日插座通电仍充不进。
+# 返回 0=已处理（成功或已无需）；1=未启用/无需；2=还原失败。
+qsc_unplug_restore_after_edge() {
+	local need=0
+	qsc_unplug_restore_enabled || return 1
+	[ -f "$DATADIR/power_switch" ] && need=1
+	if [ "$need" != "1" ] && qsc_sticky_stop_nodes_present; then
+		need=1
+	fi
+	[ "$need" = "1" ] || return 1
+	type qsc_build_switch_list >/dev/null 2>&1 &&
+		qsc_build_switch_list 2>/dev/null || true
+	type qsc_power_start >/dev/null 2>&1 || return 2
+	start_ok=0
+	qsc_power_start
+	if [ "$start_ok" = "1" ]; then
+		rm -f "$DATADIR/power_switch" "$DATADIR/temp_switch" \
+			"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
+			"$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable" \
+			"$DATADIR/charge_full_done" "$DATADIR/charge_full_since" \
+			"$DATADIR/now_c" 2>/dev/null
+		type qsc_clear_active_switch >/dev/null 2>&1 && qsc_clear_active_switch
+		type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
+		qsc_log info "已拔出充电器，还原充电节点并清除停充状态 [$start_node <- $start_val]"
+		qsc_log_once_clear unplug_restore 2>/dev/null || true
+		qsc_log_once_clear resume_fail 2>/dev/null || true
+		return 0
+	fi
+	touch "$DATADIR/resume_fail_hint" 2>/dev/null
+	qsc_log_once unplug_restore warn "拔出充电器后还原充电节点失败，将持续重试"
+	return 2
+}
+
 qsc_note_unplug_edge() {
 	local detail="${1:-充电器拔出}"
 	[ "${module_off:-0}" = "1" ] && return 1
@@ -18,6 +78,9 @@ qsc_note_unplug_edge() {
 	type qsc_event_unplug >/dev/null 2>&1 &&
 		qsc_event_unplug "$detail"
 	qsc_log info "已拔出充电器"
+	# lean 只会记边沿、不跑 switch_eval：这里必须按配置还原，否则节点卡在 suspend
+	type qsc_unplug_restore_after_edge >/dev/null 2>&1 &&
+		qsc_unplug_restore_after_edge >/dev/null 2>&1 || true
 	return 0
 }
 
