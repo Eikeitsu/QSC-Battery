@@ -191,7 +191,8 @@ qsc_service_unplug_housekeep() {
 			type qsc_note_unplug_edge >/dev/null 2>&1 &&
 				qsc_note_unplug_edge "充电器拔出"
 		fi
-		# 边沿已记过但仍卡停充节点 / power_switch：持续尝试还原（DeepPark 再入不会跑 switch_eval）
+		# 边沿已记过但仍卡停充节点 / power_switch：确认线已拔后再还原
+		# （内部会查 unplug_restore + qsc_charger_really_gone，避免停充假拔线误清）
 		if type qsc_unplug_restore_after_edge >/dev/null 2>&1; then
 			if [ -f "$DATADIR/power_switch" ] ||
 				{ type qsc_sticky_stop_nodes_present >/dev/null 2>&1 &&

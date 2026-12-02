@@ -31,11 +31,16 @@ qsc_sticky_stop_nodes_present() {
 	return 1
 }
 
-# DeepPark/lean 跳过 qsc_switch 时：按配置立刻还原停充节点，避免翌日插座通电仍充不进。
-# 返回 0=已处理（成功或已无需）；1=未启用/无需；2=还原失败。
+# DeepPark/lean 跳过 qsc_switch 时：在「确认线已拔」后按配置还原停充节点。
+# 切勿在 note_unplug_edge 里调用——停充后 online=0 的首轮也会记边沿，会误还原。
+# 返回 0=已处理；1=未启用/无需/未确认拔线；2=还原失败。
 qsc_unplug_restore_after_edge() {
 	local need=0
 	qsc_unplug_restore_enabled || return 1
+	# 与 switch_eval 一致：线还在（VBUS/present 旁证）时不还原
+	if type qsc_charger_really_gone >/dev/null 2>&1; then
+		qsc_charger_really_gone || return 1
+	fi
 	[ -f "$DATADIR/power_switch" ] && need=1
 	if [ "$need" != "1" ] && qsc_sticky_stop_nodes_present; then
 		need=1
@@ -78,9 +83,9 @@ qsc_note_unplug_edge() {
 	type qsc_event_unplug >/dev/null 2>&1 &&
 		qsc_event_unplug "$detail"
 	qsc_log info "已拔出充电器"
-	# lean 只会记边沿、不跑 switch_eval：这里必须按配置还原，否则节点卡在 suspend
-	type qsc_unplug_restore_after_edge >/dev/null 2>&1 &&
-		qsc_unplug_restore_after_edge >/dev/null 2>&1 || true
+	# 注意：此处只记边沿，不还原节点。
+	# 停充后 online=0 的第一轮也会走到这里；还原必须等 qsc_charger_really_gone
+	# + 防抖（switch_eval）或 lean 管家确认，否则会误清 power_switch。
 	return 0
 }
 
