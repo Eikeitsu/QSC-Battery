@@ -1,8 +1,8 @@
 {
-  "version": "2026.11.26",
-  "versionCode": 2026112601,
+  "version": "2026.12.02",
+  "versionCode": 2026120201,
   "qscd-c-arm": "7d1ab762e76e8a0bc34057647443fdaf1ac7575d4f81343e323d07e803f69802",
   "qscd-c-arm64": "70a359a036544a2a94652ed3e4545d1c57318ae6c9b65686b14aa52dccda678d",
-  "qscd-rust-arm": "900d66433dc10e656518c00f0569e7dbf5a1aa7717c73c73688bfd2b28e26007",
-  "qscd-rust-arm64": "07e6d917139b8ca4cd872ee32b5955dd5c48ee8ead49fc2c4accf20fd3dbdc8d"
+  "qscd-rust-arm": "db67a0dcab4ab62953e2d36ecb09f4cff21817f66ebdc8853edc987e9444d941",
+  "qscd-rust-arm64": "a6242150c79fc41342761072dfad76901365ee954dbb6d812c6d7bc23a5de147"
 }
