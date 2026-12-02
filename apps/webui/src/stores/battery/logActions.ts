@@ -1,4 +1,4 @@
-import { showSuccessToast, showToast } from "vant";
+import { closeToast, showSuccessToast, showToast } from "vant";
 import { PATHS } from "@/shared";
 import * as api from "@/shared/api";
 import type { Ref } from "vue";
@@ -43,13 +43,18 @@ export function createLogActions(
     showToast({ message: "正在保存日志…", duration: 0 });
     try {
       const result = await api.exportLogsToSdcard();
+      closeToast();
       if (!result.ok) {
         showToast(result.message);
         return false;
       }
-      showSuccessToast(`已保存到 ${shortExportPath(result.path)}`);
+      showToast({
+        message: `已保存到 ${shortExportPath(result.path)}`,
+        duration: 2200,
+      });
       return true;
     } catch {
+      closeToast();
       showToast("保存失败");
       return false;
     }

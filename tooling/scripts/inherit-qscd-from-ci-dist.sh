@@ -61,4 +61,13 @@ else
   }
 fi
 
+# 版本 sidecar 可选：后续 Build qscd / Package Module 会再写；缺了不拦
+if [ ! -f module/bin/qscd.version ]; then
+  if curl_get "${CI}/qscd/qscd.version" module/bin/qscd.version 2>/dev/null; then
+    echo "inherit: module/bin/qscd.version ← ci-dist"
+  else
+    echo "inherit: qscd.version not on tip yet (ok)"
+  fi
+fi
+
 echo "inherit-qscd-from-ci-dist OK"

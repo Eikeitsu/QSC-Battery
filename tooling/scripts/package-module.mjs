@@ -322,21 +322,32 @@ log(`bin/lib: ${libFiles.join(", ")}`);
       : `native (${variant}): none${variantOpts.webui ? " — 可由 WebUI 按需下载" : ""}`,
   );
 
-  // 守护独立版本：优先已有 sidecar，否则从 docs/public/qscd/manifest.json 写入
+  // 守护独立版本：优先 resolve/publish 写入的 sidecar；CI 禁止回落到 Pages 正式版 manifest
+  //（否则模块 CI 包会把守护号盖成 release，装完又提示再升一次 CI 守护）
   const sidecarSrc = join(moduleRoot, "bin", "qscd.version");
-  const manPath = join(repoRoot, "docs", "public", "qscd", "manifest.json");
-  if (!existsSync(sidecarSrc) && existsSync(manPath)) {
-    try {
-      const man = JSON.parse(readFileSync(manPath, "utf8"));
-      const ver = String(man.rustVersion || man.version || "").trim();
-      const code = String(man.rustVersionCode || man.versionCode || "").trim();
-      if (ver || code) {
-        writeFileSync(sidecarSrc, `version=${ver}\nversionCode=${code}\n`, "utf8");
-        log(`native: stamped bin/qscd.version ${ver} / ${code}`);
+  const envVer = String(process.env.DAEMON_VERSION || "").trim();
+  const envCode = String(process.env.DAEMON_CODE || "").trim();
+  const inCi = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
+  if (!existsSync(sidecarSrc) && envVer && envCode) {
+    writeFileSync(sidecarSrc, `version=${envVer}\nversionCode=${envCode}\n`, "utf8");
+    log(`native: stamped bin/qscd.version from env ${envVer} / ${envCode}`);
+  } else if (!existsSync(sidecarSrc) && !inCi) {
+    const manPath = join(repoRoot, "docs", "public", "qscd", "manifest.json");
+    if (existsSync(manPath)) {
+      try {
+        const man = JSON.parse(readFileSync(manPath, "utf8"));
+        const ver = String(man.rustVersion || man.version || "").trim();
+        const code = String(man.rustVersionCode || man.versionCode || "").trim();
+        if (ver || code) {
+          writeFileSync(sidecarSrc, `version=${ver}\nversionCode=${code}\n`, "utf8");
+          log(`native: stamped bin/qscd.version from Pages ${ver} / ${code}`);
+        }
+      } catch (e) {
+        log(`native: skip qscd.version stamp (${e.message || e})`);
       }
-    } catch (e) {
-      log(`native: skip qscd.version stamp (${e.message || e})`);
     }
+  } else if (!existsSync(sidecarSrc) && inCi) {
+    log("native: warn no qscd.version sidecar in CI — refusing Pages/release fallback");
   }
   if (existsSync(sidecarSrc)) {
     copyFromModule(join("bin", "qscd.version"));

@@ -15,6 +15,7 @@ trap cleanup EXIT
   for f in \
     module/bin/qscd-arm64 module/bin/qscd-arm \
     module/bin/qscdc-arm64 module/bin/qscdc-arm \
+    module/bin/qscd.version \
     release/QSC-Battery.apk; do
     if [ -f "$f" ]; then
       sha256sum "$f"

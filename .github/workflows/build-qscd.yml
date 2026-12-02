@@ -120,6 +120,21 @@ jobs:
           chmod +x tooling/scripts/inherit-qscd-from-ci-dist.sh
           tooling/scripts/inherit-qscd-from-ci-dist.sh
 
+      # 先写 sidecar，再上传 artifact：Package Module 拉到的守护号与 updates/ci 一致，
+      # 避免回落到 docs/public 正式版 manifest 盖成更低版本号。
+      - name: Write qscd.version sidecar
+        env:
+          DAEMON_VERSION: ${{ needs.allocate.outputs.version }}
+          DAEMON_CODE: ${{ needs.allocate.outputs.code }}
+        run: |
+          set -euo pipefail
+          mkdir -p module/bin
+          {
+            echo "version=$DAEMON_VERSION"
+            echo "versionCode=$DAEMON_CODE"
+          } >module/bin/qscd.version
+          cat module/bin/qscd.version
+
       - uses: actions/upload-artifact@v7
         with:
           name: qscd-binaries-${{ github.sha }}
@@ -128,6 +143,7 @@ jobs:
             module/bin/qscd-arm
             module/bin/qscdc-arm64
             module/bin/qscdc-arm
+            module/bin/qscd.version
           if-no-files-found: error
           retention-days: 14
 

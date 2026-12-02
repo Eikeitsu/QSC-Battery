@@ -85,16 +85,16 @@ const store = useAppStore();
       </div>
       <div class="miuix-actions">
         <button type="button" class="miuix-btn" @click="$emit('refresh')">刷新</button>
+        <button type="button" class="miuix-btn danger" @click="$emit('clear')">
+          清空
+        </button>
         <button
           type="button"
           class="miuix-btn"
           :disabled="exporting"
           @click="$emit('export')"
         >
-          {{ exporting ? "保存中…" : "保存" }}
-        </button>
-        <button type="button" class="miuix-btn danger" @click="$emit('clear')">
-          清空
+          {{ exporting ? "导出中…" : "导出" }}
         </button>
       </div>
     </section>
@@ -120,16 +120,16 @@ const store = useAppStore();
         <button type="button" class="miuix-btn" @click="$emit('refresh-events')">
           刷新
         </button>
+        <button type="button" class="miuix-btn danger" @click="$emit('clear')">
+          清空
+        </button>
         <button
           type="button"
           class="miuix-btn"
           :disabled="exporting"
           @click="$emit('export')"
         >
-          {{ exporting ? "保存中…" : "保存" }}
-        </button>
-        <button type="button" class="miuix-btn danger" @click="$emit('clear')">
-          清空
+          {{ exporting ? "导出中…" : "导出" }}
         </button>
       </div>
       <div class="events-miuix__body">

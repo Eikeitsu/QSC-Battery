@@ -201,6 +201,27 @@ fetch_app() {
 }
 
 # --- qscd ---
+place_qscd_version() {
+  # Prefer sidecar next to binaries; else ci-dist tip. Never invent Pages/release stamp here.
+  local d="${1:-}"
+  local ver=""
+  if [ -n "$d" ]; then
+    ver="$(find "$d" -name 'qscd.version' -print -quit 2>/dev/null || true)"
+  fi
+  if [ -n "$ver" ] && [ -f "$ver" ]; then
+    cp -f "$ver" module/bin/qscd.version
+    echo "deps: qscd.version ← artifact/sidecar ($(tr '\n' ' ' <module/bin/qscd.version | tr -s ' '))"
+    return 0
+  fi
+  if curl_get "${CI}/qscd/qscd.version" module/bin/qscd.version 2>/dev/null; then
+    echo "deps: qscd.version ← ci-dist tip ($(tr '\n' ' ' <module/bin/qscd.version | tr -s ' '))"
+    return 0
+  fi
+  echo "deps: warn qscd.version missing (module zip will not stamp release Pages version)" >&2
+  rm -f module/bin/qscd.version 2>/dev/null || true
+  return 0
+}
+
 place_qscd_from_dir() {
   local d="$1"
   mkdir -p module/bin
@@ -220,6 +241,19 @@ place_qscd_from_dir() {
   cp "$c" module/bin/qscdc-arm64
   cp "$e" module/bin/qscdc-arm
   chmod 0755 module/bin/qscd-arm64 module/bin/qscd-arm module/bin/qscdc-arm64 module/bin/qscdc-arm
+  place_qscd_version "$d"
+}
+
+fetch_qscd_bins_from_ci() {
+  mkdir -p module/bin
+  curl_get "${CI}/qscd/qscd-rust-arm64" module/bin/qscd-arm64 \
+    && curl_get "${CI}/qscd/qscd-rust-arm" module/bin/qscd-arm \
+    && curl_get "${CI}/qscd/qscd-c-arm64" module/bin/qscdc-arm64 \
+    && curl_get "${CI}/qscd/qscd-c-arm" module/bin/qscdc-arm \
+    && chmod 0755 module/bin/qscd-arm64 module/bin/qscd-arm module/bin/qscdc-arm64 module/bin/qscdc-arm \
+    && place_qscd_version \
+    && return 0
+  return 1
 }
 
 fetch_qscd() {
@@ -240,32 +274,24 @@ fetch_qscd() {
     fi
     local tip
     tip="$(read_remote_sha "${CI}/qscd/SOURCE_SHA" || true)"
-    if [ "$tip" = "$EXPECTED_SHA" ]; then
-      mkdir -p module/bin
-      curl_get "${CI}/qscd/qscd-rust-arm64" module/bin/qscd-arm64 \
-        && curl_get "${CI}/qscd/qscd-rust-arm" module/bin/qscd-arm \
-        && curl_get "${CI}/qscd/qscd-c-arm64" module/bin/qscdc-arm64 \
-        && curl_get "${CI}/qscd/qscd-c-arm" module/bin/qscdc-arm \
-        && chmod 0755 module/bin/qscd-arm64 module/bin/qscd-arm module/bin/qscdc-arm64 module/bin/qscdc-arm \
-        && echo "deps: qscd ← ci-dist (SOURCE_SHA match)" \
-        && return 0
+    if [ "$tip" = "$EXPECTED_SHA" ] && fetch_qscd_bins_from_ci; then
+      echo "deps: qscd ← ci-dist (SOURCE_SHA match)"
+      return 0
     fi
     return 1
   fi
-  mkdir -p module/bin
-  curl_get "${CI}/qscd/qscd-rust-arm64" module/bin/qscd-arm64 \
-    && curl_get "${CI}/qscd/qscd-rust-arm" module/bin/qscd-arm \
-    && curl_get "${CI}/qscd/qscd-c-arm64" module/bin/qscdc-arm64 \
-    && curl_get "${CI}/qscd/qscd-c-arm" module/bin/qscdc-arm \
-    && chmod 0755 module/bin/qscd-arm64 module/bin/qscd-arm module/bin/qscdc-arm64 module/bin/qscdc-arm \
-    && echo "deps: qscd ← ci-dist tip (unchanged in this commit)" \
-    && return 0
+  if fetch_qscd_bins_from_ci; then
+    echo "deps: qscd ← ci-dist tip (unchanged in this commit)"
+    return 0
+  fi
   # legacy flat
+  mkdir -p module/bin
   curl_get "${CI}/qscd-rust-arm64" module/bin/qscd-arm64 \
     && curl_get "${CI}/qscd-rust-arm" module/bin/qscd-arm \
     && curl_get "${CI}/qscd-c-arm64" module/bin/qscdc-arm64 \
     && curl_get "${CI}/qscd-c-arm" module/bin/qscdc-arm \
     && chmod 0755 module/bin/qscd-arm64 module/bin/qscd-arm module/bin/qscdc-arm64 module/bin/qscdc-arm \
+    && place_qscd_version \
     && echo "deps: qscd ← ci-dist flat tip" \
     && return 0
   echo "deps: missing qscd on ci-dist" >&2

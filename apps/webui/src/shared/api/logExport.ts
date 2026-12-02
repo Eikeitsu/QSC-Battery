@@ -3,11 +3,11 @@ import { PATHS } from "@/shared/config/paths";
 import { exec } from "./ksu";
 
 export type LogExportResult =
-  { ok: true; path: string; kind: "zip" | "dir" } | { ok: false; message: string };
+  { ok: true; path: string; kind: "tar" | "dir" } | { ok: false; message: string };
 
 /**
- * 收集排障材料到 /sdcard/Download（与 APP 导出内容对齐）。
- * 有 zip/tar 则打包；否则保留文件夹。
+ * 收集排障材料到 /sdcard/Download。
+ * 优先打成 .tar.gz（tar 打包 + gzip 压缩）；失败则保留文件夹。
  */
 export async function exportLogsToSdcard(): Promise<LogExportResult> {
   const script = `
@@ -85,21 +85,12 @@ chmod -R a+r "$ST" 2>/dev/null || true
 n="$(find "$ST" -type f 2>/dev/null | wc -l | tr -d ' ')"
 case "$n" in ""|0) echo 'ERR=未收集到任何文件'; exit 1 ;; esac
 
-if command -v zip >/dev/null 2>&1; then
-  ZIP="$OUT_DIR/$NAME.zip"
-  rm -f "$ZIP" 2>/dev/null
-  (cd "$OUT_DIR" && zip -qr "$NAME.zip" "$NAME") 2>/dev/null && {
-    rm -rf "$ST" 2>/dev/null
-    echo "OK=zip:$ZIP"
-    exit 0
-  }
-fi
+TAR="$OUT_DIR/$NAME.tar.gz"
+rm -f "$TAR" 2>/dev/null
 if command -v tar >/dev/null 2>&1; then
-  TAR="$OUT_DIR/$NAME.tar.gz"
-  rm -f "$TAR" 2>/dev/null
-  (cd "$OUT_DIR" && tar -czf "$NAME.tar.gz" "$NAME") 2>/dev/null && {
+  (cd "$OUT_DIR" && tar -czf "$NAME.tar.gz" "$NAME") 2>/dev/null && [ -s "$TAR" ] && {
     rm -rf "$ST" 2>/dev/null
-    echo "OK=zip:$TAR"
+    echo "OK=tar:$TAR"
     exit 0
   }
 fi
@@ -110,7 +101,7 @@ echo "OK=dir:$ST"
   const out = `${r.stdout || ""}\n${r.stderr || ""}`;
   const err = out.match(/ERR=([^\n\r]+)/);
   if (err) return { ok: false, message: err[1].trim() };
-  const ok = out.match(/OK=(zip|dir):([^\n\r]+)/);
+  const ok = out.match(/OK=(tar|dir):([^\n\r]+)/);
   if (!ok) {
     if (r.errno === -2) return { ok: false, message: "保存超时" };
     return {
@@ -120,7 +111,7 @@ echo "OK=dir:$ST"
   }
   return {
     ok: true,
-    kind: ok[1] === "dir" ? "dir" : "zip",
+    kind: ok[1] === "dir" ? "dir" : "tar",
     path: ok[2].trim(),
   };
 }

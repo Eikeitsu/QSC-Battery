@@ -229,6 +229,11 @@ jobs:
           curl -fsSL -o module/bin/qscdc-arm64 "${CI}/qscd/qscd-c-arm64"
           curl -fsSL -o module/bin/qscdc-arm "${CI}/qscd/qscd-c-arm"
           chmod 0755 module/bin/qscd-arm64 module/bin/qscd-arm module/bin/qscdc-arm64 module/bin/qscdc-arm
+          # 发版号写入 sidecar（CI 打包不再回落 Pages 正式版 manifest）
+          {
+            echo "version=${{ steps.meta.outputs.raw }}"
+            echo "versionCode=${{ steps.meta.outputs.version_code }}"
+          } >module/bin/qscd.version
           WEB_TMP="$(mktemp -d)"
           git clone --depth 1 --branch dist-web \
             "https://x-access-token:${GITHUB_TOKEN}@github.com/${OWNER_REPO}.git" "$WEB_TMP"
@@ -237,6 +242,8 @@ jobs:
           rm -rf module/webroot
           cp -a .build/webroot module/webroot
           export QSC_SKIP_BUILD_WEB=1 QSC_SKIP_BUILD_NATIVE=1 REQUIRE_COMPANION_APK=1
+          export DAEMON_VERSION="${{ steps.meta.outputs.raw }}"
+          export DAEMON_CODE="${{ steps.meta.outputs.version_code }}"
           npm run build:module:all
           npm run verify:zips
 
@@ -271,6 +278,8 @@ jobs:
         if: steps.meta.outputs.build_mode != 'promote'
         env:
           REQUIRE_COMPANION_APK: ${{ steps.meta.outputs.publish_apk == 'true' && '1' || '0' }}
+          DAEMON_VERSION: ${{ steps.meta.outputs.raw }}
+          DAEMON_CODE: ${{ steps.meta.outputs.version_code }}
         run: |
           if [ "${{ steps.meta.outputs.publish_zips }}" != "true" ] && \
              [ "${{ steps.meta.outputs.publish_binaries_rust }}" != "true" ] && \
@@ -278,6 +287,11 @@ jobs:
             echo "skip module zip build (scope is APK-only)"
             exit 0
           fi
+          mkdir -p module/bin
+          {
+            echo "version=$DAEMON_VERSION"
+            echo "versionCode=$DAEMON_CODE"
+          } >module/bin/qscd.version
           npm run build:module:all
 
       - name: Verify module zips

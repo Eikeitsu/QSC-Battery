@@ -70,11 +70,11 @@ const store = useAppStore();
           <van-button size="small" type="primary" plain @click="$emit('refresh')">
             刷新
           </van-button>
-          <van-button size="small" plain :loading="exporting" @click="$emit('export')">
-            保存
-          </van-button>
           <van-button size="small" type="danger" plain @click="$emit('clear')">
             清空
+          </van-button>
+          <van-button size="small" plain :loading="exporting" @click="$emit('export')">
+            导出
           </van-button>
         </div>
       </div>
@@ -111,11 +111,11 @@ const store = useAppStore();
           <van-button size="small" type="primary" plain @click="$emit('refresh-events')">
             刷新
           </van-button>
-          <van-button size="small" plain :loading="exporting" @click="$emit('export')">
-            保存
-          </van-button>
           <van-button size="small" type="danger" plain @click="$emit('clear')">
             清空
+          </van-button>
+          <van-button size="small" plain :loading="exporting" @click="$emit('export')">
+            导出
           </van-button>
         </div>
       </div>
