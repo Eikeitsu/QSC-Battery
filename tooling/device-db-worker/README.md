@@ -42,7 +42,10 @@ npx wrangler kv namespace create qsc-device-db-queue
 
 # 2) Secrets
 npx wrangler secret put GITHUB_TOKEN
-# fine-grained PAT 建议权限：Issues + Contents + Pull requests（本仓）
+# Token 权限说明：
+# - 仓库（本仓）：Issues + Contents + Pull requests（开 Issue / 草稿 PR）
+# - Gist（可选，仅诊断超 ~48KB 才用）：Account permissions → Gists → Read and write
+#   · 或 Classic PAT 勾选 gist；Issue API 不能挂附件，超限时用 secret Gist 放全文
 npx wrangler secret put FLUSH_SECRET
 # 自拟一串随机口令，仅你冲刷/查队列用
 

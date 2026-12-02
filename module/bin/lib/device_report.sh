@@ -53,16 +53,27 @@ qsc_json_escape_multiline() {
 	sed 's/\\/\\\\/g;s/"/\\"/g;s/\t/\\t/g;s/\r$//' | awk 'BEGIN{ORS="\\n"} {print}' | sed 's/\\n$//'
 }
 
-# 读本机诊断全文摘要（有则附带；适配优先）
+# Issue 正文内联诊断上限（字节）；超出才 multipart + Worker 建 Gist
+QSC_DEVICE_REPORT_DIAG_INLINE_MAX="${QSC_DEVICE_REPORT_DIAG_INLINE_MAX:-48000}"
+
+# 读本机诊断摘要（有则附带）。超出 INLINE_MAX 则截断，并由 post 附带原文件
 qsc_device_report_diagnose_excerpt() {
 	local f="/sdcard/qsc_diagnose.txt"
 	[ -f "$f" ] || return 1
-	# 约 8KB / 200 行，避免 JSON 过大
 	if head -c 1 "$f" >/dev/null 2>&1; then
-		head -c 8000 "$f" 2>/dev/null
+		head -c "$QSC_DEVICE_REPORT_DIAG_INLINE_MAX" "$f" 2>/dev/null
 	else
-		head -n 200 "$f" 2>/dev/null
+		head -n 1200 "$f" 2>/dev/null
 	fi
+}
+
+# 诊断文件字节数；无文件则空
+qsc_device_report_diagnose_bytes() {
+	local f="/sdcard/qsc_diagnose.txt" n
+	[ -f "$f" ] || return 1
+	n="$(wc -c <"$f" 2>/dev/null | tr -d ' \r\n')"
+	case "$n" in ""|*[!0-9]*) return 1 ;; esac
+	printf '%s' "$n"
 }
 
 qsc_device_report_dedupe_key() {
@@ -208,10 +219,18 @@ qsc_device_report_build_json() {
 		printf '"switch_test":{"ok":%s,"path":"%s"},' "${st_ok:-false}" "$(qsc_json_escape "$st_path")"
 	fi
 	printf '"candidates":[%s]' "${path_json}"
-	# 诊断摘要：适配必尽量带；资料上报有文件也带
+	# 诊断：正文内联摘要；超限则 diagnose_truncated=true，由 curl multipart 附原文件
+	_diag_bytes="$(qsc_device_report_diagnose_bytes 2>/dev/null || true)"
 	_diag="$(qsc_device_report_diagnose_excerpt 2>/dev/null | qsc_json_escape_multiline)"
+	_diag_trunc=false
+	if [ -n "$_diag_bytes" ] && [ "$_diag_bytes" -gt "$QSC_DEVICE_REPORT_DIAG_INLINE_MAX" ] 2>/dev/null; then
+		_diag_trunc=true
+	fi
 	if [ -n "$_diag" ]; then
 		printf ',"diagnose_excerpt":"%s"' "$_diag"
+	fi
+	if [ -n "$_diag_bytes" ]; then
+		printf ',"diagnose_bytes":%s,"diagnose_truncated":%s' "$_diag_bytes" "$_diag_trunc"
 	fi
 	printf '}'
 	echo
@@ -222,22 +241,56 @@ qsc_device_report_build_json() {
 # 三域名串行仍只在后台跑，不挡 Magisk 安装 UI / 主服务循环。
 QSC_DEVICE_REPORT_CONNECT_TIMEOUT="${QSC_DEVICE_REPORT_CONNECT_TIMEOUT:-10}"
 QSC_DEVICE_REPORT_MAX_TIME="${QSC_DEVICE_REPORT_MAX_TIME:-25}"
+# 带完整诊断文件上传时略放宽（multipart）
+QSC_DEVICE_REPORT_MAX_TIME_FILE="${QSC_DEVICE_REPORT_MAX_TIME_FILE:-45}"
+QSC_DEVICE_REPORT_DIAG_FILE="${QSC_DEVICE_REPORT_DIAG_FILE:-/sdcard/qsc_diagnose.txt}"
+# 原始诊断附件大小上限（字节）；超出则仍只带正文摘要
+QSC_DEVICE_REPORT_DIAG_MAX_BYTES="${QSC_DEVICE_REPORT_DIAG_MAX_BYTES:-524288}"
 
 # POST 单个 URL；0=成功/409 已存在；非 0=失败
+# 有 curl 且诊断文件不太大时：multipart 附带原文件（Worker 转存为 Gist 链接）
 qsc_device_report_post_one() {
 	local url="$1" code=0
+	local diag="$QSC_DEVICE_REPORT_DIAG_FILE"
+	local max_t="$QSC_DEVICE_REPORT_MAX_TIME"
+	local use_mp=0 diag_sz=0
 	[ -n "$url" ] || return 1
 	rm -f "$DATADIR/device_report_last_response" "$DATADIR/device_report_last_error" 2>/dev/null
+	# 仅当诊断超出 Issue 内联上限时才 multipart 上传原文件（否则正文已是全文，更快）
+	if [ -f "$diag" ]; then
+		diag_sz="$(wc -c <"$diag" 2>/dev/null | tr -d ' \r\n')"
+		case "$diag_sz" in
+			""|*[!0-9]*) diag_sz=0 ;;
+		esac
+		if [ "$diag_sz" -gt "$QSC_DEVICE_REPORT_DIAG_INLINE_MAX" ] &&
+			[ "$diag_sz" -le "$QSC_DEVICE_REPORT_DIAG_MAX_BYTES" ]; then
+			use_mp=1
+			max_t="$QSC_DEVICE_REPORT_MAX_TIME_FILE"
+		fi
+	fi
 	if command -v curl >/dev/null 2>&1; then
-		code="$(
-			curl -sS -o "$DATADIR/device_report_last_response" \
-				-w '%{http_code}' \
-				--connect-timeout "$QSC_DEVICE_REPORT_CONNECT_TIMEOUT" \
-				--max-time "$QSC_DEVICE_REPORT_MAX_TIME" \
-				-X POST -H 'Content-Type: application/json' \
-				--data-binary @"$DATADIR/device_report_pending.json" \
-				"$url" 2>"$DATADIR/device_report_last_error"
-		)" || code="000"
+		if [ "$use_mp" = "1" ]; then
+			code="$(
+				curl -sS -o "$DATADIR/device_report_last_response" \
+					-w '%{http_code}' \
+					--connect-timeout "$QSC_DEVICE_REPORT_CONNECT_TIMEOUT" \
+					--max-time "$max_t" \
+					-X POST \
+					-F "meta=<${DATADIR}/device_report_pending.json;type=application/json" \
+					-F "diagnose=@${diag};type=text/plain;filename=qsc_diagnose.txt" \
+					"$url" 2>"$DATADIR/device_report_last_error"
+			)" || code="000"
+		else
+			code="$(
+				curl -sS -o "$DATADIR/device_report_last_response" \
+					-w '%{http_code}' \
+					--connect-timeout "$QSC_DEVICE_REPORT_CONNECT_TIMEOUT" \
+					--max-time "$max_t" \
+					-X POST -H 'Content-Type: application/json' \
+					--data-binary @"$DATADIR/device_report_pending.json" \
+					"$url" 2>"$DATADIR/device_report_last_error"
+			)" || code="000"
+		fi
 	elif command -v wget >/dev/null 2>&1; then
 		# wget 难取状态码：成功写文件即认；失败看 stderr
 		_wget_ok=0

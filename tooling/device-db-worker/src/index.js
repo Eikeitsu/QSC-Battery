@@ -123,7 +123,7 @@ async function ghSearch(repo, token, query) {
   return { total: Number(data.total_count || 0), items: data.items || [] };
 }
 
-/** 找已有适配 Issue：dedupe → device/model/市场名；命中则评论追加，不再新开 */
+/** 找已有**未关闭**适配 Issue：dedupe → device/model/市场名；命中则评论追加。已关闭不追加，改开新单。 */
 async function findExistingAdaptIssue(repo, token, body) {
   const id = body.identity || {};
   const key = String(body.dedupe_key || "");
@@ -136,32 +136,156 @@ async function findExistingAdaptIssue(repo, token, body) {
   const marketSafe = String(id.marketname || "")
     .replace(/"/g, "")
     .trim();
+  // 只搜 open：已关闭视为结案，新材料应新开 Issue
   const queries = [];
   if (key) {
-    queries.push(`repo:${repo} is:issue in:body dedupe_key=${key}`);
-    queries.push(`repo:${repo} is:issue in:title ${key}`);
+    queries.push(`repo:${repo} is:issue is:open in:body dedupe_key=${key}`);
+    queries.push(`repo:${repo} is:issue is:open in:title ${key}`);
   }
   if (marketSafe) {
-    queries.push(`repo:${repo} is:issue label:device-adapt in:title "${marketSafe}"`);
+    queries.push(
+      `repo:${repo} is:issue is:open label:device-adapt in:title "${marketSafe}"`,
+    );
   }
   if (deviceSafe && modelSafe) {
     const codes = `${deviceSafe}/${modelSafe}`;
     queries.push(
-      `repo:${repo} is:issue label:device-adapt in:title "${codes}"`,
-      `repo:${repo} is:issue in:title "[device-adapt] ${codes}"`,
-      `repo:${repo} is:issue in:title "[device-adapt] ${marketSafe || codes}"`,
+      `repo:${repo} is:issue is:open label:device-adapt in:title "${codes}"`,
+      `repo:${repo} is:issue is:open in:title "[device-adapt] ${codes}"`,
+      `repo:${repo} is:issue is:open in:title "[device-adapt] ${marketSafe || codes}"`,
     );
   }
   for (const q of queries) {
     const r = await ghSearch(repo, token, q);
     if (r.total > 0) {
-      const hit = r.items[0] || {};
-      if (hit.number) {
+      const hit = r.items.find((it) => it && it.state === "open") || r.items[0] || {};
+      if (hit.number && hit.state !== "closed") {
         return { number: hit.number, html_url: hit.html_url || null };
       }
     }
   }
   return null;
+}
+
+/** Issue/评论里的 JSON：去掉诊断正文/附件字段，避免重复撑爆 */
+function bodyJsonForIssue(body) {
+  if (!body || typeof body !== "object") return body;
+  const rest = { ...body };
+  delete rest.diagnose_excerpt;
+  delete rest.diagnose_file;
+  delete rest.diagnose_file_b64;
+  delete rest.diagnose_gist_url;
+  return rest;
+}
+
+const DIAG_FILE_MAX = 512 * 1024;
+/** 与模块 INLINE_MAX 对齐：未超限则全文进 Issue，不建 Gist（少一次 GitHub 请求，也少一个 gist 域名） */
+const DIAG_INLINE_MAX = 48000;
+
+/** 仅在诊断超限时使用；GitHub Issue API 不能直接挂附件 */
+async function createDiagnoseGist(token, body, content) {
+  const text = String(content || "");
+  if (!text.trim()) return null;
+  const clipped = text.length > DIAG_FILE_MAX ? text.slice(0, DIAG_FILE_MAX) : text;
+  const id = body.identity || {};
+  const stamp = String(body.reported_at || new Date().toISOString())
+    .replace(/[:.]/g, "-")
+    .slice(0, 19);
+  const fname = `qsc_diagnose_${id.device || "device"}_${stamp}.txt`;
+  const desc =
+    `QSC diagnose ${id.marketname || id.device || ""} ${String(body.dedupe_key || "").slice(0, 12)}`.trim();
+  const res = await fetch("https://api.github.com/gists", {
+    method: "POST",
+    headers: ghHeaders(token, { "content-type": "application/json" }),
+    body: JSON.stringify({
+      description: desc.slice(0, 200),
+      public: false,
+      files: { [fname]: { content: clipped } },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.log("gist create failed", res.status, data.message || "");
+    return null;
+  }
+  return data.html_url || null;
+}
+
+function resolveDiagnoseFull(body, diagnoseFile) {
+  if (typeof diagnoseFile === "string" && diagnoseFile.trim()) return diagnoseFile;
+  if (typeof body.diagnose_file === "string" && body.diagnose_file.trim()) {
+    return body.diagnose_file;
+  }
+  if (typeof body.diagnose_file_b64 === "string" && body.diagnose_file_b64.trim()) {
+    try {
+      return atob(body.diagnose_file_b64.replace(/\s/g, ""));
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
+/**
+ * 优先 Issue 正文内联诊断（更快）；仅当原文超出 INLINE_MAX / 已截断时才建 Gist。
+ */
+async function attachDiagnoseIfAny(token, body, diagnoseFile) {
+  const excerpt = typeof body.diagnose_excerpt === "string" ? body.diagnose_excerpt : "";
+  const bytes = Number(body.diagnose_bytes) || 0;
+  const flaggedTrunc = body.diagnose_truncated === true;
+  const full = resolveDiagnoseFull(body, diagnoseFile);
+  const needGist =
+    flaggedTrunc ||
+    (full && full.length > DIAG_INLINE_MAX) ||
+    (bytes > 0 && bytes > DIAG_INLINE_MAX);
+
+  if (!needGist) {
+    // 未截断：正文摘要即全文
+    return {
+      ...body,
+      diagnose_truncated: false,
+      diagnose_excerpt: excerpt || full || undefined,
+    };
+  }
+
+  if (!full.trim()) {
+    // 超限但没收到原文件：保留摘要并标记截断
+    return { ...body, diagnose_truncated: true };
+  }
+
+  const url = await createDiagnoseGist(token, body, full);
+  return {
+    ...body,
+    diagnose_truncated: true,
+    diagnose_excerpt: excerpt || full.slice(0, DIAG_INLINE_MAX),
+    diagnose_gist_url: url || undefined,
+  };
+}
+
+async function parseReportRequest(request) {
+  const ct = request.headers.get("content-type") || "";
+  if (ct.includes("multipart/form-data")) {
+    const form = await request.formData();
+    const meta = form.get("meta");
+    if (meta == null) throw new Error("multipart missing meta");
+    const raw = typeof meta === "string" ? meta : await meta.text();
+    const body = JSON.parse(raw);
+    let diagnoseFile = null;
+    const file = form.get("diagnose");
+    if (file != null) {
+      if (typeof file === "string") {
+        diagnoseFile = file;
+      } else if (typeof file.text === "function") {
+        diagnoseFile = await file.text();
+      }
+      if (diagnoseFile && diagnoseFile.length > DIAG_FILE_MAX) {
+        diagnoseFile = diagnoseFile.slice(0, DIAG_FILE_MAX);
+      }
+    }
+    return { body, diagnoseFile };
+  }
+  const body = await request.json();
+  return { body, diagnoseFile: null };
 }
 
 /** 可读短标题：市场名优先，附 device/model；无 preferred 标「需人工」 */
@@ -233,17 +357,38 @@ function issueMarkdown(body) {
   if (body.module_version) {
     lines.push("", `模块版本：\`${body.module_version}\``);
   }
-  if (body.diagnose_excerpt) {
+  if (body.diagnose_gist_url) {
     lines.push(
       "",
-      "## 诊断摘要",
+      "## 诊断原文件",
       "",
-      "```text",
-      String(body.diagnose_excerpt).slice(0, 12000),
-      "```",
+      `- 完整附件（超限，Gist）：${body.diagnose_gist_url}`,
     );
   }
-  lines.push("", "## 原始 JSON", "", "```json", JSON.stringify(body, null, 2), "```");
+  if (body.diagnose_excerpt) {
+    const diag = String(body.diagnose_excerpt);
+    const title =
+      body.diagnose_truncated || body.diagnose_gist_url
+        ? "## 诊断摘要（已截断）"
+        : "## 诊断";
+    lines.push("", title, "", "```text", diag, "```");
+    if (body.diagnose_truncated && !body.diagnose_gist_url) {
+      lines.push(
+        "",
+        "> 诊断原文已截断，完整文件未成功附上；可请用户提供 `/sdcard/qsc_diagnose.txt`。",
+      );
+    }
+  } else if (!body.diagnose_gist_url) {
+    lines.push("", "## 诊断", "", "_（无）_");
+  }
+  lines.push(
+    "",
+    "## 结构化数据",
+    "",
+    "```json",
+    JSON.stringify(bodyJsonForIssue(body), null, 2),
+    "```",
+  );
   return lines.join("\n");
 }
 
@@ -270,13 +415,18 @@ function commentMarkdown(body) {
       `**active**：\`${active.path}\` · start=\`${active.start ?? ""}\` · stop=\`${active.stop ?? ""}\``,
     );
   }
+  if (body.diagnose_gist_url) {
+    lines.push(`**诊断原文件（超限）**：${body.diagnose_gist_url}`);
+  }
   if (body.diagnose_excerpt) {
-    lines.push("", "<details><summary>诊断摘要</summary>", "", "```text");
-    lines.push(String(body.diagnose_excerpt).slice(0, 8000));
+    const sum =
+      body.diagnose_truncated || body.diagnose_gist_url ? "诊断摘要（已截断）" : "诊断";
+    lines.push("", `<details><summary>${sum}</summary>`, "", "```text");
+    lines.push(String(body.diagnose_excerpt));
     lines.push("```", "", "</details>");
   }
-  lines.push("", "<details><summary>原始 JSON</summary>", "", "```json");
-  lines.push(JSON.stringify(body, null, 2));
+  lines.push("", "<details><summary>结构化数据</summary>", "", "```json");
+  lines.push(JSON.stringify(bodyJsonForIssue(body), null, 2));
   lines.push("```", "", "</details>");
   return lines.join("\n");
 }
@@ -769,8 +919,9 @@ async function handleReport(request, env, ctx) {
   if (!token) return bad("server misconfigured", 500);
 
   let body;
+  let diagnoseFile = null;
   try {
-    body = await request.json();
+    ({ body, diagnoseFile } = await parseReportRequest(request));
   } catch {
     return bad("invalid json");
   }
@@ -779,6 +930,7 @@ async function handleReport(request, env, ctx) {
 
   // —— 适配：同机型已有 Issue（人工或机器人）→ 评论追加；否则新开 ——
   if (body.kind === "device-adapt") {
+    body = await attachDiagnoseIfAny(token, body, diagnoseFile);
     const existing = await findExistingAdaptIssue(repo, token, body);
     if (existing && existing.number) {
       await commentOnIssue(repo, token, existing.number, body);
@@ -790,6 +942,7 @@ async function handleReport(request, env, ctx) {
         action: "commented",
         number: existing.number,
         html_url: html,
+        diagnose_gist_url: body.diagnose_gist_url || null,
         dedupe_key: body.dedupe_key,
       });
     }
@@ -800,6 +953,7 @@ async function handleReport(request, env, ctx) {
       action: "created",
       number: issue.number,
       html_url: issue.html_url,
+      diagnose_gist_url: body.diagnose_gist_url || null,
       dedupe_key: body.dedupe_key,
     });
   }
