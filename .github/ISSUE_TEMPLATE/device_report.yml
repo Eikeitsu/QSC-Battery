@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        自动资料会入队后开**草稿 PR**，通常不必手工开本单。
+        一般请用 APP / WebUI 勾选同意后自动上报；仅在无法自动上报时再开本单。
   - type: input
     id: marketname
     attributes:

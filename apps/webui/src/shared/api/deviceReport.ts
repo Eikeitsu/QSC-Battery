@@ -47,7 +47,7 @@ export async function submitDeviceReport(
           : "已提交（已创建 GitHub Issue）",
       };
     }
-    return { ok: true, message: "已入队（将批量开草稿 PR 入库）" };
+    return { ok: true, message: "已上报" };
   }
   if (rc === 2) {
     return {
@@ -62,7 +62,7 @@ export async function submitDeviceReport(
     await exec(`cat '${PATHS.DATADIR}/device_report_last_error' 2>/dev/null`, 3_000)
   ).stdout.trim();
   if (/duplicate|409/.test(`${err}\n${resp}`)) {
-    return { ok: false, message: "资料库已有相同记录（排重）" };
+    return { ok: false, message: "已有相同记录，无需重复提交" };
   }
   return {
     ok: false,

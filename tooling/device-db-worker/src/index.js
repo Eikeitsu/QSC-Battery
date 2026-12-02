@@ -89,10 +89,16 @@ function validate(body) {
       }
     }
   }
-  // 适配 Issue 必须带 preferred，否则维护者无法直接入库
+  // 适配：preferred 最佳；测不出节点时允许诊断摘要 / 候选节点求助
   if (body.kind === "device-adapt") {
     const pref = body.preferred && body.preferred.path;
-    if (!pref) return "device-adapt requires preferred.path";
+    const hasDiag =
+      typeof body.diagnose_excerpt === "string" &&
+      body.diagnose_excerpt.trim().length > 0;
+    const hasCand = Array.isArray(body.candidates) && body.candidates.length > 0;
+    if (!pref && !hasDiag && !hasCand) {
+      return "device-adapt requires preferred.path, diagnose_excerpt, or candidates";
+    }
   }
   return null;
 }
@@ -158,7 +164,7 @@ async function findExistingAdaptIssue(repo, token, body) {
   return null;
 }
 
-/** 可读短标题：市场名优先，附 device/model；dedupe_key 不进标题 */
+/** 可读短标题：市场名优先，附 device/model；无 preferred 标「需人工」 */
 function issueTitle(body) {
   const id = body.identity || {};
   const kind = body.kind === "device-adapt" ? "device-adapt" : "device-report";
@@ -166,10 +172,12 @@ function issueTitle(body) {
   const device = String(id.device || "").trim();
   const model = String(id.model || "").trim();
   const codes = [device, model].filter(Boolean).join("/");
+  const noPref = kind === "device-adapt" && !(body.preferred && body.preferred.path);
   let title;
   if (market && codes) title = `[${kind}] ${market} (${codes})`;
   else if (market) title = `[${kind}] ${market}`;
   else title = `[${kind}] ${codes || "unknown"}`;
+  if (noPref) title += " · 需人工";
   if (title.length > 90) title = `${title.slice(0, 87)}...`;
   return title;
 }
@@ -200,7 +208,17 @@ function issueMarkdown(body) {
       `- **preferred**：\`${pref.path}\` · start=\`${pref.start ?? ""}\` · stop=\`${pref.stop ?? ""}\``,
     );
   } else {
-    lines.push("- **preferred**：（无）");
+    lines.push(
+      "- **preferred**：（无）",
+      "",
+      "> ⚠️ 测开关未写出可用节点（或本机无可用停充节点）。请结合诊断摘要 / 候选列表人工排查。",
+    );
+  }
+  if (Array.isArray(body.candidates) && body.candidates.length) {
+    lines.push("", "### 候选节点（list_switch）", "");
+    for (const c of body.candidates.slice(0, 20)) {
+      lines.push(`- \`${c}\``);
+    }
   }
   if (active.path) {
     lines.push(

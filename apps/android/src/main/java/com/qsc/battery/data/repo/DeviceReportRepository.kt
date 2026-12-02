@@ -62,7 +62,7 @@ class DeviceReportRepository(
                 resp.contains("\"action\":\"commented\"") ||
                     resp.contains("\"action\": \"commented\"")
             val msg = when {
-                k != "device-adapt" -> "已入队（将批量开草稿 PR 入库）"
+                k != "device-adapt" -> "已上报"
                 commented -> "已追加到既有适配 Issue（机器人无法在线聊，材料写在评论里）"
                 else -> "已提交（已创建 GitHub Issue）"
             }
@@ -75,7 +75,9 @@ class DeviceReportRepository(
         }
         if (rc == 3) {
             return@withContext Result.failure(
-                IllegalStateException("请先插电完成测开关并写出 preferred，再提交适配"),
+                IllegalStateException(
+                    "适配材料不足：请先插电测开关写出 preferred，或先跑诊断生成 /sdcard/qsc_diagnose.txt",
+                ),
             )
         }
         val err = root.exec(
@@ -84,7 +86,7 @@ class DeviceReportRepository(
         ).out
         when {
             err.contains("duplicate") || err.contains("409") -> {
-                Result.failure(IllegalStateException("资料库已有相同记录（排重）"))
+                Result.failure(IllegalStateException("已有相同记录，无需重复提交"))
             }
 
             else -> {

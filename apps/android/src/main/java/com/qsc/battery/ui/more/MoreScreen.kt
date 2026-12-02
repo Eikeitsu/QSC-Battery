@@ -54,7 +54,6 @@ fun MoreScreen(
     var tileSheet by remember { mutableStateOf(false) }
     var consentDialog by remember { mutableStateOf(false) }
     var adaptConfirmDialog by remember { mutableStateOf(false) }
-    var adaptBlockedDialog by remember { mutableStateOf(false) }
     var pendingReportKind by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect { vm.refreshMeta() }
@@ -163,21 +162,17 @@ fun MoreScreen(
                     summary = if (ui.preferredPath.isNotBlank()) {
                         "已测出 preferred；有诊断更好。同机型已有 Issue 则追加评论\n${ui.preferredPath}"
                     } else {
-                        "请先插电完成「测开关」写出 preferred，再提交"
+                        "测不出节点也可提交：先跑诊断，带候选/诊断开「需人工」Issue"
                     },
                     onClick = {
                         if (ui.anyReportBusy) return@ChargeListRow
-                        if (ui.preferredPath.isBlank()) {
-                            adaptBlockedDialog = true
-                        } else {
-                            adaptConfirmDialog = true
-                        }
+                        adaptConfirmDialog = true
                     },
                 )
                 ChargeDivider()
                 ChargeListRow(
                     title = if (ui.reportBusy) "上报资料中…" else "上报本机资料",
-                    summary = "身份 + 节点摘要入队；批量草稿 PR 入库，不立刻改停充",
+                    summary = "上报机型身份与充电节点摘要，便于完善适配",
                     onClick = {
                         if (ui.anyReportBusy) return@ChargeListRow
                         if (!ui.reportConsent) {
@@ -251,31 +246,23 @@ fun MoreScreen(
         }
     }
 
-    if (adaptBlockedDialog) {
-        AlertDialog(
-            onDismissRequest = { adaptBlockedDialog = false },
-            title = { Text("还不能提交适配") },
-            text = {
-                Text(
-                    "请先插电，在 Magisk 模块 Action 或本应用「测开关」里跑完测试，" +
-                        "确认能停充且能恢复后，会自动写出 preferred，再回到这里提交。",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { adaptBlockedDialog = false }) { Text("知道了") }
-            },
-        )
-    }
-
     if (adaptConfirmDialog) {
+        val hasPref = ui.preferredPath.isNotBlank()
         AlertDialog(
             onDismissRequest = { adaptConfirmDialog = false },
-            title = { Text("提交本机适配？") },
+            title = { Text(if (hasPref) "提交本机适配？" else "提交求助适配？") },
             text = {
                 Text(
-                    "将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n" +
-                        "同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\n" +
-                        "preferred：\n${ui.preferredPath}",
+                    if (hasPref) {
+                        "将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n" +
+                            "同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\n" +
+                            "preferred：\n${ui.preferredPath}"
+                    } else {
+                        "本机尚未写出 preferred（测开关失败或无可用停充节点）。\n" +
+                            "请先跑诊断（Action：音量下→音量上，报告在 /sdcard/qsc_diagnose.txt），" +
+                            "将带上诊断摘要与候选节点开「需人工」Issue。\n" +
+                            "同机型已有 Issue 会追加评论。"
+                    },
                 )
             },
             confirmButton = {
@@ -287,7 +274,7 @@ fun MoreScreen(
                             vm.refreshMeta()
                         }
                     },
-                ) { Text("提交") }
+                ) { Text(if (hasPref) "提交" else "仍要提交") }
             },
             dismissButton = {
                 TextButton(onClick = { adaptConfirmDialog = false }) { Text("取消") }

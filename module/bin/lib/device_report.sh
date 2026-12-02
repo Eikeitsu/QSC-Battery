@@ -217,6 +217,12 @@ qsc_device_report_build_json() {
 	echo
 }
 
+# 单 URL 网络超时（只约束 curl/wget 本身；组 JSON / 读诊断等本地前置不受此限）
+# 连接含 DNS+TLS，弱网/被干扰时宜留余量；整请求含上传 body。
+# 三域名串行仍只在后台跑，不挡 Magisk 安装 UI / 主服务循环。
+QSC_DEVICE_REPORT_CONNECT_TIMEOUT="${QSC_DEVICE_REPORT_CONNECT_TIMEOUT:-10}"
+QSC_DEVICE_REPORT_MAX_TIME="${QSC_DEVICE_REPORT_MAX_TIME:-25}"
+
 # POST 单个 URL；0=成功/409 已存在；非 0=失败
 qsc_device_report_post_one() {
 	local url="$1" code=0
@@ -226,16 +232,29 @@ qsc_device_report_post_one() {
 		code="$(
 			curl -sS -o "$DATADIR/device_report_last_response" \
 				-w '%{http_code}' \
+				--connect-timeout "$QSC_DEVICE_REPORT_CONNECT_TIMEOUT" \
+				--max-time "$QSC_DEVICE_REPORT_MAX_TIME" \
 				-X POST -H 'Content-Type: application/json' \
 				--data-binary @"$DATADIR/device_report_pending.json" \
 				"$url" 2>"$DATADIR/device_report_last_error"
 		)" || code="000"
 	elif command -v wget >/dev/null 2>&1; then
 		# wget 难取状态码：成功写文件即认；失败看 stderr
-		if wget -qO "$DATADIR/device_report_last_response" \
-			--header='Content-Type: application/json' \
-			--post-file="$DATADIR/device_report_pending.json" \
-			"$url" 2>"$DATADIR/device_report_last_error"; then
+		_wget_ok=0
+		if command -v timeout >/dev/null 2>&1; then
+			timeout "$QSC_DEVICE_REPORT_MAX_TIME" wget -qO "$DATADIR/device_report_last_response" \
+				--header='Content-Type: application/json' \
+				--post-file="$DATADIR/device_report_pending.json" \
+				-T "$QSC_DEVICE_REPORT_CONNECT_TIMEOUT" --tries=1 \
+				"$url" 2>"$DATADIR/device_report_last_error" && _wget_ok=1
+		else
+			wget -qO "$DATADIR/device_report_last_response" \
+				--header='Content-Type: application/json' \
+				--post-file="$DATADIR/device_report_pending.json" \
+				-T "$QSC_DEVICE_REPORT_CONNECT_TIMEOUT" --tries=1 \
+				"$url" 2>"$DATADIR/device_report_last_error" && _wget_ok=1
+		fi
+		if [ "$_wget_ok" = "1" ]; then
 			if grep -q '"ok"[[:space:]]*:[[:space:]]*true' "$DATADIR/device_report_last_response" 2>/dev/null; then
 				code=200
 			elif grep -qi 'duplicate' "$DATADIR/device_report_last_response" 2>/dev/null; then
@@ -263,16 +282,43 @@ qsc_device_report_post_one() {
 	esac
 }
 
+# 后台跑上报逻辑（不阻塞 Magisk 安装 UI / 主服务循环）
+qsc_device_report_spawn() {
+	local fn="$1"
+	[ -n "$fn" ] || return 1
+	[ -n "${MODDIR:-}" ] || return 1
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh -c '
+			. "$1/bin/common.sh" 2>/dev/null || exit 0
+			type "'"$fn"'" >/dev/null 2>&1 && '"$fn"'
+		' _ "$MODDIR" </dev/null >/dev/null 2>&1 &
+	else
+		(
+			. "$MODDIR/bin/common.sh" 2>/dev/null || exit 0
+			type "$fn" >/dev/null 2>&1 && "$fn"
+		) </dev/null >/dev/null 2>&1 &
+	fi
+}
+
 qsc_device_report_post() {
 	local kind="${1:-device-report}" body url rc=1 any=0
 	type qsc_device_report_build_json >/dev/null 2>&1 || return 1
 	mkdir -p "$DATADIR" 2>/dev/null
-	# 适配提交必须已有 preferred（测开关成功写入）
+	# 适配：有 preferred 最佳；无 preferred 时允许带诊断/候选节点求助（测不出停充的机型）
 	if [ "$kind" = "device-adapt" ]; then
 		_pref="$(qsc_profile_get preferred_switch 2>/dev/null)"
 		if [ -z "$_pref" ]; then
-			printf 'device-adapt requires preferred_switch\n' >"$DATADIR/device_report_last_error" 2>/dev/null
-			return 3
+			_has_diag=0
+			_has_cand=0
+			[ -f /sdcard/qsc_diagnose.txt ] && _has_diag=1
+			if [ -f "$LIST_SWITCH" ] && grep -q '[^[:space:]]' "$LIST_SWITCH" 2>/dev/null; then
+				_has_cand=1
+			fi
+			if [ "$_has_diag" != "1" ] && [ "$_has_cand" != "1" ]; then
+				printf 'device-adapt needs preferred, diagnose (/sdcard/qsc_diagnose.txt), or list_switch candidates\n' \
+					>"$DATADIR/device_report_last_error" 2>/dev/null
+				return 3
+			fi
 		fi
 	fi
 	body="$(qsc_device_report_build_json "$kind")" || return 1
@@ -303,7 +349,7 @@ EOF
 	return "$rc"
 }
 
-# 已同意且本 versionCode 未成功上报 → 尝试一次
+# 已同意且本 versionCode 未成功上报 → 尝试一次（调用方应放后台；失败静默）
 qsc_device_report_maybe_auto() {
 	local ver sent_ver
 	qsc_device_report_consented || return 0
@@ -333,12 +379,13 @@ qsc_device_report_stop_ok_ready() {
 	return 0
 }
 
-# 停充正常后上报一次；成功写 device_report_stop_ok_sent，后续不再上报
-qsc_device_report_maybe_stop_ok() {
+# 实际联网上报（供 spawn）；成功写 stop_ok_sent
+qsc_device_report_do_stop_ok() {
 	local path=""
-	qsc_device_report_consented || return 0
-	[ -f "$DATADIR/device_report_stop_ok_sent" ] && return 0
-	qsc_device_report_stop_ok_ready || return 0
+	[ -f "$DATADIR/device_report_stop_ok_sent" ] && {
+		rm -f "$DATADIR/device_report_stop_ok_pending" 2>/dev/null
+		return 0
+	}
 	if qsc_device_report_read_active; then
 		path="$QSC_REPORT_ACTIVE_PATH"
 	else
@@ -352,15 +399,30 @@ qsc_device_report_maybe_stop_ok() {
 			echo "trigger=stop_ok"
 		} >"$DATADIR/device_report_stop_ok_sent"
 	fi
+	rm -f "$DATADIR/device_report_stop_ok_pending" 2>/dev/null
 }
 
-# 测开关已验证可逆有效：不等待插电电流态，直接记一次（仍需同意）
-qsc_device_report_maybe_after_test() {
+# 停充正常后上报一次：本地判定同步，联网后台（不堵主循环）
+qsc_device_report_maybe_stop_ok() {
 	qsc_device_report_consented || return 0
 	[ -f "$DATADIR/device_report_stop_ok_sent" ] && return 0
+	[ -f "$DATADIR/device_report_stop_ok_pending" ] && return 0
+	qsc_device_report_stop_ok_ready || return 0
+	touch "$DATADIR/device_report_stop_ok_pending" 2>/dev/null
+	qsc_device_report_spawn qsc_device_report_do_stop_ok
+}
+
+qsc_device_report_do_after_test() {
 	local pref
+	[ -f "$DATADIR/device_report_stop_ok_sent" ] && {
+		rm -f "$DATADIR/device_report_stop_ok_pending" 2>/dev/null
+		return 0
+	}
 	pref="$(qsc_profile_get preferred_switch 2>/dev/null)"
-	[ -n "$pref" ] || return 0
+	[ -n "$pref" ] || {
+		rm -f "$DATADIR/device_report_stop_ok_pending" 2>/dev/null
+		return 0
+	}
 	if qsc_device_report_post "device-report" >/dev/null 2>&1; then
 		{
 			echo "at=$(date +%s 2>/dev/null)"
@@ -369,4 +431,17 @@ qsc_device_report_maybe_after_test() {
 			echo "trigger=test_switch"
 		} >"$DATADIR/device_report_stop_ok_sent"
 	fi
+	rm -f "$DATADIR/device_report_stop_ok_pending" 2>/dev/null
+}
+
+# 测开关已验证可逆有效：不等待插电电流态；联网后台
+qsc_device_report_maybe_after_test() {
+	local pref
+	qsc_device_report_consented || return 0
+	[ -f "$DATADIR/device_report_stop_ok_sent" ] && return 0
+	[ -f "$DATADIR/device_report_stop_ok_pending" ] && return 0
+	pref="$(qsc_profile_get preferred_switch 2>/dev/null)"
+	[ -n "$pref" ] || return 0
+	touch "$DATADIR/device_report_stop_ok_pending" 2>/dev/null
+	qsc_device_report_spawn qsc_device_report_do_after_test
 }

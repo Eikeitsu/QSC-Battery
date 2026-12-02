@@ -52,7 +52,7 @@ const anyReportBusy = computed(() => adaptBusy.value || reportBusy.value);
 const adaptSummary = computed(() =>
   preferredPath.value
     ? `已测出 preferred；有诊断更好。同机型已有 Issue 则追加评论\n${preferredPath.value}`
-    : "请先插电完成「测开关」写出 preferred，再提交",
+    : "测不出节点也可提交：先跑诊断（Action 音量下→上），带候选/诊断开「需人工」Issue",
 );
 
 function extractModelFromDeviceName(deviceName: string): string {
@@ -325,26 +325,21 @@ async function onToggleReportConsent(on: boolean) {
 async function onSubmitReport(kind: "device-report" | "device-adapt") {
   if (kind === "device-adapt") {
     await refreshPreferred();
-    if (!preferredPath.value) {
-      try {
-        await showConfirmDialog({
-          title: "还不能提交适配",
-          message:
-            "请先插电，在 Magisk 模块 Action 或本页相关入口跑完「测开关」，确认能停充且能恢复后，会写出 preferred，再回来提交。",
-          confirmButtonText: "知道了",
-          showCancelButton: false,
-        });
-      } catch {
-        /* ignore */
-      }
-      return;
-    }
     try {
-      await showConfirmDialog({
-        title: "提交本机适配？",
-        message: `将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\npreferred：\n${preferredPath.value}`,
-        confirmButtonText: "提交",
-      });
+      if (preferredPath.value) {
+        await showConfirmDialog({
+          title: "提交本机适配？",
+          message: `将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\npreferred：\n${preferredPath.value}`,
+          confirmButtonText: "提交",
+        });
+      } else {
+        await showConfirmDialog({
+          title: "提交求助适配？",
+          message:
+            "本机尚未写出 preferred（测开关失败或无可用停充节点）。\n请先跑诊断（Action：音量下→音量上，报告在 /sdcard/qsc_diagnose.txt），将带上诊断摘要与候选节点开「需人工」Issue。\n同机型已有 Issue 会追加评论。",
+          confirmButtonText: "仍要提交",
+        });
+      }
     } catch {
       return;
     }
@@ -384,7 +379,7 @@ onMounted(async () => {
 <template>
   <SectionHead
     title="机型资料库"
-    hint="适配 → Issue；自动资料 → 队列后草稿 PR。先测开关再提交适配。"
+    hint="适配 → Issue；无 preferred 也可交诊断求助。亦可上报本机摘要。"
   />
   <ThemedCard>
     <van-cell center title="同意上报机型资料" label="安装/更新与停充正常时可自动上报摘要">
@@ -407,13 +402,7 @@ onMounted(async () => {
         :disabled="anyReportBusy && !adaptBusy"
         @click="onSubmitReport('device-adapt')"
       >
-        {{
-          adaptBusy
-            ? "提交适配中…"
-            : preferredPath
-              ? "提交本机适配"
-              : "提交适配（需先测开关）"
-        }}
+        {{ adaptBusy ? "提交适配中…" : preferredPath ? "提交本机适配" : "提交求助适配" }}
       </van-button>
       <van-button
         size="small"
