@@ -65,7 +65,7 @@
 
 停充看内核节点，**列表仅为实测反馈、仅供参考**，同型号因系统/内核不同也可能无效；请刷入后自行验证。详见 [适配机型说明](docs/guide/devices.md)。
 
-参考机型：红米 K40 / K50U / K60 / Note 12 Turbo / K90 Ultra，小米 13 / 14 / 17 Pro，一加 Ace 2 Pro / 15 等。
+参考机型：红米 K40 / K50U / K60 / K60 Pro / Note 12 Turbo / K90 Ultra，小米 13 / 14 / 17 Pro，一加 Ace 2 Pro / 15，Pixel 7a 等。
 
 ## 快速开始
 

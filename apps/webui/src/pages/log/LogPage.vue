@@ -19,8 +19,10 @@ const {
   eventsNewestFirst,
   loadingEvents,
   eventSummary,
+  exporting,
   onButtonRefresh,
   onClear,
+  onExport,
   refreshEvents,
 } = useLogPage();
 </script>
@@ -38,11 +40,13 @@ const {
       :events="eventsNewestFirst"
       :loading-events="loadingEvents"
       :event-summary="eventSummary"
+      :exporting="exporting"
       @update:level-filter="levelFilter = $event"
       @update:view-mode="viewMode = $event"
       @update:log-tab="logTab = $event"
       @refresh="onButtonRefresh"
       @clear="onClear"
+      @export="onExport"
       @refresh-events="refreshEvents"
     />
     <LogMiuix
@@ -56,11 +60,13 @@ const {
       :events="eventsNewestFirst"
       :loading-events="loadingEvents"
       :event-summary="eventSummary"
+      :exporting="exporting"
       @update:level-filter="levelFilter = $event"
       @update:view-mode="viewMode = $event"
       @update:log-tab="logTab = $event"
       @refresh="onButtonRefresh"
       @clear="onClear"
+      @export="onExport"
       @refresh-events="refreshEvents"
     />
     <LogDefault
@@ -74,11 +80,13 @@ const {
       :events="eventsNewestFirst"
       :loading-events="loadingEvents"
       :event-summary="eventSummary"
+      :exporting="exporting"
       @update:level-filter="levelFilter = $event"
       @update:view-mode="viewMode = $event"
       @update:log-tab="logTab = $event"
       @refresh="onButtonRefresh"
       @clear="onClear"
+      @export="onExport"
       @refresh-events="refreshEvents"
     />
   </div>

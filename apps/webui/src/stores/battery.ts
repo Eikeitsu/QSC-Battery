@@ -86,7 +86,11 @@ export const useAppStore = defineStore("app", () => {
     refreshStatus,
   });
 
-  const { refreshLog, clearLog } = createLogActions(logText, logLines, logSize);
+  const { refreshLog, clearLog, exportLogs } = createLogActions(
+    logText,
+    logLines,
+    logSize,
+  );
 
   const plans = createBatteryPlans(settings, current, currentFeature);
 
@@ -147,5 +151,6 @@ export const useAppStore = defineStore("app", () => {
     refreshStatus,
     refreshLog,
     clearLog,
+    exportLogs,
   };
 });

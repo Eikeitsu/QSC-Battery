@@ -3,6 +3,13 @@ import { PATHS } from "@/shared";
 import * as api from "@/shared/api";
 import type { Ref } from "vue";
 
+function shortExportPath(path: string): string {
+  const m = path.match(/\/(Download\/[^/]+)$/);
+  if (m) return m[1];
+  const base = path.split("/").pop();
+  return base || path;
+}
+
 export function createLogActions(
   logText: Ref<string>,
   logLines: Ref<number>,
@@ -32,5 +39,21 @@ export function createLogActions(
     showSuccessToast("日志已清空");
   }
 
-  return { refreshLog, clearLog };
+  async function exportLogs(): Promise<boolean> {
+    showToast({ message: "正在保存日志…", duration: 0 });
+    try {
+      const result = await api.exportLogsToSdcard();
+      if (!result.ok) {
+        showToast(result.message);
+        return false;
+      }
+      showSuccessToast(`已保存到 ${shortExportPath(result.path)}`);
+      return true;
+    } catch {
+      showToast("保存失败");
+      return false;
+    }
+  }
+
+  return { refreshLog, clearLog, exportLogs };
 }

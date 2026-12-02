@@ -1,5 +1,5 @@
 import { computed, ref, watch } from "vue";
-import { showConfirmDialog } from "vant";
+import { showConfirmDialog, showToast } from "vant";
 import { useThemePackClass } from "@/composables";
 import {
   STORAGE_KEYS,
@@ -97,6 +97,21 @@ export function useLogPage() {
     theme.restoreChromeInsets?.();
   }
 
+  const exporting = ref(false);
+
+  async function onExport() {
+    if (exporting.value) {
+      showToast("正在保存，请稍候");
+      return;
+    }
+    exporting.value = true;
+    try {
+      await store.exportLogs();
+    } finally {
+      exporting.value = false;
+    }
+  }
+
   return {
     store,
     theme,
@@ -110,8 +125,10 @@ export function useLogPage() {
     visibleLogLines,
     logSessions,
     filterActive,
+    exporting,
     onButtonRefresh,
     onClear,
+    onExport,
     refreshEvents,
   };
 }

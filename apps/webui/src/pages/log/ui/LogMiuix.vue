@@ -19,11 +19,13 @@ defineProps<{
   events: ChargeEvent[];
   loadingEvents: boolean;
   eventSummary: string;
+  exporting?: boolean;
 }>();
 
 defineEmits<{
   refresh: [];
   clear: [];
+  export: [];
   "refresh-events": [];
   "update:levelFilter": [v: string];
   "update:viewMode": [v: "flat" | "session"];
@@ -83,6 +85,14 @@ const store = useAppStore();
       </div>
       <div class="miuix-actions">
         <button type="button" class="miuix-btn" @click="$emit('refresh')">刷新</button>
+        <button
+          type="button"
+          class="miuix-btn"
+          :disabled="exporting"
+          @click="$emit('export')"
+        >
+          {{ exporting ? "保存中…" : "保存" }}
+        </button>
         <button type="button" class="miuix-btn danger" @click="$emit('clear')">
           清空
         </button>
@@ -109,6 +119,14 @@ const store = useAppStore();
       <div class="miuix-actions top">
         <button type="button" class="miuix-btn" @click="$emit('refresh-events')">
           刷新
+        </button>
+        <button
+          type="button"
+          class="miuix-btn"
+          :disabled="exporting"
+          @click="$emit('export')"
+        >
+          {{ exporting ? "保存中…" : "保存" }}
         </button>
         <button type="button" class="miuix-btn danger" @click="$emit('clear')">
           清空
@@ -198,6 +216,7 @@ const store = useAppStore();
 
 .miuix-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 12px var(--qsc-cell-pad-x, 16px);
 

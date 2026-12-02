@@ -19,11 +19,13 @@ defineProps<{
   events: ChargeEvent[];
   loadingEvents: boolean;
   eventSummary: string;
+  exporting?: boolean;
 }>();
 
 defineEmits<{
   refresh: [];
   clear: [];
+  export: [];
   "refresh-events": [];
   "update:levelFilter": [v: string];
   "update:viewMode": [v: "flat" | "session"];
@@ -70,6 +72,15 @@ const store = useAppStore();
           <van-button size="small" round type="primary" @click="$emit('refresh')">
             刷新
           </van-button>
+          <van-button
+            size="small"
+            round
+            plain
+            :loading="exporting"
+            @click="$emit('export')"
+          >
+            保存
+          </van-button>
           <van-button size="small" round plain type="danger" @click="$emit('clear')">
             清空
           </van-button>
@@ -107,6 +118,15 @@ const store = useAppStore();
         <div class="log-md3-meta__actions">
           <van-button size="small" round type="primary" @click="$emit('refresh-events')">
             刷新
+          </van-button>
+          <van-button
+            size="small"
+            round
+            plain
+            :loading="exporting"
+            @click="$emit('export')"
+          >
+            保存
           </van-button>
           <van-button size="small" round plain type="danger" @click="$emit('clear')">
             清空
@@ -172,6 +192,8 @@ const store = useAppStore();
 
 .log-md3-meta__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
   flex-shrink: 0;
 }
