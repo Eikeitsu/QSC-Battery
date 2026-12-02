@@ -31,12 +31,24 @@ qscd_try_candidate() {
 		esac
 		echo "$_used_impl" >"$MODPATH/data/native_impl_used" 2>/dev/null
 		echo "$3" >"$MODPATH/data/native_src" 2>/dev/null
+		# 守护版本走独立线：优先 sidecar qscd.version / 调用方传入；禁止用 module.prop 抬号
 		_version="$4"
-		[ -n "$_version" ] || _version="$(sed -n 's/^version=//p' "$MODPATH/module.prop" 2>/dev/null | head -n1 | tr -d ' \r\n')"
+		_code=""
+		if [ -f "$MODPATH/bin/qscd.version" ]; then
+			[ -z "$_version" ] && _version="$(sed -n 's/^version=//p' "$MODPATH/bin/qscd.version" 2>/dev/null | head -n1 | tr -d ' \r\n')"
+			_code="$(sed -n 's/^versionCode=//p' "$MODPATH/bin/qscd.version" 2>/dev/null | head -n1 | tr -cd '0-9')"
+		fi
 		[ -n "$_version" ] && echo "$_version" >"$MODPATH/data/native_version" 2>/dev/null
+		[ -n "$_code" ] && echo "$_code" >"$MODPATH/data/native_version_code" 2>/dev/null
 		case "$_used_impl" in
-			c) [ -n "$_version" ] && echo "$_version" >"$MODPATH/data/native_version_c" 2>/dev/null ;;
-			*) [ -n "$_version" ] && echo "$_version" >"$MODPATH/data/native_version_rust" 2>/dev/null ;;
+			c)
+				[ -n "$_version" ] && echo "$_version" >"$MODPATH/data/native_version_c" 2>/dev/null
+				[ -n "$_code" ] && echo "$_code" >"$MODPATH/data/native_version_code_c" 2>/dev/null
+				;;
+			*)
+				[ -n "$_version" ] && echo "$_version" >"$MODPATH/data/native_version_rust" 2>/dev/null
+				[ -n "$_code" ] && echo "$_code" >"$MODPATH/data/native_version_code_rust" 2>/dev/null
+				;;
 		esac
 		return 0
 	fi

@@ -53,6 +53,8 @@ fun MoreScreen(
     val ui by vm.ui.collectAsStateWithLifecycle()
     var tileSheet by remember { mutableStateOf(false) }
     var consentDialog by remember { mutableStateOf(false) }
+    var adaptConfirmDialog by remember { mutableStateOf(false) }
+    var adaptBlockedDialog by remember { mutableStateOf(false) }
     var pendingReportKind by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect { vm.refreshMeta() }
@@ -145,7 +147,7 @@ fun MoreScreen(
                 ChargeToggleRow(
                     title = "同意上报机型资料",
                     checked = ui.reportConsent,
-                    summary = "仅型号/代号/系统与充电节点摘要；同意后安装或更新可自动上报一次",
+                    summary = "仅型号/代号/系统与充电节点摘要；同意后安装或更新、停充正常时可自动上报",
                     onCheckedChange = { on ->
                         if (on && !ui.reportConsent) {
                             consentDialog = true
@@ -157,22 +159,27 @@ fun MoreScreen(
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = if (ui.reportBusy) "提交中…" else "提交本机适配",
-                    summary = "需已测出 preferred；创建 GitHub Issue（排重）",
+                    title = if (ui.adaptBusy) "提交适配中…" else "提交本机适配",
+                    summary = if (ui.preferredPath.isNotBlank()) {
+                        "已测出 preferred；有诊断更好。同机型已有 Issue 则追加评论\n${ui.preferredPath}"
+                    } else {
+                        "请先插电完成「测开关」写出 preferred，再提交"
+                    },
                     onClick = {
-                        if (!ui.reportBusy) {
-                            vm.submitDeviceReport("device-adapt") {
-                                snackbar.showSnackbar(it)
-                            }
+                        if (ui.anyReportBusy) return@ChargeListRow
+                        if (ui.preferredPath.isBlank()) {
+                            adaptBlockedDialog = true
+                        } else {
+                            adaptConfirmDialog = true
                         }
                     },
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = if (ui.reportBusy) "提交中…" else "上报本机资料",
-                    summary = "不含完整诊断；用于建资料库，本期不自动改停充",
+                    title = if (ui.reportBusy) "上报资料中…" else "上报本机资料",
+                    summary = "身份 + 节点摘要入队；批量草稿 PR 入库，不立刻改停充",
                     onClick = {
-                        if (ui.reportBusy) return@ChargeListRow
+                        if (ui.anyReportBusy) return@ChargeListRow
                         if (!ui.reportConsent) {
                             pendingReportKind = "device-report"
                             consentDialog = true
@@ -242,6 +249,50 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    if (adaptBlockedDialog) {
+        AlertDialog(
+            onDismissRequest = { adaptBlockedDialog = false },
+            title = { Text("还不能提交适配") },
+            text = {
+                Text(
+                    "请先插电，在 Magisk 模块 Action 或本应用「测开关」里跑完测试，" +
+                        "确认能停充且能恢复后，会自动写出 preferred，再回到这里提交。",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { adaptBlockedDialog = false }) { Text("知道了") }
+            },
+        )
+    }
+
+    if (adaptConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { adaptConfirmDialog = false },
+            title = { Text("提交本机适配？") },
+            text = {
+                Text(
+                    "将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n" +
+                        "同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\n" +
+                        "preferred：\n${ui.preferredPath}",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        adaptConfirmDialog = false
+                        vm.submitDeviceReport("device-adapt") {
+                            snackbar.showSnackbar(it)
+                            vm.refreshMeta()
+                        }
+                    },
+                ) { Text("提交") }
+            },
+            dismissButton = {
+                TextButton(onClick = { adaptConfirmDialog = false }) { Text("取消") }
+            },
+        )
     }
 
     if (consentDialog) {

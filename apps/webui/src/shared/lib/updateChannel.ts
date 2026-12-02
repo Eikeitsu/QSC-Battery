@@ -249,10 +249,14 @@ export async function checkUpdateChannel(
 
   const daemon = daemonRaw ? forImpl(daemonRaw, daemonImpl) : null;
   const daemonMissing = !localDaemon.version && !localDaemon.code;
+  // 与 APP UpdateRepository 对齐：
+  // - 可更新：本地已有 versionCode，且远端更大
+  // - 可切换：远端更小（换通道/降级），勿当成「可更新」
+  // - 仅有 version 字符串、code=0（模块安装未写 code）时不误报可更新
   const daemonHasUpdate = !!(
     daemon &&
     daemon.versionCode > 0 &&
-    (daemonMissing || daemon.versionCode > localDaemon.code)
+    (daemonMissing || (localDaemon.code > 0 && daemon.versionCode > localDaemon.code))
   );
   const daemonCanSwitch = !!(
     daemon &&

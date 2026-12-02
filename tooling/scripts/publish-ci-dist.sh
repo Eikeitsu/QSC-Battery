@@ -139,6 +139,15 @@ case "$COMPONENT" in
     copy_one module/bin/qscdc-arm64 qscd-c-arm64
     copy_one module/bin/qscdc-arm qscd-c-arm
     printf '%s\n' "$SHA" >"$STAGE/qscd/SOURCE_SHA"
+    # 守护独立版本戳（安装侧读 bin/qscd.version，不用 module.prop）
+    if [ -n "${DAEMON_VERSION:-}" ] && [ -n "${DAEMON_CODE:-}" ]; then
+      {
+        echo "version=$DAEMON_VERSION"
+        echo "versionCode=$DAEMON_CODE"
+      } >"$STAGE/qscd/qscd.version"
+      cp -f "$STAGE/qscd/qscd.version" module/bin/qscd.version 2>/dev/null || true
+      echo "ci-dist: qscd/qscd.version ($DAEMON_VERSION / $DAEMON_CODE)"
+    fi
     rmdir "$STAGE/module" 2>/dev/null || true
     rmdir "$STAGE/app" 2>/dev/null || true
     ;;

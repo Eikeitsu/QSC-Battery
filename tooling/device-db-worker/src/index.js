@@ -2,7 +2,7 @@
  * QSC device-db Worker
  *
  * POST /v1/report
- *   device-adapt  → 即时开 Issue（同机型排重）
+ *   device-adapt  → 开 Issue（label: auto）；同机型已有则评论追加（含人工 Issue）
  *   device-report → 入 KV 队列（同 dedupe_key 覆盖）；满 BATCH_THRESHOLD 或 Cron/手动冲刷 → 草稿 PR
  *
  * POST /v1/flush          Authorization: Bearer FLUSH_SECRET
@@ -80,10 +80,19 @@ function validate(body) {
   if (Array.isArray(body.candidates)) {
     if (body.candidates.length > 40) return "too many candidates";
     for (const c of body.candidates) {
-      if (typeof c !== "string" || (c && !PATH_OK.test(c))) {
+      if (typeof c !== "string") return "candidate path not allowed";
+      if (!c) continue;
+      // 允许 "path" 或 list_switch 全条目 "path,start=…,stop=…"
+      const pathOnly = c.split(",")[0];
+      if (!PATH_OK.test(pathOnly) || pathOnly.includes("..")) {
         return "candidate path not allowed";
       }
     }
+  }
+  // 适配 Issue 必须带 preferred，否则维护者无法直接入库
+  if (body.kind === "device-adapt") {
+    const pref = body.preferred && body.preferred.path;
+    if (!pref) return "device-adapt requires preferred.path";
   }
   return null;
 }
@@ -108,45 +117,172 @@ async function ghSearch(repo, token, query) {
   return { total: Number(data.total_count || 0), items: data.items || [] };
 }
 
-async function issueExistsByDedupe(repo, token, dedupeKey) {
-  const r = await ghSearch(repo, token, `repo:${repo} is:issue in:title ${dedupeKey}`);
-  return r.total > 0;
-}
-
-async function adaptDeviceIssueExists(repo, token, device, model) {
-  const deviceSafe = String(device || "")
+/** 找已有适配 Issue：dedupe → device/model/市场名；命中则评论追加，不再新开 */
+async function findExistingAdaptIssue(repo, token, body) {
+  const id = body.identity || {};
+  const key = String(body.dedupe_key || "");
+  const deviceSafe = String(id.device || "")
     .replace(/[^\w.-]/g, " ")
     .trim();
-  const modelSafe = String(model || "")
+  const modelSafe = String(id.model || "")
     .replace(/[^\w.-]/g, " ")
     .trim();
-  if (!deviceSafe || !modelSafe) return { exists: false };
-  const needle = `${deviceSafe}/${modelSafe}`;
-  const queries = [
-    `repo:${repo} is:issue label:device-adapt in:title "${needle}"`,
-    `repo:${repo} is:issue in:title "[device-adapt] ${needle}"`,
-  ];
+  const marketSafe = String(id.marketname || "")
+    .replace(/"/g, "")
+    .trim();
+  const queries = [];
+  if (key) {
+    queries.push(`repo:${repo} is:issue in:body dedupe_key=${key}`);
+    queries.push(`repo:${repo} is:issue in:title ${key}`);
+  }
+  if (marketSafe) {
+    queries.push(`repo:${repo} is:issue label:device-adapt in:title "${marketSafe}"`);
+  }
+  if (deviceSafe && modelSafe) {
+    const codes = `${deviceSafe}/${modelSafe}`;
+    queries.push(
+      `repo:${repo} is:issue label:device-adapt in:title "${codes}"`,
+      `repo:${repo} is:issue in:title "[device-adapt] ${codes}"`,
+      `repo:${repo} is:issue in:title "[device-adapt] ${marketSafe || codes}"`,
+    );
+  }
   for (const q of queries) {
     const r = await ghSearch(repo, token, q);
     if (r.total > 0) {
       const hit = r.items[0] || {};
-      return { exists: true, number: hit.number, html_url: hit.html_url };
+      if (hit.number) {
+        return { number: hit.number, html_url: hit.html_url || null };
+      }
     }
   }
-  return { exists: false };
+  return null;
+}
+
+/** 可读短标题：市场名优先，附 device/model；dedupe_key 不进标题 */
+function issueTitle(body) {
+  const id = body.identity || {};
+  const kind = body.kind === "device-adapt" ? "device-adapt" : "device-report";
+  const market = String(id.marketname || "").trim();
+  const device = String(id.device || "").trim();
+  const model = String(id.model || "").trim();
+  const codes = [device, model].filter(Boolean).join("/");
+  let title;
+  if (market && codes) title = `[${kind}] ${market} (${codes})`;
+  else if (market) title = `[${kind}] ${market}`;
+  else title = `[${kind}] ${codes || "unknown"}`;
+  if (title.length > 90) title = `${title.slice(0, 87)}...`;
+  return title;
+}
+
+function issueMarkdown(body) {
+  const id = body.identity || {};
+  const pref = body.preferred || {};
+  const active = body.active || {};
+  const lines = [
+    "<!-- qsc-device-db auto -->",
+    `<!-- dedupe_key=${body.dedupe_key} device=${id.device} model=${id.model} kind=${body.kind} -->`,
+    "",
+    "## 机型",
+    "",
+    `| 项 | 值 |`,
+    `| --- | --- |`,
+    `| 市场名 | ${id.marketname || "—"} |`,
+    `| device / model | \`${id.device || "?"}\` / \`${id.model || "?"}\` |`,
+    `| 品牌 | ${id.brand || id.manufacturer || "—"} |`,
+    `| SoC / platform | ${id.soc || "—"} / ${id.platform || id.board || "—"} |`,
+    `| 系统 | Android ${id.release || "?"} · SDK ${id.sdk || "?"} · \`${id.incremental || id.display_id || ""}\` |`,
+    "",
+    "## 停充节点",
+    "",
+  ];
+  if (pref.path) {
+    lines.push(
+      `- **preferred**：\`${pref.path}\` · start=\`${pref.start ?? ""}\` · stop=\`${pref.stop ?? ""}\``,
+    );
+  } else {
+    lines.push("- **preferred**：（无）");
+  }
+  if (active.path) {
+    lines.push(
+      `- **active（实际生效）**：\`${active.path}\` · start=\`${active.start ?? ""}\` · stop=\`${active.stop ?? ""}\``,
+    );
+  }
+  if (body.switch_test && body.switch_test.path) {
+    lines.push(
+      `- **测开关**：\`${body.switch_test.path}\` · ok=${body.switch_test.ok === true}`,
+    );
+  }
+  if (body.module_version) {
+    lines.push("", `模块版本：\`${body.module_version}\``);
+  }
+  if (body.diagnose_excerpt) {
+    lines.push(
+      "",
+      "## 诊断摘要",
+      "",
+      "```text",
+      String(body.diagnose_excerpt).slice(0, 12000),
+      "```",
+    );
+  }
+  lines.push("", "## 原始 JSON", "", "```json", JSON.stringify(body, null, 2), "```");
+  return lines.join("\n");
+}
+
+function commentMarkdown(body) {
+  const id = body.identity || {};
+  const pref = body.preferred || {};
+  const active = body.active || {};
+  const lines = [
+    "<!-- qsc-device-db auto-comment -->",
+    `<!-- dedupe_key=${body.dedupe_key} device=${id.device} model=${id.model} kind=${body.kind} -->`,
+    "",
+    "> 机器人无法在 Issue 里跟人对话；同机型新材料追加于此，便于人工与自动汇合。",
+    "",
+    `**时间**：${body.reported_at || "—"}`,
+    `**市场名**：${id.marketname || "—"} · \`${id.device || "?"}\` / \`${id.model || "?"}\``,
+  ];
+  if (pref.path) {
+    lines.push(
+      `**preferred**：\`${pref.path}\` · start=\`${pref.start ?? ""}\` · stop=\`${pref.stop ?? ""}\``,
+    );
+  }
+  if (active.path) {
+    lines.push(
+      `**active**：\`${active.path}\` · start=\`${active.start ?? ""}\` · stop=\`${active.stop ?? ""}\``,
+    );
+  }
+  if (body.diagnose_excerpt) {
+    lines.push("", "<details><summary>诊断摘要</summary>", "", "```text");
+    lines.push(String(body.diagnose_excerpt).slice(0, 8000));
+    lines.push("```", "", "</details>");
+  }
+  lines.push("", "<details><summary>原始 JSON</summary>", "", "```json");
+  lines.push(JSON.stringify(body, null, 2));
+  lines.push("```", "", "</details>");
+  return lines.join("\n");
+}
+
+async function commentOnIssue(repo, token, number, body) {
+  const md = commentMarkdown(body);
+  const res = await fetch(
+    `https://api.github.com/repos/${repo}/issues/${number}/comments`,
+    {
+      method: "POST",
+      headers: ghHeaders(token, { "content-type": "application/json" }),
+      body: JSON.stringify({ body: md }),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || `github comment ${res.status}`);
+  return data;
 }
 
 async function createIssue(repo, token, body) {
-  const id = body.identity || {};
-  const title = `[${body.kind}] ${id.device}/${id.model} dedupe_key=${body.dedupe_key}`;
-  const labels = ["device-adapt"];
-  const md = [
-    "<!-- qsc-device-db auto -->",
-    `<!-- device=${id.device} model=${id.model} kind=${body.kind} -->`,
-    "```json",
-    JSON.stringify(body, null, 2),
-    "```",
-  ].join("\n");
+  const title = issueTitle(body);
+  // auto：机器人开的；human 模板自带 human。撞车时评论进既有单（含人工单）
+  const labels = ["device-adapt", "auto"];
+  const md = issueMarkdown(body);
   const headers = ghHeaders(token, { "content-type": "application/json" });
   let res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: "POST",
@@ -158,9 +294,17 @@ async function createIssue(repo, token, body) {
     res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ title, body: md }),
+      body: JSON.stringify({ title, body: md, labels: ["device-adapt"] }),
     });
     data = await res.json().catch(() => ({}));
+    if (!res.ok && /label/i.test(String(data.message || ""))) {
+      res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ title, body: md }),
+      });
+      data = await res.json().catch(() => ({}));
+    }
   }
   if (!res.ok) throw new Error(data.message || `github ${res.status}`);
   return data;
@@ -615,30 +759,27 @@ async function handleReport(request, env, ctx) {
   const err = validate(body);
   if (err) return bad(err);
 
-  // —— 适配：仍开 Issue ——
+  // —— 适配：同机型已有 Issue（人工或机器人）→ 评论追加；否则新开 ——
   if (body.kind === "device-adapt") {
-    if (await issueExistsByDedupe(repo, token, String(body.dedupe_key))) {
-      return json({ ok: false, error: "duplicate", dedupe_key: body.dedupe_key }, 409);
-    }
-    const id = body.identity || {};
-    const hit = await adaptDeviceIssueExists(repo, token, id.device, id.model);
-    if (hit && hit.exists) {
-      return json(
-        {
-          ok: false,
-          error: "duplicate_device",
-          message: "same device/model adapt issue already exists",
-          existing_number: hit.number,
-          existing_url: hit.html_url,
-          dedupe_key: body.dedupe_key,
-        },
-        409,
-      );
+    const existing = await findExistingAdaptIssue(repo, token, body);
+    if (existing && existing.number) {
+      await commentOnIssue(repo, token, existing.number, body);
+      const html =
+        existing.html_url || `https://github.com/${repo}/issues/${existing.number}`;
+      return json({
+        ok: true,
+        channel: "issue",
+        action: "commented",
+        number: existing.number,
+        html_url: html,
+        dedupe_key: body.dedupe_key,
+      });
     }
     const issue = await createIssue(repo, token, body);
     return json({
       ok: true,
       channel: "issue",
+      action: "created",
       number: issue.number,
       html_url: issue.html_url,
       dedupe_key: body.dedupe_key,

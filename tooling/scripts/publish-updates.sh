@@ -189,28 +189,34 @@ if os.environ.get("DAEMON_VERSION") and os.environ.get("DAEMON_CODE") and os.env
     c_built = c_flag if c_flag is not None else (1 if c_hash_changed or not prev_man else 0)
     if rust_flag is None and c_flag is None and not prev_man:
         rust_built = c_built = 1
+    # 两侧都未重建且哈希未变：保留旧清单版本，不因「分配了新 tip_code」抬号
     if rust_built == 0 and c_built == 0:
         if rust_hash_changed:
             rust_built = 1
         elif c_hash_changed:
             c_built = 1
-        else:
-            rust_built = c_built = 1
 
     prev_code = as_int(prev_man.get("versionCode"))
     prev_rust_code = as_int(prev_man.get("rustVersionCode"), prev_code)
     prev_c_code = as_int(prev_man.get("cVersionCode"), prev_code)
     prev_rust_ver = str(prev_man.get("rustVersion") or prev_man.get("version") or tip_ver)
     prev_c_ver = str(prev_man.get("cVersion") or prev_man.get("version") or tip_ver)
+    prev_tip_ver = str(prev_man.get("version") or tip_ver)
 
     rust_code = tip_code if rust_built else prev_rust_code
     c_code = tip_code if c_built else prev_c_code
     rust_ver = tip_ver if rust_built else prev_rust_ver
     c_ver = tip_ver if c_built else prev_c_ver
-    top_code = max(rust_code, c_code, tip_code)
+    # 顶栏 versionCode 只跟实际有产物的一侧走，禁止无重建时被 tip_code 抬高
+    if rust_built or c_built:
+        top_code = max(rust_code, c_code)
+        man_ver = tip_ver
+    else:
+        top_code = max(prev_rust_code, prev_c_code, prev_code)
+        man_ver = prev_tip_ver
 
     man = {
-        "version": tip_ver,
+        "version": man_ver,
         "versionCode": top_code,
         "rustVersion": rust_ver,
         "rustVersionCode": rust_code,

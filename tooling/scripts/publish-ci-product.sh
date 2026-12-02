@@ -47,12 +47,19 @@ case "$PRODUCT" in
     ;;
   daemon)
     : "${DAEMON_VERSION:?}" "${DAEMON_CODE:?}"
+    # 守护独立版本线：sidecar 供安装/打包读取，不碰 module.prop
+    {
+      echo "version=$DAEMON_VERSION"
+      echo "versionCode=$DAEMON_CODE"
+    } >module/bin/qscd.version
+    export DAEMON_VERSION DAEMON_CODE
     tooling/scripts/publish-ci-dist.sh --component qscd "$DAEMON_VERSION"
     DDIR="$(mktemp -d)"
     cp module/bin/qscd-arm64 "$DDIR/qscd-rust-arm64"
     cp module/bin/qscd-arm "$DDIR/qscd-rust-arm"
     cp module/bin/qscdc-arm64 "$DDIR/qscd-c-arm64"
     cp module/bin/qscdc-arm "$DDIR/qscd-c-arm"
+    cp -f module/bin/qscd.version "$DDIR/qscd.version" 2>/dev/null || true
     tooling/scripts/publish-updates.sh ci \
       --state-key daemon \
       --source-sha "$SHA" \

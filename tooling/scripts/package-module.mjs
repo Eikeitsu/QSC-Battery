@@ -322,6 +322,26 @@ log(`bin/lib: ${libFiles.join(", ")}`);
       : `native (${variant}): none${variantOpts.webui ? " — 可由 WebUI 按需下载" : ""}`,
   );
 
+  // 守护独立版本：优先已有 sidecar，否则从 docs/public/qscd/manifest.json 写入
+  const sidecarSrc = join(moduleRoot, "bin", "qscd.version");
+  const manPath = join(repoRoot, "docs", "public", "qscd", "manifest.json");
+  if (!existsSync(sidecarSrc) && existsSync(manPath)) {
+    try {
+      const man = JSON.parse(readFileSync(manPath, "utf8"));
+      const ver = String(man.rustVersion || man.version || "").trim();
+      const code = String(man.rustVersionCode || man.versionCode || "").trim();
+      if (ver || code) {
+        writeFileSync(sidecarSrc, `version=${ver}\nversionCode=${code}\n`, "utf8");
+        log(`native: stamped bin/qscd.version ${ver} / ${code}`);
+      }
+    } catch (e) {
+      log(`native: skip qscd.version stamp (${e.message || e})`);
+    }
+  }
+  if (existsSync(sidecarSrc)) {
+    copyFromModule(join("bin", "qscd.version"));
+  }
+
   const cliBins = ["qsc-arm64", "qsc-arm"].filter((name) =>
     existsSync(join(moduleRoot, "bin", name)),
   );

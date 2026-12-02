@@ -9,6 +9,7 @@ object ModulePaths {
     const val CURRENT = "$MODDIR/config/current.json"
     const val PROFILES = "$MODDIR/config/profiles.json"
     const val DATADIR = "$MODDIR/data"
+    const val DEVICE_PROFILE = "$DATADIR/device.profile"
     const val MODULE_OFF_FLAG = "$DATADIR/module_off"
 
     /** App/WebUI 保存配置后 touch；服务 lean 醒时强制重载 conf */

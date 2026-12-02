@@ -21,6 +21,7 @@ import {
   setDeviceReportConsent,
   submitDeviceReport,
 } from "@/shared/api/deviceReport";
+import { loadDeviceProfileExport } from "@/shared/api/deviceProfile";
 
 interface CommunitySharePayload {
   v: 1;
@@ -42,8 +43,17 @@ const localPresets = ref<DevicePreset[]>([]);
 const repoPresets = ref<DevicePreset[]>([]);
 const repoMeta = ref<RepoPresetCacheMeta>({});
 const presetNameDraft = ref("");
-const reportConsent = ref(false);
+const reportConsent = ref(true);
+const adaptBusy = ref(false);
 const reportBusy = ref(false);
+const preferredPath = ref("");
+const anyReportBusy = computed(() => adaptBusy.value || reportBusy.value);
+
+const adaptSummary = computed(() =>
+  preferredPath.value
+    ? `已测出 preferred；有诊断更好。同机型已有 Issue 则追加评论\n${preferredPath.value}`
+    : "请先插电完成「测开关」写出 preferred，再提交",
+);
 
 function extractModelFromDeviceName(deviceName: string): string {
   const first = String(deviceName || "")
@@ -296,6 +306,11 @@ async function refreshReportConsent() {
   reportConsent.value = await readDeviceReportConsent();
 }
 
+async function refreshPreferred() {
+  const p = await loadDeviceProfileExport().catch(() => null);
+  preferredPath.value = String(p?.preferred_switch || "").trim();
+}
+
 async function onToggleReportConsent(on: boolean) {
   const ok = await setDeviceReportConsent(on);
   if (!ok) {
@@ -308,6 +323,32 @@ async function onToggleReportConsent(on: boolean) {
 }
 
 async function onSubmitReport(kind: "device-report" | "device-adapt") {
+  if (kind === "device-adapt") {
+    await refreshPreferred();
+    if (!preferredPath.value) {
+      try {
+        await showConfirmDialog({
+          title: "还不能提交适配",
+          message:
+            "请先插电，在 Magisk 模块 Action 或本页相关入口跑完「测开关」，确认能停充且能恢复后，会写出 preferred，再回来提交。",
+          confirmButtonText: "知道了",
+          showCancelButton: false,
+        });
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    try {
+      await showConfirmDialog({
+        title: "提交本机适配？",
+        message: `将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\npreferred：\n${preferredPath.value}`,
+        confirmButtonText: "提交",
+      });
+    } catch {
+      return;
+    }
+  }
   if (kind === "device-report" && !reportConsent.value) {
     try {
       await showConfirmDialog({
@@ -320,27 +361,33 @@ async function onSubmitReport(kind: "device-report" | "device-adapt") {
     }
     await onToggleReportConsent(true);
   }
-  reportBusy.value = true;
+  const busy = kind === "device-adapt" ? adaptBusy : reportBusy;
+  if (anyReportBusy.value) return;
+  busy.value = true;
   try {
     const r = await submitDeviceReport(kind);
     if (r.ok) showSuccessToast(r.message);
     else showToast(r.message);
+    if (kind === "device-adapt") await refreshPreferred();
   } finally {
-    reportBusy.value = false;
+    busy.value = false;
   }
 }
 
 onMounted(async () => {
   reloadPresetCaches();
   presetNameDraft.value = "";
-  await Promise.all([loadCurrentShareText(), refreshReportConsent()]);
+  await Promise.all([loadCurrentShareText(), refreshReportConsent(), refreshPreferred()]);
 });
 </script>
 
 <template>
-  <SectionHead title="机型资料库" hint="提交到 GitHub Issue，由维护者整理入库" />
+  <SectionHead
+    title="机型资料库"
+    hint="适配 → Issue；自动资料 → 队列后草稿 PR。先测开关再提交适配。"
+  />
   <ThemedCard>
-    <van-cell center title="同意上报机型资料">
+    <van-cell center title="同意上报机型资料" label="安装/更新与停充正常时可自动上报摘要">
       <template #right-icon>
         <van-switch
           :model-value="reportConsent"
@@ -349,25 +396,34 @@ onMounted(async () => {
         />
       </template>
     </van-cell>
+    <van-cell title="提交本机适配" :label="adaptSummary" />
     <div class="actions">
       <van-button
         size="small"
         type="primary"
         block
         round
-        :loading="reportBusy"
+        :loading="adaptBusy"
+        :disabled="anyReportBusy && !adaptBusy"
         @click="onSubmitReport('device-adapt')"
       >
-        提交本机适配
+        {{
+          adaptBusy
+            ? "提交适配中…"
+            : preferredPath
+              ? "提交本机适配"
+              : "提交适配（需先测开关）"
+        }}
       </van-button>
       <van-button
         size="small"
         block
         round
         :loading="reportBusy"
+        :disabled="anyReportBusy && !reportBusy"
         @click="onSubmitReport('device-report')"
       >
-        上报本机资料
+        {{ reportBusy ? "上报资料中…" : "上报本机资料" }}
       </van-button>
     </div>
   </ThemedCard>

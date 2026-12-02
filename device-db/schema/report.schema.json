@@ -69,8 +69,14 @@
     },
     "candidates": {
       "type": "array",
+      "description": "list_switch 条目：path 或 path,start=,stop=",
       "items": { "type": "string" },
       "maxItems": 40
+    },
+    "diagnose_excerpt": {
+      "type": "string",
+      "description": "/sdcard/qsc_diagnose.txt 摘要（截断）",
+      "maxLength": 16000
     },
     "note": { "type": "string", "maxLength": 500 }
   }

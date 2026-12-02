@@ -18,9 +18,14 @@ data class MoreUiState(
     val xpStatus: XpRuntime.Status? = null,
     val debugOn: Boolean = false,
     val exporting: Boolean = false,
-    val reportConsent: Boolean = false,
+    val reportConsent: Boolean = true,
+    val adaptBusy: Boolean = false,
     val reportBusy: Boolean = false,
-)
+    /** 已测出的 preferred 路径；空表示还不能交适配 */
+    val preferredPath: String = "",
+) {
+    val anyReportBusy: Boolean get() = adaptBusy || reportBusy
+}
 
 class MoreViewModel(
     private val container: AppContainer,
@@ -36,6 +41,7 @@ class MoreViewModel(
             val xp = XpRuntime.probe(container.appContext, container.root)
             val debugOn = container.root.exists(ModulePaths.DEBUG_ON)
             val consent = container.deviceReportRepository.isConsented()
+            val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
             val hint = buildString {
                 append(if (snap.root == PermStatus.Ok) "Root ✓  " else "Root ✗  ")
                 append(if (snap.modulePresent) "模块 ✓  " else "模块 ✗  ")
@@ -56,6 +62,7 @@ class MoreViewModel(
                     xpStatus = xp,
                     debugOn = debugOn,
                     reportConsent = consent,
+                    preferredPath = preferred,
                 )
             }
         }
@@ -77,11 +84,16 @@ class MoreViewModel(
     }
 
     fun submitDeviceReport(kind: String, onResult: suspend (String) -> Unit) {
-        if (_ui.value.reportBusy) return
+        if (_ui.value.anyReportBusy) return
+        val adapt = kind == "device-adapt"
         viewModelScope.launch {
-            _ui.update { it.copy(reportBusy = true) }
+            _ui.update {
+                if (adapt) it.copy(adaptBusy = true) else it.copy(reportBusy = true)
+            }
             val result = container.deviceReportRepository.submit(kind)
-            _ui.update { it.copy(reportBusy = false) }
+            _ui.update {
+                if (adapt) it.copy(adaptBusy = false) else it.copy(reportBusy = false)
+            }
             result.fold(
                 onSuccess = { onResult(it) },
                 onFailure = { onResult(it.message ?: "提交失败") },

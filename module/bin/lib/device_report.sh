@@ -32,7 +32,8 @@ qsc_device_report_url() {
 }
 
 qsc_device_report_consented() {
-	[ -f "$DATADIR/device_report_consent" ] || return 1
+	# 无标记文件 = 默认同意；显式写 0 才关闭
+	[ -f "$DATADIR/device_report_consent" ] || return 0
 	grep -q '^1' "$DATADIR/device_report_consent" 2>/dev/null
 }
 
@@ -42,9 +43,26 @@ qsc_device_report_set_consent() {
 	echo "$v" >"$DATADIR/device_report_consent" 2>/dev/null
 }
 
-# 简单 JSON 字符串转义
+# 简单 JSON 字符串转义（单行）
 qsc_json_escape() {
 	printf '%s' "$1" | sed 's/\\/\\\\/g;s/"/\\"/g;s/	/\\t/g' | tr -d '\r\n'
+}
+
+# 多行 → JSON 字符串（\\n）；空输入则无输出
+qsc_json_escape_multiline() {
+	sed 's/\\/\\\\/g;s/"/\\"/g;s/\t/\\t/g;s/\r$//' | awk 'BEGIN{ORS="\\n"} {print}' | sed 's/\\n$//'
+}
+
+# 读本机诊断全文摘要（有则附带；适配优先）
+qsc_device_report_diagnose_excerpt() {
+	local f="/sdcard/qsc_diagnose.txt"
+	[ -f "$f" ] || return 1
+	# 约 8KB / 200 行，避免 JSON 过大
+	if head -c 1 "$f" >/dev/null 2>&1; then
+		head -c 8000 "$f" 2>/dev/null
+	else
+		head -n 200 "$f" 2>/dev/null
+	fi
 }
 
 qsc_device_report_dedupe_key() {
@@ -120,20 +138,40 @@ qsc_device_report_build_json() {
 		act_start="$QSC_REPORT_ACTIVE_START"
 		act_stop="$QSC_REPORT_ACTIVE_STOP"
 	fi
-	# 候选路径：list_switch 前 20 行仅路径
+	# 候选：list_switch 全条目 path,start=,stop=（前 20），便于适配而非只有裸路径
 	if [ -f "$LIST_SWITCH" ]; then
 		path_json="$(
-			awk -F, 'NF{print $1}' "$LIST_SWITCH" 2>/dev/null | head -n 20 | while read -r p; do
-				[ -n "$p" ] || continue
-				printf '"%s",' "$(qsc_json_escape "$p")"
+			awk 'NF{print}' "$LIST_SWITCH" 2>/dev/null | head -n 20 | while read -r line; do
+				[ -n "$line" ] || continue
+				printf '"%s",' "$(qsc_json_escape "$line")"
 			done | sed 's/,$//'
 		)"
+	fi
+	mod_ver="$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2-)"
+	[ -z "$mod_ver" ] && mod_ver="$(grep '^versionCode=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
+	# 测开关结果（test_switch 写入）
+	st_path=""
+	st_ok=""
+	if [ -f "$DATADIR/switch_test_result" ]; then
+		_st="$(tr -d '\r' <"$DATADIR/switch_test_result" | head -n 1)"
+		case "$_st" in
+			ok\ path=*)
+				st_ok=true
+				st_path="${_st#ok path=}"
+				;;
+			none|*)
+				st_ok=false
+				;;
+		esac
 	fi
 	printf '{'
 	printf '"schema_version":1,'
 	printf '"kind":"%s",' "$(qsc_json_escape "$kind")"
 	printf '"dedupe_key":"%s",' "$(qsc_json_escape "$dedupe")"
 	printf '"reported_at":"%s",' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date +%F_%T)"
+	if [ -n "$mod_ver" ]; then
+		printf '"module_version":"%s",' "$(qsc_json_escape "$mod_ver")"
+	fi
 	printf '"identity":{'
 	printf '"marketname":"%s",' "$(qsc_json_escape "$market")"
 	printf '"model":"%s",' "$(qsc_json_escape "$model")"
@@ -166,7 +204,15 @@ qsc_device_report_build_json() {
 		printf '"stop":"%s"' "$(qsc_json_escape "$act_stop")"
 		printf '},'
 	fi
+	if [ -n "$st_path" ]; then
+		printf '"switch_test":{"ok":%s,"path":"%s"},' "${st_ok:-false}" "$(qsc_json_escape "$st_path")"
+	fi
 	printf '"candidates":[%s]' "${path_json}"
+	# 诊断摘要：适配必尽量带；资料上报有文件也带
+	_diag="$(qsc_device_report_diagnose_excerpt 2>/dev/null | qsc_json_escape_multiline)"
+	if [ -n "$_diag" ]; then
+		printf ',"diagnose_excerpt":"%s"' "$_diag"
+	fi
 	printf '}'
 	echo
 }
@@ -220,8 +266,16 @@ qsc_device_report_post_one() {
 qsc_device_report_post() {
 	local kind="${1:-device-report}" body url rc=1 any=0
 	type qsc_device_report_build_json >/dev/null 2>&1 || return 1
-	body="$(qsc_device_report_build_json "$kind")" || return 1
 	mkdir -p "$DATADIR" 2>/dev/null
+	# 适配提交必须已有 preferred（测开关成功写入）
+	if [ "$kind" = "device-adapt" ]; then
+		_pref="$(qsc_profile_get preferred_switch 2>/dev/null)"
+		if [ -z "$_pref" ]; then
+			printf 'device-adapt requires preferred_switch\n' >"$DATADIR/device_report_last_error" 2>/dev/null
+			return 3
+		fi
+	fi
+	body="$(qsc_device_report_build_json "$kind")" || return 1
 	printf '%s\n' "$body" >"$DATADIR/device_report_pending.json"
 	if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
 		return 2
