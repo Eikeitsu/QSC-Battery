@@ -422,10 +422,7 @@ impl PowerState {
         if Self::looks_discharging(base) {
             return false;
         }
-        match read_text(&format!("{base}/battery/status")).as_deref() {
-            Some("Not charging" | "Notcharging" | "not_charging") => false,
-            _ => true,
-        }
+        !matches!(read_text(&format!("{base}/battery/status")).as_deref(), Some("Not charging" | "Notcharging" | "not_charging"))
     }
 
     fn current_abs_ua(base: &str) -> Option<u64> {
@@ -512,10 +509,10 @@ impl PowerState {
                 return Self { plugged: true };
             }
         }
-        if read_int(&format!("{base}/battery/charger_online")) == Some(1) {
-            if Self::online_corroborated(&base, root) {
-                return Self { plugged: true };
-            }
+        if read_int(&format!("{base}/battery/charger_online")) == Some(1)
+            && Self::online_corroborated(&base, root)
+        {
+            return Self { plugged: true };
         }
         // UCSI / Pixel TCPM
         if let Ok(entries) = std::fs::read_dir(&base) {
