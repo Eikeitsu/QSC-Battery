@@ -422,7 +422,10 @@ impl PowerState {
         if Self::looks_discharging(base) {
             return false;
         }
-        !matches!(read_text(&format!("{base}/battery/status")).as_deref(), Some("Not charging" | "Notcharging" | "not_charging"))
+        !matches!(
+            read_text(&format!("{base}/battery/status")).as_deref(),
+            Some("Not charging" | "Notcharging" | "not_charging")
+        )
     }
 
     fn current_abs_ua(base: &str) -> Option<u64> {
