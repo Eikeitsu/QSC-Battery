@@ -609,10 +609,11 @@ mod tests {
 
     #[test]
     fn power_state_rejects_sticky_ucsi_without_vbus_when_not_charging() {
-        // 智能插座断电：停充后 Not charging + UCSI online 粘住，无 VBUS 不得判插电
+        // 智能插座断电：停充后 Not charging + UCSI online 粘住，无 VBUS 不得判插电。
+        // current_now 勿用 <10000 的“小 µA”：归一会当 mA（5000→5A）误触 charging_current_live。
         let root = fake_sysfs(&[
             ("battery/status", "Not charging"),
-            ("battery/current_now", "5000"),
+            ("battery/current_now", "80000"),
             ("ucsi-source-psy-test/online", "1"),
             ("usb/voltage_now", "0"),
             ("usb/present", "1"),
