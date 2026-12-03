@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.03.ci.23",
-  "versionCode": 2026120207,
-  "rustVersion": "2026.12.03.ci.23",
-  "rustVersionCode": 2026120207,
+  "version": "2026.12.03.ci.24",
+  "versionCode": 2026120209,
+  "rustVersion": "2026.12.03.ci.24",
+  "rustVersionCode": 2026120209,
   "cVersion": "2026.12.02.ci.20",
   "cVersionCode": 2026112648,
   "channel": "ci",
