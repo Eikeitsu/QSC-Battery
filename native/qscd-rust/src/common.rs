@@ -396,10 +396,7 @@ impl PowerState {
                 continue;
             };
             if p.ends_with("real_type") {
-                if !matches!(
-                    value.as_str(),
-                    "" | "Unknown" | "UNKNOWN" | "None" | "NONE"
-                ) {
+                if !matches!(value.as_str(), "" | "Unknown" | "UNKNOWN" | "None" | "NONE") {
                     return true;
                 }
             } else if value.parse::<i64>().ok().is_some_and(|n| n > 0) {
@@ -409,16 +406,24 @@ impl PowerState {
         false
     }
 
-    /// 与 shell `qsc_ps_online_corroborated` 对齐：放电/Not charging 须 VBUS 或 MCA 适配器，
-    /// 避免停充后 UCSI online 粘住、智能插座断电仍判插电。
+    /// usb/ac online：仅放电须 VBUS/MCA（MCA 充电常 Not charging + online=1）。
     fn online_corroborated(base: &str, root: &str) -> bool {
         if Self::looks_discharging(base) {
             return Self::vbus_live(base) || Self::mca_adapter_live(root);
         }
+        true
+    }
+
+    /// UCSI/TCPM：比 usb/online 更易粘住；Not charging/放电无 VBUS/MCA 时不认。
+    fn ucsi_online_ok(base: &str, root: &str) -> bool {
+        if Self::vbus_live(base) || Self::mca_adapter_live(root) {
+            return true;
+        }
+        if Self::looks_discharging(base) {
+            return false;
+        }
         match read_text(&format!("{base}/battery/status")).as_deref() {
-            Some("Not charging" | "Notcharging" | "not_charging") => {
-                Self::vbus_live(base) || Self::mca_adapter_live(root)
-            }
+            Some("Not charging" | "Notcharging" | "not_charging") => false,
             _ => true,
         }
     }
@@ -521,7 +526,7 @@ impl PowerState {
                 }
                 let online = ent.path().join("online");
                 if read_int(&online.to_string_lossy()) == Some(1) {
-                    if !Self::online_corroborated(&base, root) {
+                    if !Self::ucsi_online_ok(&base, root) {
                         continue;
                     }
                     return Self { plugged: true };

@@ -622,6 +622,18 @@ mod tests {
     }
 
     #[test]
+    fn power_state_accepts_usb_online_not_charging_without_vbus() {
+        // MCA：充电/停充评估常 Not charging + usb/online=1，测试与真机都可能无 VBUS 节点
+        let root = fake_sysfs(&[
+            ("battery/status", "Not charging"),
+            ("battery/capacity", "85"),
+            ("usb/online", "1"),
+        ]);
+        assert!(PowerState::read(root.to_str().unwrap()).plugged);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
     fn power_state_accepts_ucsi_with_vbus_when_not_charging() {
         let root = fake_sysfs(&[
             ("battery/status", "Not charging"),

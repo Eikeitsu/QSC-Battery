@@ -259,31 +259,39 @@ qsc_ps_present_corroborated() {
 	return 1
 }
 
-# online/UCSI=1 旁证。
-# 智能插座：停充后常报 Not charging 且 UCSI online 粘住，AC 断电后 VBUS=0 仍被当成插着。
-# 规则：放电 / Not charging / 已有 power_switch → 必须 VBUS 或 MCA 适配器；Charging/Full 可直接信。
+# online=1 旁证（usb/ac 等）。
+# MCA 充电常报 Not charging + online=1（可无 VBUS 节点），必须放行。
+# 仅明显放电时要求 VBUS/MCA，避免 K90U 假 PLUG。
+# 智能插座：UCSI 粘 online 走 qsc_ps_ucsi_online_ok；供电消失靠 adapter_power 边沿。
 qsc_ps_online_corroborated() {
-	local st=""
 	if qsc_ps_looks_discharging; then
 		qsc_ps_vbus_live && return 0
 		qsc_ps_mca_adapter_live && return 0
 		return 1
 	fi
+	return 0
+}
+
+# UCSI/TCPM online=1：比 usb/online 更容易粘住。
+# 停充中 / Not charging / 放电 → 必须 VBUS 或 MCA 适配器，否则视为智能插座已断电。
+qsc_ps_ucsi_online_ok() {
+	local st=""
+	if qsc_ps_vbus_live || qsc_ps_mca_adapter_live; then
+		return 0
+	fi
 	if [ -f "$DATADIR/power_switch" ]; then
-		qsc_ps_vbus_live && return 0
-		qsc_ps_mca_adapter_live && return 0
+		return 1
+	fi
+	if qsc_ps_looks_discharging; then
 		return 1
 	fi
 	if qsc_ps_read "$PSDIR/battery/status"; then
 		st="$QSC_PS_VAL"
 		case "$st" in
-			"Not charging"|Notcharging|not_charging)
-				qsc_ps_vbus_live && return 0
-				qsc_ps_mca_adapter_live && return 0
-				return 1
-				;;
+			"Not charging"|Notcharging|not_charging) return 1 ;;
 		esac
 	fi
+	# Charging/Full 等：允许单信 UCSI（Pixel TCPM）
 	return 0
 }
 
@@ -487,8 +495,8 @@ qsc_ps_any_port_online() {
 		"$PSDIR"/tcpm-source-psy*/online "$PSDIR"/tcpm*/online; do
 		[ -e "$p" ] || continue
 		if qsc_ps_read "$p" && [ "$QSC_PS_VAL" = "1" ]; then
-			# 与扫描路径一致：停充/Not charging 时 UCSI 常粘住，不能无旁证算端口在
-			if qsc_ps_online_corroborated; then
+			# 停充/Not charging 时 UCSI 常粘住，须 VBUS/MCA
+			if qsc_ps_ucsi_online_ok; then
 				return 0
 			fi
 		fi
@@ -520,8 +528,8 @@ qsc_ps_plugged_scan() {
 		"$PSDIR"/tcpm-source-psy*/online "$PSDIR"/tcpm*/online; do
 		[ -e "$p" ] || continue
 		if qsc_ps_read "$p" && [ "$QSC_PS_VAL" = "1" ]; then
-			if ! qsc_ps_online_corroborated; then
-				qsc_ps_dbg ps_online debug "忽略 UCSI/TCPM online=1：无旁证（$p）"
+			if ! qsc_ps_ucsi_online_ok; then
+				qsc_ps_dbg ps_online debug "忽略 UCSI/TCPM online=1：无 VBUS/MCA（$p）"
 				continue
 			fi
 			qsc_ps_dbg ps_online debug "判定已插电：UCSI/TCPM online=1（$p）"

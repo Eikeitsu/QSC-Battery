@@ -226,6 +226,7 @@ internal object QscXpAssist {
                             .onFailure { log(Log.DEBUG, "assist plug cb: ${it.message}") }
                         return@hookNamed result
                     }
+
                     "android.intent.action.ACTION_POWER_DISCONNECTED" -> {
                         log(Log.DEBUG, "assist power bcast DISCONNECTED")
                         runCatching { plugListener.get()?.invoke(false) }

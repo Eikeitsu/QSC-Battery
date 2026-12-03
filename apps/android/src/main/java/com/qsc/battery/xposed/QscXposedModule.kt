@@ -31,6 +31,7 @@ class QscXposedModule : XposedModule() {
     private val armCached = AtomicBoolean(false)
     private val lastAliveAt = AtomicLong(0L)
     private var lastPlugged: Boolean? = null
+
     /** 未插电时节流 MCA/电流重探测，避免 processValuesLocked 高频刷 sysfs */
     private val lastHeavyPlugProbeAt = AtomicLong(0L)
     private val lastHeavyPlugProbeVal = AtomicBoolean(false)
