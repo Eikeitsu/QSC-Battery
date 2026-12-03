@@ -294,6 +294,56 @@ qsc_ps_adapter_power_live() {
 	return 1
 }
 
+# 详细日志：智能插座/供电排障快照。why=rise|fall|sample|lean_exit；force=1 边沿必打。
+# 平常约 90s 一条，避免 maintain 整夜刷屏。
+qsc_ps_adapter_power_dump() {
+	local why="${1:-sample}" force="${2:-0}" now=0 last=0
+	local live=0 plugged=0 vbus=0 mca=0
+	local _uo _up _uv _ut _urt _st _cur _ucsi _as _is _cs _xp _pmax
+	type qsc_debug_enabled >/dev/null 2>&1 || return 0
+	qsc_debug_enabled || return 0
+	now="${QSC_PS_NOW:-0}"
+	case "$now" in ""|*[!0-9]*) now="$(date +%s 2>/dev/null | tr -d ' \r\n')" ;; esac
+	case "$now" in ""|*[!0-9]*) now=0 ;; esac
+	if [ "$force" != "1" ] && [ "$now" -gt 0 ] 2>/dev/null; then
+		last="${QSC_PS_ADAPTER_DUMP_AT:-0}"
+		case "$last" in ""|*[!0-9]*) last=0 ;; esac
+		[ "$last" -gt 0 ] 2>/dev/null &&
+			[ $((now - last)) -lt 90 ] 2>/dev/null && return 0
+		QSC_PS_ADAPTER_DUMP_AT="$now"
+	elif [ "$now" -gt 0 ] 2>/dev/null; then
+		QSC_PS_ADAPTER_DUMP_AT="$now"
+	fi
+	qsc_ps_adapter_power_live && live=1
+	type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged && plugged=1
+	type qsc_ps_vbus_live >/dev/null 2>&1 && qsc_ps_vbus_live && vbus=1
+	type qsc_ps_mca_adapter_live >/dev/null 2>&1 && qsc_ps_mca_adapter_live && mca=1
+	_uo="$(cat "$PSDIR/usb/online" 2>/dev/null | tr -d ' \r\n')"
+	_up="$(cat "$PSDIR/usb/present" 2>/dev/null | tr -d ' \r\n')"
+	_uv="$(cat "$PSDIR/usb/voltage_now" 2>/dev/null | tr -d ' \r\n')"
+	_ut="$(cat "$PSDIR/usb/type" 2>/dev/null | tr -d '\r\n' | tr ' ' '_')"
+	_urt="$(cat "$PSDIR/usb/real_type" 2>/dev/null | tr -d '\r\n' | tr ' ' '_')"
+	_st="$(cat "$PSDIR/battery/status" 2>/dev/null | tr -d '\r\n' | tr ' ' '_')"
+	_cur="$(cat "$PSDIR/battery/current_now" 2>/dev/null | tr -d ' \r\n')"
+	_ucsi=""
+	for _p in "$PSDIR"/ucsi-source-psy*/online "$PSDIR"/ucsi*/online \
+		"$PSDIR"/tcpm-source-psy*/online; do
+		[ -e "$_p" ] || continue
+		_ucsi="$(cat "$_p" 2>/dev/null | tr -d ' \r\n')"
+		[ -n "$_ucsi" ] && break
+	done
+	_pmax="$(cat /sys/devices/platform/soc/soc:mca_business_charger/power_max 2>/dev/null | tr -d ' \r\n')"
+	[ -n "$_pmax" ] ||
+		_pmax="$(cat /sys/class/xm_power/charger/mca_business_charger/power_max 2>/dev/null | tr -d ' \r\n')"
+	_as="$(cat "$DATADIR/active_switch" 2>/dev/null | tr -d ' \r\n')"
+	_is="$(cat /sys/class/qcom-battery/input_suspend 2>/dev/null | tr -d ' \r\n')"
+	[ -n "$_is" ] ||
+		_is="$(cat "$PSDIR/battery/input_suspend" 2>/dev/null | tr -d ' \r\n')"
+	_cs="$(cat /sys/class/qcom-battery/charging_suspend_battery 2>/dev/null | tr -d ' \r\n')"
+	_xp="$(cat /data/system/qsc_xp_plug 2>/dev/null | head -n1 | tr -d '\r\n' | tr ' ' '_')"
+	qsc_dbg "adapter_pwr[$why] live=$live plugged=$plugged vbus=$vbus mca=$mca usb_online=${_uo:-?} usb_present=${_up:-?} vbus_uv=${_uv:-?} ucsi=${_ucsi:-?} type=${_ut:-?} real_type=${_urt:-?} status=${_st:-?} cur=${_cur:-?} mca_pmax=${_pmax:-?} power_switch=$([ -f "$DATADIR/power_switch" ] && echo 1 || echo 0) active=${_as:--} input_suspend=${_is:-?} chg_suspend=${_cs:-?} xp_plug=${_xp:-?}"
+}
+
 # 采样并比较上一拍适配器供电。stdout 无输出；返回码：
 # 0=无边沿/首样  1=通电上升沿  2=断电下降沿
 qsc_ps_adapter_power_edge() {
@@ -303,7 +353,11 @@ qsc_ps_adapter_power_edge() {
 	printf '%s\n' "$live" >"$DATADIR/.adapter_power" 2>/dev/null
 	case "$prev" in
 		0|1) ;;
-		*) return 0 ;;
+		*)
+			# 首样也打一帧，便于对照「停充后基线」
+			qsc_ps_adapter_power_dump "init" 1
+			return 0
+			;;
 	esac
 	if [ "$prev" = "0" ] && [ "$live" = "1" ]; then
 		return 1
@@ -328,6 +382,7 @@ qsc_ps_handle_adapter_power_edges() {
 			QSC_PS_PLUG_CACHE_VAL=0
 			rm -f "$DATADIR/.qscd_maintain_stable" \
 				"$DATADIR/.unplug_noted" "$DATADIR/unplug_streak" 2>/dev/null
+			qsc_ps_adapter_power_dump "rise" 1
 			qsc_log info "检测到适配器通电（VBUS/MCA），按新插电复评"
 			if [ -f "$DATADIR/power_switch" ] &&
 				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
@@ -362,6 +417,7 @@ qsc_ps_handle_adapter_power_edges() {
 			QSC_PS_PLUG_CACHE_AT=0
 			QSC_PS_PLUG_CACHE_VAL=0
 			rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
+			qsc_ps_adapter_power_dump "fall" 1
 			qsc_log info "检测到适配器断电（智能插座/供电断开），按拔线处理"
 			type qsc_note_unplug_edge >/dev/null 2>&1 &&
 				qsc_note_unplug_edge "适配器断电"
@@ -396,6 +452,8 @@ qsc_ps_handle_adapter_power_edges() {
 			return 0
 			;;
 	esac
+	# 无边沿：详细日志下周期性采样，对照粘 online / 掉 VBUS
+	qsc_ps_adapter_power_dump "sample" 0
 	return 1
 }
 

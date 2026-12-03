@@ -362,6 +362,8 @@ qsc_service_loop_once() {
 			elif type qsc_ps_adapter_power_live >/dev/null 2>&1 &&
 				! qsc_ps_adapter_power_live; then
 				# 粘 UCSI 仍报插电但 VBUS 已无：退出 lean，交给拔线/通电边沿
+				type qsc_ps_adapter_power_dump >/dev/null 2>&1 &&
+					qsc_ps_adapter_power_dump "lean_exit" 1
 				qsc_log info "停充维持：无适配器供电（VBUS/MCA），退出 lean"
 				rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 				QSC_PS_PLUG_CACHE_AT=0
