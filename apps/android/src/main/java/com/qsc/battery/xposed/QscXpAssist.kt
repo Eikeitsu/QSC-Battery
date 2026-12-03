@@ -13,7 +13,8 @@ import java.util.concurrent.atomic.AtomicReference
  * 系统事实总线（注入后）：
  * - 亮灭屏 → 始终写 [XpPrefs.SCREEN_PATH]；[WANT_SCREEN] + 武装才写 wake
  * - Doze → 始终写 [XpPrefs.DOZE_PATH]；[WANT_DOZE] + 武装才写 wake
- * - 白名单广播 → 仍需 [WANT_BCAST]（噪声大，默认关）
+ * - 插拔广播 POWER_CONNECTED/DISCONNECTED → 始终回调（不依赖 want_bcast），加速 DeepPark 唤醒
+ * - 其它白名单广播 → 仍需 [WANT_BCAST]（噪声大，默认关）
  */
 internal object QscXpAssist {
     private val hookedScreen = AtomicBoolean(false)
@@ -24,6 +25,7 @@ internal object QscXpAssist {
     /** 与 want_screen 无关：专供简介会话在亮灭屏边沿恢复 */
     private val lastInteractiveNotify = AtomicReference<Boolean?>(null)
     private val interactiveListener = AtomicReference<((Boolean) -> Unit)?>(null)
+    private val plugListener = AtomicReference<((Boolean) -> Unit)?>(null)
     private val lastDozeIdle = AtomicReference<Boolean?>(null)
     private val wantCacheAt = AtomicLong(0L)
     private val wantScreen = AtomicBoolean(false)
@@ -39,8 +41,10 @@ internal object QscXpAssist {
         loader: ClassLoader,
         log: (Int, String) -> Unit,
         onInteractive: ((Boolean) -> Unit)? = null,
+        onPlug: ((Boolean) -> Unit)? = null,
     ) {
         interactiveListener.set(onInteractive)
+        plugListener.set(onPlug)
         hookScreen(mod, loader, log)
         hookDoze(mod, loader, log)
         hookBroadcast(mod, loader, log)
@@ -212,9 +216,25 @@ internal object QscXpAssist {
         for (cls in classes) {
             n += hookNamed(mod, loader, log, cls, methods) { chain, _ ->
                 val result = chain.proceed()
-                refreshWants()
-                if (!wantBcast.get() || xpOff()) return@hookNamed result
+                if (xpOff()) return@hookNamed result
                 val action = intentAction(chain) ?: return@hookNamed result
+                // 插拔广播：始终回调写 qsc_xp_plug（不依赖 want_bcast），DeepPark 才能靠文件醒
+                when (action) {
+                    "android.intent.action.ACTION_POWER_CONNECTED" -> {
+                        log(Log.DEBUG, "assist power bcast CONNECTED")
+                        runCatching { plugListener.get()?.invoke(true) }
+                            .onFailure { log(Log.DEBUG, "assist plug cb: ${it.message}") }
+                        return@hookNamed result
+                    }
+                    "android.intent.action.ACTION_POWER_DISCONNECTED" -> {
+                        log(Log.DEBUG, "assist power bcast DISCONNECTED")
+                        runCatching { plugListener.get()?.invoke(false) }
+                            .onFailure { log(Log.DEBUG, "assist plug cb: ${it.message}") }
+                        return@hookNamed result
+                    }
+                }
+                refreshWants()
+                if (!wantBcast.get()) return@hookNamed result
                 if (!isAllowedAction(action)) return@hookNamed result
                 writeEdge(XpPrefs.BCAST_PATH, action, log, "bcast")
                 maybeWake("bcast:$action", log)

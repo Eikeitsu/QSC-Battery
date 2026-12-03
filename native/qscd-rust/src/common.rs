@@ -373,6 +373,56 @@ impl PowerState {
         false
     }
 
+    /// MCA 适配器仍供电：real_type / power_max（线插着但智能插座断电时会掉）
+    fn mca_adapter_live(root: &str) -> bool {
+        let paths = [
+            "/sys/devices/platform/soc/soc:mca_business_charger/real_type",
+            "/sys/devices/platform/soc/soc:mca_charger/real_type",
+            "/sys/class/xm_power/charger/mca_business_charger/real_type",
+            "/sys/devices/platform/soc/soc:mca_business_charger/power_max",
+            "/sys/devices/platform/soc/soc:mca_business_charger/quick_charge_type",
+            "/sys/devices/platform/soc/soc:mca_strategy_quick_charge/power_max",
+            "/sys/devices/platform/soc/soc:mca_strategy_quick_charge/quick_charge_type",
+        ];
+        for p in paths {
+            let path = if root.is_empty() {
+                std::path::PathBuf::from(p)
+            } else if let Some(rest) = p.strip_prefix('/') {
+                std::path::Path::new(root).join(rest)
+            } else {
+                std::path::Path::new(root).join(p)
+            };
+            let Some(value) = read_text(&path.to_string_lossy()) else {
+                continue;
+            };
+            if p.ends_with("real_type") {
+                if !matches!(
+                    value.as_str(),
+                    "" | "Unknown" | "UNKNOWN" | "None" | "NONE"
+                ) {
+                    return true;
+                }
+            } else if value.parse::<i64>().ok().is_some_and(|n| n > 0) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// 与 shell `qsc_ps_online_corroborated` 对齐：放电/Not charging 须 VBUS 或 MCA 适配器，
+    /// 避免停充后 UCSI online 粘住、智能插座断电仍判插电。
+    fn online_corroborated(base: &str, root: &str) -> bool {
+        if Self::looks_discharging(base) {
+            return Self::vbus_live(base) || Self::mca_adapter_live(root);
+        }
+        match read_text(&format!("{base}/battery/status")).as_deref() {
+            Some("Not charging" | "Notcharging" | "not_charging") => {
+                Self::vbus_live(base) || Self::mca_adapter_live(root)
+            }
+            _ => true,
+        }
+    }
+
     fn current_abs_ua(base: &str) -> Option<u64> {
         for name in ["battery", "bms", "soc"] {
             if let Some(cur) = read_int(&format!("{base}/{name}/current_now")) {
@@ -451,18 +501,16 @@ impl PowerState {
             "main-charger",
         ] {
             if read_int(&format!("{base}/{name}/online")) == Some(1) {
-                // Discharging + online：需 VBUS/MCA 旁证（与 shell online_corroborated 对齐）
-                if Self::looks_discharging(&base) {
-                    if Self::vbus_live(&base) || Self::device_is_mca(root) {
-                        return Self { plugged: true };
-                    }
+                if !Self::online_corroborated(&base, root) {
                     continue;
                 }
                 return Self { plugged: true };
             }
         }
         if read_int(&format!("{base}/battery/charger_online")) == Some(1) {
-            return Self { plugged: true };
+            if Self::online_corroborated(&base, root) {
+                return Self { plugged: true };
+            }
         }
         // UCSI / Pixel TCPM
         if let Ok(entries) = std::fs::read_dir(&base) {
@@ -473,10 +521,7 @@ impl PowerState {
                 }
                 let online = ent.path().join("online");
                 if read_int(&online.to_string_lossy()) == Some(1) {
-                    if Self::looks_discharging(&base) {
-                        if Self::vbus_live(&base) || Self::device_is_mca(root) {
-                            return Self { plugged: true };
-                        }
+                    if !Self::online_corroborated(&base, root) {
                         continue;
                     }
                     return Self { plugged: true };
@@ -495,12 +540,20 @@ impl PowerState {
                 if Self::charging_current_live(&base) {
                     return Self { plugged: true };
                 }
-                // MCA：充电时常掉 VBUS；present + 充电态仍算插电
+                // MCA：充电时常掉 VBUS；present + Charging/Full 仍算插电。
+                // Not charging 须 VBUS/适配器：停充后 present 常粘，智能插座断电不能当插着。
                 if Self::device_is_mca(root)
                     && Self::status_charge_like(&base)
                     && !Self::looks_discharging(&base)
                 {
-                    return Self { plugged: true };
+                    match read_text(&format!("{base}/battery/status")).as_deref() {
+                        Some("Not charging" | "Notcharging" | "not_charging") => {
+                            if Self::vbus_live(&base) || Self::mca_adapter_live(root) {
+                                return Self { plugged: true };
+                            }
+                        }
+                        _ => return Self { plugged: true },
+                    }
                 }
             }
         }

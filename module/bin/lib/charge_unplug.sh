@@ -96,12 +96,29 @@ qsc_charger_really_gone() {
 		qsc_log_once unplug_sig debug "MCA real_type/power_max 有效，判定充电器仍在"
 		return 1
 	fi
-	# UCSI / Pixel TCPM online=1 也算线在
+	# UCSI / Pixel TCPM：online=1 在停充后常粘住；有 power_switch 时必须 VBUS/MCA/类型旁证
+	# （智能插座断电：线还插着、UCSI 可能仍 1，但 VBUS=0）
 	for p in "$PSDIR"/ucsi*/online "$PSDIR"/ucsi-source-psy*/online \
 		"$PSDIR"/tcpm-source-psy*/online "$PSDIR"/tcpm*/online; do
 		[ -e "$p" ] || continue
 		v="$(cat "$p" 2>/dev/null | tr -d ' \r\n')"
 		if [ "$v" = "1" ]; then
+			_has_side=0
+			if type qsc_ps_vbus_live >/dev/null 2>&1 && qsc_ps_vbus_live; then
+				_has_side=1
+			elif type qsc_ps_mca_adapter_live >/dev/null 2>&1 && qsc_ps_mca_adapter_live; then
+				_has_side=1
+			elif type qsc_ps_type_live >/dev/null 2>&1 && qsc_ps_type_live; then
+				_has_side=1
+			fi
+			if [ "$_has_side" = "1" ]; then
+				qsc_log_once unplug_sig debug "$p=1 且有 VBUS/MCA/类型，判定充电器仍在"
+				return 1
+			fi
+			if [ -f "$DATADIR/power_switch" ]; then
+				qsc_log_once unplug_sig debug "忽略孤立 $p=1（停充中无 VBUS，可能智能插座已断电）"
+				continue
+			fi
 			qsc_log_once unplug_sig debug "$p=1，判定充电器仍在"
 			return 1
 		fi

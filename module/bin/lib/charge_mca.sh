@@ -215,6 +215,8 @@ qsc_power_stop() {
 	local _batch
 	qsc_load_device_profile 2>/dev/null || true
 	_batch="$(qsc_clamp_int "${QSCV_switch_batch_blind:-1}" 0 1 1)"
+	# 新一轮停充：丢掉上一轮 active 全集，避免恢复时拼到陈旧节点
+	rm -f "$DATADIR/active_switches" 2>/dev/null
 	qsc_dbg "power_stop 开始 batch=$_batch mca=${QSC_MCA:-?} mca_path=${QSC_MCA_PATH:-?}"
 	# xm_power 优先（17 Pro / K90U 实测主控）；成功则不再抢写 handle_state，少持锁、少重申
 	if qsc_xm_power_vote stop; then
@@ -271,6 +273,49 @@ qsc_power_stop() {
 	qsc_dbg "power_stop：末位兜底 stop_ok=$stop_ok [$stop_nodes]"
 }
 
+# 还原 active_switch(es) 里记下的节点；不提前收工（batch 兄弟节点交给后续列表清）
+qsc_power_start_restore_active() {
+	local _file _as _ar _av _ok _any=0
+	if [ -f "$DATADIR/active_switches" ]; then
+		_file="$DATADIR/active_switches"
+	elif [ -f "$DATADIR/active_switch" ]; then
+		_file="$DATADIR/active_switch"
+	else
+		return 1
+	fi
+	# 重定向 while：同 shell，可回写 start_ok
+	while IFS= read -r _as || [ -n "$_as" ]; do
+		_as="$(printf '%s' "$_as" | tr -d ' \r\n')"
+		[ -n "$_as" ] || continue
+		qsc_parse_normalized_switch_entry "$_as" || continue
+		_ar="$QSC_SW_ROUTE"
+		_av="$QSC_SW_START"
+		case "$_av" in
+			*_*) _av="$(printf '%s' "$_av" | tr '_' ' ')" ;;
+		esac
+		[ -n "$_ar" ] && [ -n "$_av" ] || continue
+		[ -f "$_ar" ] || [ -e "$_ar" ] || continue
+		_ok=0
+		case "$_ar" in
+			*handle_state*|*stop_handle_charge*)
+				qsc_mca_raw_echo "$_ar" "$_av" && _ok=1
+				;;
+			*)
+				qsc_write_node "$_ar" "$_av" && _ok=1
+				;;
+		esac
+		if [ "$_ok" = "1" ]; then
+			_any=1
+			start_node="$_ar"
+			start_val="$_av"
+			log_log2=1
+			start_ok=1
+			qsc_dbg "power_start：还原 active 节点 $_ar <- $_av"
+		fi
+	done <"$_file"
+	[ "$_any" = "1" ]
+}
+
 qsc_power_start() {
 	start_ok=0
 	start_node=""
@@ -303,47 +348,9 @@ qsc_power_start() {
 	fi
 	if [ -n "$QSC_USER_SWITCHES" ]; then
 		qsc_write_switch_list start "$QSC_USER_SWITCHES" "" 1
-		if [ "$start_ok" = "1" ]; then
-			qsc_clear_active_switch
-			qsc_stop_wakelock_release
-			return
-		fi
 	fi
-	if [ -f "$DATADIR/active_switch" ]; then
-		_as="$(cat "$DATADIR/active_switch" 2>/dev/null | tr -d ' \r\n')"
-		if qsc_parse_normalized_switch_entry "$_as"; then
-			_ar="$QSC_SW_ROUTE"
-			_av="$QSC_SW_START"
-			case "$_av" in
-				*_*) _av="$(printf '%s' "$_av" | tr '_' ' ')" ;;
-			esac
-		else
-			_ar=
-			_av=
-		fi
-		if [ -n "$_ar" ] && [ -f "$_ar" ] && [ -n "$_av" ]; then
-			# MCA 节点不用 chmod
-			case "$_ar" in
-				*handle_state*|*stop_handle_charge*)
-					_ok=0
-					qsc_mca_raw_echo "$_ar" "$_av" && _ok=1
-					;;
-				*)
-					_ok=0
-					qsc_write_node "$_ar" "$_av" && _ok=1
-					;;
-			esac
-			if [ "$_ok" = "1" ]; then
-				start_node="$_ar"
-				start_val="$_av"
-				log_log2=1
-				start_ok=1
-				qsc_clear_active_switch
-				qsc_stop_wakelock_release
-				return
-			fi
-		fi
-	fi
+	# 盲写可能写过多个节点，active_switch 只留末位；必须还原全集且继续扫列表
+	qsc_power_start_restore_active || true
 	qsc_write_switch_list start "$switch_list"
 	if [ "$start_ok" != "1" ]; then
 		qsc_write_switch_list start "$QSC_LAST_RESORT_SWITCHES"

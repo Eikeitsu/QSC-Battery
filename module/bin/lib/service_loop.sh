@@ -240,13 +240,24 @@ qsc_service_loop_once() {
 	# 省电快路径：未插电且未维持停充时，本轮只读几个 online 节点就睡，
 	# 不 fork qsc_switch.sh（那会重新解析约 90KB 脚本并触发多次写盘）。
 	if type qsc_ps_load_conf >/dev/null 2>&1; then
+		# 智能插座：先采样 VBUS/MCA 通断边沿（可打断 lean / maintain）
+		_adapter_edge=0
+		if type qsc_ps_handle_adapter_power_edges >/dev/null 2>&1 &&
+			qsc_ps_handle_adapter_power_edges; then
+			_adapter_edge=1
+			QSC_SERVICE_LEAN_IDLE=0
+			rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
+			qsc_runtime_trace "H1" "adapter_power_edge" "$QSC_SERVICE_LOOP_COUNT"
+		fi
 		# —— 未插电 lean 再入：几乎只 wait；配置未变则跳过简介/XP 管家 ——
 		# 未插电 lean：允许残留 power_switch（拔线迟滞），勿因此卡出 DeepPark
 		# 例外：漏判未插电但大电流仍在充 → 退出 lean，避免 DeepPark 整夜满轮0漏停充
 		# 例外2：仍有 power_on /（power_switch 且需拔线还原）→ 禁止再入 lean，否则只记 UNPLUG 不还原节点
 		_lean_block=0
 		if [ "${QSC_SERVICE_LEAN_IDLE:-0}" = "1" ]; then
-			if [ -f "$DATADIR/power_on" ]; then
+			if [ "$_adapter_edge" = "1" ]; then
+				_lean_block=1
+			elif [ -f "$DATADIR/power_on" ]; then
 				_lean_block=1
 			elif [ -f "$DATADIR/power_switch" ] &&
 				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
@@ -329,12 +340,33 @@ qsc_service_loop_once() {
 		# endregion
 		# —— 插电停充 lean 维持（Rust maintain-stable；含 MCA，醒时轻量重申）——
 		_lean_maintain=0
-		if [ -f "$DATADIR/power_switch" ] &&
+		if [ "${_adapter_edge:-0}" != "1" ] &&
+			[ -f "$DATADIR/power_switch" ] &&
 			[ ! -f "$MODULE_OFF_FLAG" ] &&
 			type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged &&
 			type qsc_native_has >/dev/null 2>&1 && qsc_native_has maintain-stable &&
 			[ "$(cat "$DATADIR/.qscd_maintain_stable" 2>/dev/null | tr -d ' \r\n')" = "1" ]; then
 			_lean_maintain=1
+		fi
+		if [ "$_lean_maintain" = "1" ]; then
+			# lean 不跑 qsc_switch：必须在此拦截恢复电量，否则会卡停充到拔线
+			_lm_lvl="$(cat "${PSDIR:-/sys/class/power_supply}/battery/capacity" 2>/dev/null | tr -d ' \r\n')"
+			_lm_start="${QSCV_power_start:-}"
+			case "$_lm_start" in ""|*[!0-9]*) _lm_start=30 ;; esac
+			case "$_lm_lvl" in ""|*[!0-9]*) _lm_lvl="" ;; esac
+			if [ -n "$_lm_lvl" ] && [ "$_lm_lvl" -le "$_lm_start" ] 2>/dev/null; then
+				qsc_log info "停充维持：电量${_lm_lvl}≤恢复${_lm_start}，退出 lean 跑满轮"
+				rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
+				qsc_runtime_trace "H1" "lean_maintain_resume" "$QSC_SERVICE_LOOP_COUNT:$_lm_lvl:$_lm_start"
+				_lean_maintain=0
+			elif type qsc_ps_adapter_power_live >/dev/null 2>&1 &&
+				! qsc_ps_adapter_power_live; then
+				# 粘 UCSI 仍报插电但 VBUS 已无：退出 lean，交给拔线/通电边沿
+				qsc_log info "停充维持：无适配器供电（VBUS/MCA），退出 lean"
+				rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
+				QSC_PS_PLUG_CACHE_AT=0
+				_lean_maintain=0
+			fi
 		fi
 		if [ "$_lean_maintain" = "1" ]; then
 			qsc_service_heartbeat

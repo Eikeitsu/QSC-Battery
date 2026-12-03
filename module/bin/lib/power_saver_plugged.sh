@@ -259,15 +259,144 @@ qsc_ps_present_corroborated() {
 	return 1
 }
 
-# online=1：Charging/Full/Not charging 可直接信（MCA 停充后常报 Not charging）。
-# 仅 Discharging 时不可单信（K90U 假 PLUG 日志为 status=3 放电）——需 VBUS/MCA。
+# online/UCSI=1 旁证。
+# 智能插座：停充后常报 Not charging 且 UCSI online 粘住，AC 断电后 VBUS=0 仍被当成插着。
+# 规则：放电 / Not charging / 已有 power_switch → 必须 VBUS 或 MCA 适配器；Charging/Full 可直接信。
 qsc_ps_online_corroborated() {
+	local st=""
 	if qsc_ps_looks_discharging; then
 		qsc_ps_vbus_live && return 0
 		qsc_ps_mca_adapter_live && return 0
 		return 1
 	fi
+	if [ -f "$DATADIR/power_switch" ]; then
+		qsc_ps_vbus_live && return 0
+		qsc_ps_mca_adapter_live && return 0
+		return 1
+	fi
+	if qsc_ps_read "$PSDIR/battery/status"; then
+		st="$QSC_PS_VAL"
+		case "$st" in
+			"Not charging"|Notcharging|not_charging)
+				qsc_ps_vbus_live && return 0
+				qsc_ps_mca_adapter_live && return 0
+				return 1
+				;;
+		esac
+	fi
 	return 0
+}
+
+# 适配器是否真的在供电（VBUS / MCA 能力）。线还插着但智能插座断电时为假。
+qsc_ps_adapter_power_live() {
+	qsc_ps_vbus_live && return 0
+	qsc_ps_mca_adapter_live && return 0
+	return 1
+}
+
+# 采样并比较上一拍适配器供电。stdout 无输出；返回码：
+# 0=无边沿/首样  1=通电上升沿  2=断电下降沿
+qsc_ps_adapter_power_edge() {
+	local live=0 prev
+	qsc_ps_adapter_power_live && live=1
+	prev="$(cat "$DATADIR/.adapter_power" 2>/dev/null | tr -d ' \r\n')"
+	printf '%s\n' "$live" >"$DATADIR/.adapter_power" 2>/dev/null
+	case "$prev" in
+		0|1) ;;
+		*) return 0 ;;
+	esac
+	if [ "$prev" = "0" ] && [ "$live" = "1" ]; then
+		return 1
+	fi
+	if [ "$prev" = "1" ] && [ "$live" = "0" ]; then
+		return 2
+	fi
+	return 0
+}
+
+# 智能插座通断：下降沿按拔线还原；上升沿清停充迟滞并当新插电。
+# 返回 0=处理了边沿（调用方应退出 lean / 跑满轮）；1=无边沿。
+qsc_ps_handle_adapter_power_edges() {
+	local edge=0
+	type qsc_ps_adapter_power_edge >/dev/null 2>&1 || return 1
+	qsc_ps_adapter_power_edge
+	edge=$?
+	case "$edge" in
+		1)
+			# 通电：即使此前被粘 UCSI 当成「一直插着」，也按新插电复评
+			QSC_PS_PLUG_CACHE_AT=0
+			QSC_PS_PLUG_CACHE_VAL=0
+			rm -f "$DATADIR/.qscd_maintain_stable" \
+				"$DATADIR/.unplug_noted" "$DATADIR/unplug_streak" 2>/dev/null
+			qsc_log info "检测到适配器通电（VBUS/MCA），按新插电复评"
+			if [ -f "$DATADIR/power_switch" ] &&
+				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
+				qsc_unplug_restore_enabled; then
+				# 断电边沿若漏检，回电时清掉停充迟滞，否则会卡到 power_start
+				type qsc_build_switch_list >/dev/null 2>&1 &&
+					qsc_build_switch_list 2>/dev/null || true
+				if type qsc_power_start >/dev/null 2>&1; then
+					start_ok=0
+					qsc_power_start
+					if [ "${start_ok:-0}" = "1" ]; then
+						rm -f "$DATADIR/power_switch" "$DATADIR/temp_switch" \
+							"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
+							"$DATADIR/resume_fail_hint" \
+							"$DATADIR/charge_full_done" "$DATADIR/charge_full_since" \
+							"$DATADIR/now_c" 2>/dev/null
+						type qsc_clear_active_switch >/dev/null 2>&1 &&
+							qsc_clear_active_switch
+						type qsc_stop_wakelock_release >/dev/null 2>&1 &&
+							qsc_stop_wakelock_release
+						qsc_log info "适配器通电：已清除停充迟滞 [$start_node <- $start_val]"
+					fi
+				fi
+			fi
+			rm -f "$DATADIR/power_off" 2>/dev/null
+			touch "$DATADIR/power_on" "$DATADIR/.plug_seen" 2>/dev/null
+			type qsc_event_plug >/dev/null 2>&1 &&
+				qsc_event_plug "适配器通电（智能插座/供电恢复）"
+			return 0
+			;;
+		2)
+			QSC_PS_PLUG_CACHE_AT=0
+			QSC_PS_PLUG_CACHE_VAL=0
+			rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
+			qsc_log info "检测到适配器断电（智能插座/供电断开），按拔线处理"
+			type qsc_note_unplug_edge >/dev/null 2>&1 &&
+				qsc_note_unplug_edge "适配器断电"
+			if type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
+				qsc_unplug_restore_enabled; then
+				if [ -f "$DATADIR/power_switch" ] ||
+					{ type qsc_sticky_stop_nodes_present >/dev/null 2>&1 &&
+						qsc_sticky_stop_nodes_present; }; then
+					type qsc_build_switch_list >/dev/null 2>&1 &&
+						qsc_build_switch_list 2>/dev/null || true
+					if type qsc_power_start >/dev/null 2>&1; then
+						start_ok=0
+						qsc_power_start
+						if [ "${start_ok:-0}" = "1" ]; then
+							rm -f "$DATADIR/power_switch" "$DATADIR/temp_switch" \
+								"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
+								"$DATADIR/resume_fail_hint" \
+								"$DATADIR/charge_full_done" "$DATADIR/charge_full_since" \
+								"$DATADIR/now_c" 2>/dev/null
+							type qsc_clear_active_switch >/dev/null 2>&1 &&
+								qsc_clear_active_switch
+							type qsc_stop_wakelock_release >/dev/null 2>&1 &&
+								qsc_stop_wakelock_release
+							qsc_log info "适配器断电：已还原充电节点 [$start_node <- $start_val]"
+						else
+							touch "$DATADIR/resume_fail_hint" 2>/dev/null
+							qsc_log_once adapter_off warn "适配器断电后还原节点失败，将重试"
+						fi
+					fi
+				fi
+			fi
+			return 0
+			;;
+	esac
+	return 1
 }
 
 qsc_ps_any_port_present() {
@@ -300,7 +429,10 @@ qsc_ps_any_port_online() {
 		"$PSDIR"/tcpm-source-psy*/online "$PSDIR"/tcpm*/online; do
 		[ -e "$p" ] || continue
 		if qsc_ps_read "$p" && [ "$QSC_PS_VAL" = "1" ]; then
-			return 0
+			# 与扫描路径一致：停充/Not charging 时 UCSI 常粘住，不能无旁证算端口在
+			if qsc_ps_online_corroborated; then
+				return 0
+			fi
 		fi
 	done
 	return 1

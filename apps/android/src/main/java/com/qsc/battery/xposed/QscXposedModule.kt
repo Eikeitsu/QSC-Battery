@@ -31,6 +31,10 @@ class QscXposedModule : XposedModule() {
     private val armCached = AtomicBoolean(false)
     private val lastAliveAt = AtomicLong(0L)
     private var lastPlugged: Boolean? = null
+    /** 未插电时节流 MCA/电流重探测，避免 processValuesLocked 高频刷 sysfs */
+    private val lastHeavyPlugProbeAt = AtomicLong(0L)
+    private val lastHeavyPlugProbeVal = AtomicBoolean(false)
+    private val lastVerbosePlugLogAt = AtomicLong(0L)
     private val fgBusFirstOk = AtomicBoolean(false)
     private val lastViewerLogAt = AtomicLong(0L)
     private val lastViewerLogMsg = AtomicReference<String?>(null)
@@ -88,9 +92,13 @@ class QscXposedModule : XposedModule() {
         writeAliveOnce()
         hookBatteryService(param.classLoader)
         hookActivityForeground(param.classLoader)
-        QscXpAssist.install(this, param.classLoader, { p, m -> xpLog(p, m) }) { on ->
-            onInteractiveChanged(on)
-        }
+        QscXpAssist.install(
+            this,
+            param.classLoader,
+            { p, m -> xpLog(p, m) },
+            onInteractive = { on -> onInteractiveChanged(on) },
+            onPlug = { plugged -> emitPlugEdge(plugged, source = "bcast") },
+        )
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
@@ -806,14 +814,35 @@ class QscXposedModule : XposedModule() {
         if (!writesAllowed()) return
         if (File(XpPrefs.OFF_PATH).isFile) return
 
-        val plugged = readPluggedFromService(service) ?: readPluggedSysfs()
+        val probe = probePlugged(service)
+        maybeLogPlugProbe(probe, force = false)
+        emitPlugEdge(probe.plugged, source = "battery/${probe.via}")
+    }
+
+    /**
+     * 统一插拔边沿：BatteryService / 广播 / 外部提示共用。
+     * 首次采样若已插电也会落盘，避免开机已在充却永不写 plug、DeepPark 睡死。
+     */
+    fun emitPlugEdge(plugged: Boolean, source: String) {
+        if (!writesAllowed()) return
+        if (File(XpPrefs.OFF_PATH).isFile) return
         val prev = lastPlugged
         lastPlugged = plugged
-        if (prev == null || prev == plugged) return
+        // 首帧：只在「已插电」时补写，避免开机未插电刷一条无意义 unplug
+        if (prev == null) {
+            if (!plugged) {
+                if (isVerbose()) {
+                    xpLog(Log.DEBUG, "plug seed unplugged (no fact) ← $source")
+                }
+                return
+            }
+        } else if (prev == plugged) {
+            return
+        }
 
         val reason = if (plugged) "plug" else "unplug"
         // 事实总线始终写（供 Magisk / qscd wake-file）；不依赖 arm
-        writePlugFact(reason)
+        writePlugFact(reason, source)
         // 插电边沿：短脉冲内核 wakelock，把 DeepPark/Doze 冻住的 Magisk 服务叫醒去停充
         if (plugged) {
             pulseKernelWakeLock(PLUG_WAKELOCK_TAG, PLUG_WAKELOCK_HOLD_MS)
@@ -822,6 +851,66 @@ class QscXposedModule : XposedModule() {
         if (!File(XpPrefs.NO_WAKE_PATH).isFile && isArmedCached()) {
             writeWake(reason)
         }
+    }
+
+    private data class PlugProbe(
+        val plugged: Boolean,
+        val via: String,
+        val detail: String = "",
+    )
+
+    /**
+     * 快路径：BatteryService / 常规 online。
+     * 重路径（MCA/电流）：仅在快路径否定、且（曾认为插着 / 节流到期 / 首帧）时才跑，
+     * 避免充电过程中 processValuesLocked 高频读一堆 sysfs。
+     */
+    private fun probePlugged(service: Any?): PlugProbe {
+        val svc = readPluggedFromService(service)
+        if (svc == true) {
+            return PlugProbe(true, "service", "mPlugType/health online")
+        }
+        if (readPluggedSysfs()) {
+            return PlugProbe(true, "sysfs", "online/present/ucsi")
+        }
+
+        val now = System.currentTimeMillis()
+        val wasPlugged = lastPlugged == true
+        val first = lastPlugged == null
+        val due = now - lastHeavyPlugProbeAt.get() >= PLUG_HEAVY_PROBE_MS
+        // 曾插电：允许立刻重探以便快速发现拔线；未插电：节流
+        val allowHeavy = first || wasPlugged || due
+        if (!allowHeavy) {
+            val cached = lastHeavyPlugProbeVal.get()
+            return PlugProbe(
+                cached,
+                if (cached) "heavy_cache" else "cheap_neg",
+                "svc=${svc ?: "null"} heavy_throttled",
+            )
+        }
+
+        lastHeavyPlugProbeAt.set(now)
+        if (readMcaAdapterLive()) {
+            lastHeavyPlugProbeVal.set(true)
+            return PlugProbe(true, "mca", "real_type/power_max")
+        }
+        if (readChargingLikeNotDischarging()) {
+            lastHeavyPlugProbeVal.set(true)
+            return PlugProbe(true, "charge", "status/current")
+        }
+        lastHeavyPlugProbeVal.set(false)
+        return PlugProbe(false, "none", "svc=${svc ?: "null"} sysfs=0 mca=0 charge=0")
+    }
+
+    private fun maybeLogPlugProbe(probe: PlugProbe, force: Boolean) {
+        if (!isVerbose()) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastVerbosePlugLogAt.get() < PLUG_VERBOSE_STATUS_MS) return
+        lastVerbosePlugLogAt.set(now)
+        xpLog(
+            Log.DEBUG,
+            "plug probe plugged=${probe.plugged} via=${probe.via} ${probe.detail} " +
+                "last=${lastPlugged ?: "null"} armed=${isArmedCached()}",
+        )
     }
 
     /**
@@ -870,7 +959,7 @@ class QscXposedModule : XposedModule() {
         return on
     }
 
-    /** 优先 BatteryService 内部状态，失败再 sysfs。 */
+    /** 优先 BatteryService 内部状态；读不到返回 null。 */
     private fun readPluggedFromService(service: Any?): Boolean? {
         if (service == null) return null
         runCatching {
@@ -893,6 +982,44 @@ class QscXposedModule : XposedModule() {
             return plugged
         }
         return null
+    }
+
+    /** 与 Magisk qsc_ps_mca_adapter_live 对齐：online=0 时仍能看见适配器。 */
+    private fun readMcaAdapterLive(): Boolean {
+        for (path in MCA_REAL_TYPE_PATHS) {
+            val v = runCatching { File(path).readText().trim() }.getOrNull() ?: continue
+            if (v.isNotEmpty() &&
+                !v.equals("Unknown", true) &&
+                !v.equals("None", true)
+            ) {
+                return true
+            }
+        }
+        for (path in MCA_POWER_PATHS) {
+            val v = runCatching { File(path).readText().trim() }.getOrNull() ?: continue
+            val n = v.toIntOrNull() ?: continue
+            if (n > 0) return true
+        }
+        return false
+    }
+
+    /**
+     * status 像在充且非明确放电。K90U 待机 Discharging+|I|大，故要求非 Discharging，
+     * 且 |I|≥150mA 或 status∈{Charging,Full}。
+     */
+    private fun readChargingLikeNotDischarging(): Boolean {
+        val st = runCatching {
+            File("/sys/class/power_supply/battery/status").readText().trim()
+        }.getOrNull() ?: return false
+        if (st.equals("Discharging", true)) return false
+        if (st.equals("Charging", true) || st.equals("Full", true)) return true
+        // Not charging + 大电流（MCA 停充态也可能，但至少说明口上有电）
+        val cur = runCatching {
+            File("/sys/class/power_supply/battery/current_now").readText().trim().toLong()
+        }.getOrNull() ?: return false
+        var abs = kotlin.math.abs(cur)
+        if (abs in 1 until 10_000L) abs *= 1000L // mA → µA
+        return abs >= 150_000L
     }
 
     private fun findField(cls: Class<*>, name: String): java.lang.reflect.Field? {
@@ -937,15 +1064,16 @@ class QscXposedModule : XposedModule() {
         }
     }
 
-    private fun writePlugFact(reason: String) {
+    private fun writePlugFact(reason: String, source: String = "battery") {
         if (!writesAllowed()) return
         val ok = writeText(XpPrefs.PLUG_PATH, "${System.currentTimeMillis()}\t$reason\n", append = false)
         if (ok) {
             failStreak.set(0)
-            xpLog(Log.DEBUG, "plug fact $reason")
+            // INFO：默认可见，便于对照「插了但 DeepPark 没醒」是检测漏还是 qscd 漏
+            xpLog(Log.INFO, "ok plug fact $reason ← $source → ${XpPrefs.PLUG_PATH}")
         } else {
             onWriteFailed("plug:$reason")
-            if (isVerbose()) xpLog(Log.WARN, "plug fact write failed ($reason)")
+            xpLog(Log.WARN, "plug fact write failed ($reason)")
         }
     }
 
@@ -1073,11 +1201,33 @@ class QscXposedModule : XposedModule() {
             "/sys/class/power_supply/dc/online",
             "/sys/class/power_supply/main-charger/online",
             "/sys/class/power_supply/battery/charger_online",
+            // UCSI / 小米：K90U 常 online=0，但 UCSI 口仍 online=1
+            "/sys/class/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi1/online",
+        )
+
+        private val MCA_REAL_TYPE_PATHS = listOf(
+            "/sys/devices/platform/soc/soc:mca_business_charger/real_type",
+            "/sys/devices/platform/soc/soc:mca_charger/real_type",
+            "/sys/class/xm_power/charger/mca_business_charger/real_type",
+            "/sys/class/power_supply/usb/real_type",
+        )
+
+        private val MCA_POWER_PATHS = listOf(
+            "/sys/devices/platform/soc/soc:mca_business_charger/power_max",
+            "/sys/devices/platform/soc/soc:mca_business_charger/quick_charge_type",
+            "/sys/devices/platform/soc/soc:mca_strategy_quick_charge/power_max",
+            "/sys/devices/platform/soc/soc:mca_strategy_quick_charge/quick_charge_type",
         )
 
         /** 插电边沿短持锁：叫醒 DeepPark 中的 Magisk 主循环 */
         private const val PLUG_WAKELOCK_TAG = "qsc_xp_plug"
         private const val PLUG_WAKELOCK_HOLD_MS = 5_000L
+
+        /** 未插电时 MCA/电流重探最小间隔（ms） */
+        private const val PLUG_HEAVY_PROBE_MS = 3_000L
+
+        /** 详细日志下插电探测状态最小间隔（ms），避免刷屏 */
+        private const val PLUG_VERBOSE_STATUS_MS = 30_000L
 
         /** 与 module/bin/lib/manager_viewers.sh 内置表保持同步（冷启动尚无 pkgs 文件时也能命中） */
         private val BUILTIN_MANAGER_PKGS = setOf(

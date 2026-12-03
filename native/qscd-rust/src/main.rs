@@ -608,6 +608,31 @@ mod tests {
     }
 
     #[test]
+    fn power_state_rejects_sticky_ucsi_without_vbus_when_not_charging() {
+        // 智能插座断电：停充后 Not charging + UCSI online 粘住，无 VBUS 不得判插电
+        let root = fake_sysfs(&[
+            ("battery/status", "Not charging"),
+            ("battery/current_now", "5000"),
+            ("ucsi-source-psy-test/online", "1"),
+            ("usb/voltage_now", "0"),
+            ("usb/present", "1"),
+        ]);
+        assert!(!PowerState::read(root.to_str().unwrap()).plugged);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn power_state_accepts_ucsi_with_vbus_when_not_charging() {
+        let root = fake_sysfs(&[
+            ("battery/status", "Not charging"),
+            ("ucsi-source-psy-test/online", "1"),
+            ("usb/voltage_now", "5000000"),
+        ]);
+        assert!(PowerState::read(root.to_str().unwrap()).plugged);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
     fn power_state_accepts_present_with_vbus() {
         let root = fake_sysfs(&[
             ("battery/status", "Not charging"),

@@ -297,17 +297,24 @@ qsc_write_switch_list() {
 	done
 }
 
-# 记录本次生效的开关条目（path,start=,stop=），供息屏期间单节点重申
+# 记录本次生效的开关条目（path,start=,stop=），供息屏期间单节点重申。
+# active_switch=末位（qscd maintain 只盯一条）；active_switches=本轮盲写全集（恢复必须全清）。
 qsc_save_active_switch() {
 	local entry="$1"
 	entry="$(echo "$entry" | tr -d ' \r\n')"
 	[ -n "$entry" ] || return 1
 	mkdir -p "$DATADIR" 2>/dev/null
 	echo "$entry" >"$DATADIR/active_switch" 2>/dev/null
+	if [ -f "$DATADIR/active_switches" ] &&
+		grep -Fqx "$entry" "$DATADIR/active_switches" 2>/dev/null; then
+		:
+	else
+		echo "$entry" >>"$DATADIR/active_switches" 2>/dev/null
+	fi
 }
 
 qsc_clear_active_switch() {
-	rm -f "$DATADIR/active_switch" 2>/dev/null
+	rm -f "$DATADIR/active_switch" "$DATADIR/active_switches" 2>/dev/null
 }
 
 # 粗判是否已停充（供 verify / 调试 / 假停充自愈）。
