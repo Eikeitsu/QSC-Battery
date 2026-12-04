@@ -7,6 +7,12 @@ QSC_CLEAN_CUTOVER_CODE=2026091701
 # 兼容旧变量名（热更新脚本可能仍引用）
 QSC_LAYOUT_CUTOVER_CODE="$QSC_CLEAN_CUTOVER_CODE"
 
+# 热更新切断线（保留配置，只禁热更、逼一次重启完整更新）：
+# 已装 versionCode < 此值 且 本次包 versionCode >= 此值 → 跳过热更新。
+# 跨过本线后，更高版本之间仍可热更新。发「必须重启」的那次包时，把此值设为该包 versionCode。
+# 0 = 禁用本切断。
+QSC_HOT_UPDATE_CUTOVER_CODE=2026120401
+
 qsc_old_module_name() {
 	case "$1" in
 		QuantitativeStopCharging) echo "QSC定量停充" ;;

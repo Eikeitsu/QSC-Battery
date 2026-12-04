@@ -144,6 +144,20 @@ hot_update_try() {
 		return 1
 	fi
 
+	# 热更新切断线：跨过本线的那次升级强制完整更新+重启（保留配置；与 CLEAN 清空重装分开）
+	_hot_cut="${QSC_HOT_UPDATE_CUTOVER_CODE:-0}"
+	case "$_hot_cut" in
+		""|0|*[!0-9]*) ;;
+		*)
+			if [ "$_old_version" -lt "$_hot_cut" ] 2>/dev/null &&
+				[ "$_new_version" -ge "$_hot_cut" ] 2>/dev/null; then
+				ui_print "- 本次升级需完整更新并重启（热更新切断线 versionCode=$_hot_cut）"
+				ui_print "- 已保留配置；重启后更高版本之间仍可热更新"
+				return 1
+			fi
+			;;
+	esac
+
 	if hot_update_needs_reboot "$_old" "$_new" "$@"; then
 		ui_print "- 本次变更含开机挂载/策略类文件：请重启后生效"
 		return 1

@@ -476,13 +476,26 @@ hot_update_request() {
 		return 1
 	}
 
-	# 切断线前旧版禁止热更新：必须走 Magisk 完整安装（customize 会清空后重装）
+	# 完整重装切断线前旧版禁止热更新（customize 会清空后重装）
 	_cutover="${QSC_CLEAN_CUTOVER_CODE:-${QSC_LAYOUT_CUTOVER_CODE:-2026091701}}"
 	case "$_source_version" in
 		""|*[!0-9]*) ;;
 		*)
 			if [ "$_source_version" -lt "$_cutover" ] 2>/dev/null; then
 				ui_print "- 与旧版不兼容，需完整重装，已跳过热更新"
+				return 1
+			fi
+			;;
+	esac
+
+	# 热更新切断线：跨过本线强制需重启的完整更新（保留配置；hot_update_try 已判，此处兜底）
+	_hot_cut="${QSC_HOT_UPDATE_CUTOVER_CODE:-0}"
+	case "$_hot_cut:$_source_version:$_target_version" in
+		0:*|:*|*[!0-9:]* ) ;;
+		*)
+			if [ "$_source_version" -lt "$_hot_cut" ] 2>/dev/null &&
+				[ "$_target_version" -ge "$_hot_cut" ] 2>/dev/null; then
+				ui_print "- 热更新切断线 versionCode=$_hot_cut：需完整更新并重启"
 				return 1
 			fi
 			;;
