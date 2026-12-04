@@ -3,6 +3,27 @@ package com.qsc.battery.xposed
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.qsc.battery.xposed.QscXpConsts.ALIVE_HEARTBEAT_MS
+import com.qsc.battery.xposed.QscXpConsts.ALIVE_PATHS
+import com.qsc.battery.xposed.QscXpConsts.ARM_RECHECK_MS
+import com.qsc.battery.xposed.QscXpConsts.BUILTIN_MANAGER_PKGS
+import com.qsc.battery.xposed.QscXpConsts.FG_IDLE_CACHE_MS
+import com.qsc.battery.xposed.QscXpConsts.FG_STABLE_DEBOUNCE_MS
+import com.qsc.battery.xposed.QscXpConsts.LOG_KEEP_BYTES
+import com.qsc.battery.xposed.QscXpConsts.LOG_MAX_BYTES
+import com.qsc.battery.xposed.QscXpConsts.LOG_PATHS
+import com.qsc.battery.xposed.QscXpConsts.MANAGER_STABLE_MS
+import com.qsc.battery.xposed.QscXpConsts.PKG_LIST_CACHE_MS
+import com.qsc.battery.xposed.QscXpConsts.PLUG_HEAVY_PROBE_MS
+import com.qsc.battery.xposed.QscXpConsts.PLUG_VERBOSE_STATUS_MS
+import com.qsc.battery.xposed.QscXpConsts.PLUG_WAKELOCK_HOLD_MS
+import com.qsc.battery.xposed.QscXpConsts.PLUG_WAKELOCK_TAG
+import com.qsc.battery.xposed.QscXpConsts.POLICY_CACHE_MS
+import com.qsc.battery.xposed.QscXpConsts.TAG
+import com.qsc.battery.xposed.QscXpConsts.VERBOSE_CACHE_MS
+import com.qsc.battery.xposed.QscXpConsts.VIEWER_LOG_DEBOUNCE_MS
+import com.qsc.battery.xposed.QscXpConsts.VIEWER_QUEUE_KEEP_LINES
+import com.qsc.battery.xposed.QscXpConsts.VIEWER_QUEUE_MAX_BYTES
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
@@ -238,87 +259,6 @@ class QscXposedModule : XposedModule() {
             xpLog(Log.DEBUG, "setResumedActivityUncheckLocked skip $className: $short")
             0
         }
-    }
-
-    private fun isActivityCurrentlyResumed(ar: Any): Boolean {
-        runCatching {
-            val m = ar.javaClass.methods.firstOrNull { it.name == "getState" && it.parameterCount == 0 }
-            val state = m?.invoke(ar) ?: return@runCatching
-            return isResumedState(state)
-        }
-        for (name in arrayOf("mState", "state", "mActivityState")) {
-            runCatching {
-                val f = findField(ar.javaClass, name) ?: return@runCatching
-                f.isAccessible = true
-                val state = f.get(ar) ?: return@runCatching
-                return isResumedState(state)
-            }
-        }
-        // 读不到状态就别当 RESUMED，避免 setState(任意态) 刷屏写边沿
-        return false
-    }
-
-    private fun isResumedState(state: Any): Boolean {
-        val name = runCatching { (state as? Enum<*>)?.name ?: state.toString() }.getOrNull() ?: return false
-        return name.contains("RESUMED", ignoreCase = true)
-    }
-
-    private fun activityPackage(ar: Any?): String? {
-        if (ar == null) return null
-        runCatching {
-            val f = findField(ar.javaClass, "packageName") ?: return@runCatching
-            f.isAccessible = true
-            val v = f.get(ar) as? String
-            if (!v.isNullOrBlank()) return v
-        }
-        runCatching {
-            val f = findField(ar.javaClass, "mActivityComponent") ?: return@runCatching
-            f.isAccessible = true
-            val comp = f.get(ar) ?: return@runCatching
-            val pkg = runCatching {
-                comp.javaClass.getMethod("getPackageName").invoke(comp) as? String
-            }.getOrNull()
-            if (!pkg.isNullOrBlank()) return pkg
-        }
-        runCatching {
-            val f = findField(ar.javaClass, "intent") ?: return@runCatching
-            f.isAccessible = true
-            val intent = f.get(ar) ?: return@runCatching
-            val comp = intent.javaClass.getMethod("getComponent").invoke(intent) ?: return@runCatching
-            val pkg = comp.javaClass.getMethod("getPackageName").invoke(comp) as? String
-            if (!pkg.isNullOrBlank()) return pkg
-        }
-        runCatching {
-            val f = findField(ar.javaClass, "info") ?: return@runCatching
-            f.isAccessible = true
-            val info = f.get(ar) ?: return@runCatching
-            val pkgField = findField(info.javaClass, "packageName") ?: return@runCatching
-            pkgField.isAccessible = true
-            val v = pkgField.get(info) as? String
-            if (!v.isNullOrBlank()) return v
-        }
-        return null
-    }
-
-    private fun isInteractive(): Boolean {
-        return runCatching {
-            val pmClass = Class.forName("android.os.PowerManager")
-            // system_server: ActivityManagerService 等同进程可读 PowerManagerService 内部；
-            // 更稳：通过 Context 拿 PowerManager（XposedModule 可能无 app context）
-            val ctx = runCatching {
-                val at = Class.forName("android.app.ActivityThread")
-                val cur = at.getMethod("currentActivityThread").invoke(null)
-                at.getMethod("getSystemContext").invoke(cur)
-            }.getOrNull() ?: return@runCatching true
-            val pm = ctx.javaClass.getMethod("getSystemService", String::class.java)
-                .invoke(ctx, "power") ?: return@runCatching true
-            val m = pm.javaClass.methods.firstOrNull {
-                it.name == "isInteractive" && it.parameterCount == 0
-            } ?: pm.javaClass.methods.firstOrNull {
-                it.name == "isScreenOn" && it.parameterCount == 0
-            }
-            (m?.invoke(pm) as? Boolean) ?: true
-        }.getOrDefault(true)
     }
 
     /**
@@ -966,108 +906,6 @@ class QscXposedModule : XposedModule() {
         return on
     }
 
-    /** 优先 BatteryService 内部状态；读不到返回 null。 */
-    private fun readPluggedFromService(service: Any?): Boolean? {
-        if (service == null) return null
-        runCatching {
-            val f = findField(service.javaClass, "mPlugType") ?: return@runCatching
-            f.isAccessible = true
-            return f.getInt(service) != 0
-        }
-        runCatching {
-            val hiField = findField(service.javaClass, "mHealthInfo") ?: return@runCatching
-            hiField.isAccessible = true
-            val hi = hiField.get(service) ?: return@runCatching
-            val cls = hi.javaClass
-            fun flag(name: String): Boolean = runCatching {
-                val f = findField(cls, name) ?: return false
-                f.isAccessible = true
-                f.getBoolean(hi)
-            }.getOrDefault(false)
-            val plugged = flag("chargerAcOnline") || flag("chargerUsbOnline") ||
-                flag("chargerWirelessOnline") || flag("chargerDockOnline")
-            return plugged
-        }
-        return null
-    }
-
-    /** 与 Magisk qsc_ps_mca_adapter_live 对齐：online=0 时仍能看见适配器。 */
-    private fun readMcaAdapterLive(): Boolean {
-        for (path in MCA_REAL_TYPE_PATHS) {
-            val v = runCatching { File(path).readText().trim() }.getOrNull() ?: continue
-            if (v.isNotEmpty() &&
-                !v.equals("Unknown", true) &&
-                !v.equals("None", true)
-            ) {
-                return true
-            }
-        }
-        for (path in MCA_POWER_PATHS) {
-            val v = runCatching { File(path).readText().trim() }.getOrNull() ?: continue
-            val n = v.toIntOrNull() ?: continue
-            if (n > 0) return true
-        }
-        return false
-    }
-
-    /**
-     * status 像在充且非明确放电。K90U 待机 Discharging+|I|大，故要求非 Discharging，
-     * 且 |I|≥150mA 或 status∈{Charging,Full}。
-     */
-    private fun readChargingLikeNotDischarging(): Boolean {
-        val st = runCatching {
-            File("/sys/class/power_supply/battery/status").readText().trim()
-        }.getOrNull() ?: return false
-        if (st.equals("Discharging", true)) return false
-        if (st.equals("Charging", true) || st.equals("Full", true)) return true
-        // Not charging + 大电流（MCA 停充态也可能，但至少说明口上有电）
-        val cur = runCatching {
-            File("/sys/class/power_supply/battery/current_now").readText().trim().toLong()
-        }.getOrNull() ?: return false
-        var abs = kotlin.math.abs(cur)
-        if (abs in 1 until 10_000L) abs *= 1000L // mA → µA
-        return abs >= 150_000L
-    }
-
-    /**
-     * USB VBUS 约 >3V。对齐 Magisk：µV>3_000_000 直接信；
-     * mV(3k..20k) 仅当 usb online/present=1（避免未插电噪声假插电）。
-     */
-    private fun readVbusLive(): Boolean {
-        val raw = runCatching {
-            File("/sys/class/power_supply/usb/voltage_now").readText().trim()
-        }.getOrNull() ?: return false
-        val v = raw.toLongOrNull() ?: return false
-        if (v > 3_000_000L) return true
-        if (v in 3_000L..20_000L) {
-            val online = runCatching {
-                File("/sys/class/power_supply/usb/online").readText().trim()
-            }.getOrNull()
-            val present = runCatching {
-                File("/sys/class/power_supply/usb/present").readText().trim()
-            }.getOrNull()
-            return online == "1" || present == "1"
-        }
-        return false
-    }
-
-    private fun findField(cls: Class<*>, name: String): java.lang.reflect.Field? {
-        var c: Class<*>? = cls
-        while (c != null) {
-            runCatching { return c.getDeclaredField(name) }
-            c = c.superclass
-        }
-        return null
-    }
-
-    private fun readPluggedSysfs(): Boolean {
-        for (path in PLUG_ONLINE_PATHS) {
-            val v = runCatching { File(path).readText().trim() }.getOrNull() ?: continue
-            if (v == "1") return true
-        }
-        return false
-    }
-
     private fun writeAliveOnce() {
         if (!writesAllowed()) return
         val now = System.currentTimeMillis()
@@ -1184,102 +1022,5 @@ class QscXposedModule : XposedModule() {
         if (priority == Log.DEBUG && !isVerbose()) return
         if (tr != null) log(priority, TAG, msg, tr) else log(priority, TAG, msg)
         appendLogLine(priority, if (tr != null) "$msg (${tr.javaClass.simpleName})" else msg)
-    }
-
-    companion object {
-        private const val TAG = "QscXp"
-        private const val ARM_RECHECK_MS = 60_000L
-
-        /** 随 BatteryService 周期性续命；Magisk 以 ~48h 新鲜度判定注入 */
-        private const val ALIVE_HEARTBEAT_MS = 6L * 60L * 60L * 1000L
-        private const val PKG_LIST_CACHE_MS = 8_000L
-        private const val POLICY_CACHE_MS = 15_000L
-        private const val VERBOSE_CACHE_MS = 5_000L
-        private const val FG_IDLE_CACHE_MS = 10_000L
-        private const val VIEWER_LOG_DEBOUNCE_MS = 2_000L
-
-        /** 进出管理器边沿稳定时间（防抖） */
-        private const val MANAGER_STABLE_MS = 3_000L
-
-        /** 普通 App 前台落盘稳定时间（≈800ms，与列表墓碑进入对齐） */
-        private const val FG_STABLE_DEBOUNCE_MS = 800L
-        private const val LOG_MAX_BYTES = 48_000L
-        private const val LOG_KEEP_BYTES = 24_000
-        private const val VIEWER_QUEUE_MAX_BYTES = 4_096L
-        private const val VIEWER_QUEUE_KEEP_LINES = 16
-
-        private val LOG_PATHS = listOf(
-            "/data/system/qsc_xp.log",
-            "/data/local/tmp/qsc_xp.log",
-            "/cache/qsc_xp.log",
-        )
-
-        private val ALIVE_PATHS = listOf(
-            "/data/system/qsc_xp_alive",
-            "/data/local/tmp/qsc_xp_alive",
-            "/cache/qsc_xp_alive",
-            "/data/adb/modules/QSC_Battery/data/xp_alive",
-        )
-
-        private val PLUG_ONLINE_PATHS = listOf(
-            "/sys/class/power_supply/usb/online",
-            "/sys/class/power_supply/usb/present",
-            "/sys/class/power_supply/pc_port/online",
-            "/sys/class/power_supply/ac/online",
-            "/sys/class/power_supply/wireless/online",
-            "/sys/class/power_supply/dc/online",
-            "/sys/class/power_supply/main-charger/online",
-            "/sys/class/power_supply/battery/charger_online",
-            // UCSI / 小米：K90U 常 online=0，但 UCSI 口仍 online=1
-            "/sys/class/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi1/online",
-        )
-
-        private val MCA_REAL_TYPE_PATHS = listOf(
-            "/sys/devices/platform/soc/soc:mca_business_charger/real_type",
-            "/sys/devices/platform/soc/soc:mca_charger/real_type",
-            "/sys/class/xm_power/charger/mca_business_charger/real_type",
-            "/sys/class/power_supply/usb/real_type",
-        )
-
-        private val MCA_POWER_PATHS = listOf(
-            "/sys/devices/platform/soc/soc:mca_business_charger/power_max",
-            "/sys/devices/platform/soc/soc:mca_business_charger/quick_charge_type",
-            "/sys/devices/platform/soc/soc:mca_strategy_quick_charge/power_max",
-            "/sys/devices/platform/soc/soc:mca_strategy_quick_charge/quick_charge_type",
-        )
-
-        /** 插电边沿短持锁：叫醒 DeepPark 中的 Magisk 主循环 */
-        private const val PLUG_WAKELOCK_TAG = "qsc_xp_plug"
-        private const val PLUG_WAKELOCK_HOLD_MS = 5_000L
-
-        /** 未插电时 MCA/电流重探最小间隔（ms） */
-        private const val PLUG_HEAVY_PROBE_MS = 3_000L
-
-        /** 详细日志下插电探测状态最小间隔（ms），避免刷屏 */
-        private const val PLUG_VERBOSE_STATUS_MS = 30_000L
-
-        /** 与 module/bin/lib/manager_viewers.sh 内置表保持同步（冷启动尚无 pkgs 文件时也能命中） */
-        private val BUILTIN_MANAGER_PKGS = setOf(
-            "com.topjohnwu.magisk",
-            "io.github.vvb2060.magisk",
-            "io.github.huskydg.magisk",
-            "com.rifsxd.ksunext",
-            "me.weishu.kernelsu",
-            "com.tiann.kernelsu",
-            "com.sukisu.nova",
-            "com.sukisu.ultra",
-            "org.bakasu.bakasu",
-            "com.resukisu.resukisu",
-            "me.yuki.fina",
-            "me.bmax.apatch",
-            "me.garfieldhan.apatch.next",
-            "me.yuki.aster",
-            "me.yuki.folk",
-            "com.dergoogler.mmrl",
-            "com.dergoogler.mmrl.wx",
-            "com.dergoogler.mmrl.ksuwebui",
-            "io.github.a13e300.ksuwebui",
-            "com.yujincheng1994.wx",
-        )
     }
 }

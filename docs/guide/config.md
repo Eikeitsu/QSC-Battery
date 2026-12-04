@@ -104,7 +104,7 @@
 | `loop_interval_idle_sec`        | 90          | 无守护时未插电轻量间隔                                                                        |
 | `loop_interval_idle_native_sec` | 1800        | 有 qscd 时日用驻停超时兜底                                                                    |
 | `loop_interval_*`               | 见模板      | 自定义档可调；插电近阈值不受深度驻停放松                                                      |
-| `native_daemon` / `native_impl` | 1 / rust    | 事件守护                                                                                      |
+| `native_daemon` / `native_impl` | 1 / rust    | 事件守护；**推荐 rust**（c 为轻量兜底）                                                       |
 | `description_enable`            | 1           | 动态简介                                                                                      |
 | `desc_viewer_pkgs`              | （空）      | 逗号追加管理器包名；Magisk←`requester`，KSU/SukiSU 随机包←`ksud debug package` / `libksud.so` |
 | `stop_hold_wakelock`            | auto        | `auto`=魅族/MCA 仅息屏·夜间持锁；`1`=持续持锁（挡 Doze）                                      |

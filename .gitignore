@@ -1,6 +1,8 @@
 node_modules/
 .build/
 release/
+# 拆分时的整文件备份（勿进源码集 / 模块包）
+_split_backups/
 .DS_Store
 *.log
 docs/.vitepress/dist

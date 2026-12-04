@@ -11,9 +11,9 @@ WORKER_PID_FILE="$DATADIR/description_worker.pid"
 WORKER_LOCK="$DATADIR/.description_worker.lock"
 REFRESH_VIEWING_PLUGGED=45
 REFRESH_VIEWING=60
-# 无人看管理器：拉长空闲探测（仍保留动态简介；有 XP 时本进程本就不会常驻）
-REFRESH_IDLE_CHECK=120
-DUMPSYS_NET_EVERY=60
+# 无人看管理器：拉长空闲探测（省电）；打开管理器时 force 刷一次补偿延迟
+REFRESH_IDLE_CHECK=180
+DUMPSYS_NET_EVERY=90
 
 case "$PARENT_PID" in
 	""|*[!0-9]*) PARENT_PID=0 ;;
@@ -280,6 +280,7 @@ worker_should_refresh_fallback() {
 }
 
 worker_tick_fallback() {
+	local _was=0 _now_view=0
 	if type qsc_description_enabled >/dev/null 2>&1 && ! qsc_description_enabled; then
 		type qsc_description_restore_static >/dev/null 2>&1 &&
 			qsc_description_restore_static
@@ -294,8 +295,19 @@ worker_tick_fallback() {
 	qsc_ps_load_conf
 	qsc_ps_now
 	type qsc_ps_policy_refresh >/dev/null 2>&1 && qsc_ps_policy_refresh
+	_was="${QSC_MANAGER_VIEWER_WAS:-0}"
 	if worker_should_refresh_fallback; then
-		[ "${QSC_MANAGER_VIEWER_WAS:-0}" = "1" ] && QSC_PS_DESC_MIN_GAP=30
+		_now_view="${QSC_MANAGER_VIEWER_WAS:-0}"
+		# 进入管理器：强制刷一次，抵消空闲探测拉长带来的延迟
+		if [ "$_was" != "1" ] && [ "$_now_view" = "1" ]; then
+			QSC_PS_DESC_FORCE=1
+			QSC_PS_DESC_MIN_GAP=15
+			QSC_PS_DESC_SIG=""
+			QSC_PS_DESC_STATE_SIG=""
+			QSC_PS_DESC_TS=0
+		elif [ "$_now_view" = "1" ]; then
+			QSC_PS_DESC_MIN_GAP=30
+		fi
 		qsc_ps_refresh_desc "${QSC_PS_NOW:-0}"
 		QSC_PS_DESC_FORCE=0
 		worker_state "$?"
@@ -447,7 +459,7 @@ while worker_parent_alive; do
 		exit 0
 	fi
 
-	# —— dumpsys 回退（无 XP）：亮屏时保持轮询，约 20–30s 发现管理器；息屏则退出 ——
+	# —— dumpsys 回退（无 XP）：亮屏空闲约 180s 探测；发现管理器则 force 刷；息屏退出 ——
 	if type qsc_ps_screen_is_off >/dev/null 2>&1 && qsc_ps_screen_is_off; then
 		type qsc_desc_viewing_clear >/dev/null 2>&1 && qsc_desc_viewing_clear
 		type qsc_description_restore_static >/dev/null 2>&1 &&

@@ -14,6 +14,8 @@ export const LINKS = {
     "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/device-presets.json",
   /** 机型资料上报接口（优先 org，失败由 shell 回退 net / workers.dev） */
   deviceReportApi: "https://qsc.angelxyj.dpdns.org/v1/report",
+  /** 已审核预设查询（Serving） */
+  devicePresetApi: "https://qsc.angelxyj.dpdns.org/v1/preset",
 } as const;
 
 /** 上报 URL 优先级：org → net → workers.dev；模块侧也会按此顺序尝试 */
@@ -21,6 +23,13 @@ export const DEVICE_REPORT_API_URLS = [
   "https://qsc.angelxyj.dpdns.org/v1/report",
   "https://qsc.angelxyj.ds5.net/v1/report",
   "https://qsc-device-db.xuxiaomo.workers.dev/v1/report",
+] as const;
+
+/** 预设查询 URL 优先级（与上报同域名） */
+export const DEVICE_PRESET_API_URLS = [
+  "https://qsc.angelxyj.dpdns.org/v1/preset",
+  "https://qsc.angelxyj.ds5.net/v1/preset",
+  "https://qsc-device-db.xuxiaomo.workers.dev/v1/preset",
 ] as const;
 
 export const DEVICE_PRESETS_URLS = [LINKS.devicePresets, LINKS.devicePresetsRaw] as const;

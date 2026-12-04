@@ -81,20 +81,13 @@ if ! qsc_service_write_boot_markers; then
 	mkdir -p "$DATADIR" 2>/dev/null
 	qsc_service_write_boot_markers || true
 fi
-# DeepPark v2：不再拉常驻 heartbeat 子进程（原先每 heartbeat_sec 必醒一次）。
-# 心跳只在 lean/满轮/开机由 qsc_service_heartbeat 节流写盘；升级时仍清旧 pid。
+# 不再拉常驻 heartbeat 子进程；心跳只在 lean/满轮/开机由 qsc_service_heartbeat 节流写盘。
 qsc_service_exit() {
-	_old_hb="$(cat "$DATADIR/service_heartbeat_pid" 2>/dev/null | tr -d ' \r\n')"
-	case "$_old_hb" in
-		""|*[!0-9]*) ;;
-		*) kill "$_old_hb" 2>/dev/null || true ;;
-	esac
 	if [ "$(cat "$DATADIR/service_pid" 2>/dev/null | tr -d ' \r\n')" = "$$" ]; then
 		printf 'pid=%s\nstarted_at=%s\nstate=stopped\n' "$$" "$QSC_SERVICE_BOOT_AT" \
 			>"$DATADIR/service_start.state.tmp" 2>/dev/null &&
 			mv -f "$DATADIR/service_start.state.tmp" "$DATADIR/service_start.state" 2>/dev/null
 		rm -f "$DATADIR/service_pid" 2>/dev/null
-		rm -f "$DATADIR/service_heartbeat_pid" 2>/dev/null
 	fi
 	# mkdir 锁需显式释放；flock 随进程退出自动放
 	if [ "${QSC_SERVICE_HAS_FLOCK:-0}" != "1" ]; then
@@ -103,15 +96,8 @@ qsc_service_exit() {
 	fi
 }
 trap qsc_service_exit 0 1 2 3 15
-# 兼容旧版残留的独立心跳进程
-_legacy_hb="$(cat "$DATADIR/service_heartbeat_pid" 2>/dev/null | tr -d ' \r\n')"
-case "$_legacy_hb" in
-	""|*[!0-9]*) ;;
-	*)
-		kill "$_legacy_hb" 2>/dev/null || true
-		rm -f "$DATADIR/service_heartbeat_pid" 2>/dev/null
-		;;
-esac
+# 清理极老版本残留的 heartbeat pid 文件（不再杀进程）
+rm -f "$DATADIR/service_heartbeat_pid" 2>/dev/null
 
 # 新版 worker 会在启动服务前释放锁；这里仅清理无内容的历史残留锁目录。
 rmdir /data/adb/qsc/hot_update/lock 2>/dev/null
@@ -257,7 +243,7 @@ fi
 rm -f "$DATADIR/off_d"
 rm -f "$DATADIR/power_on"
 # 残留停充节点：清时间戳，首轮满轮立刻复检（见 switch_prelude）
-rm -f "$DATADIR/.orphan_checked" "$DATADIR/.orphan_checked_at"
+rm -f "$DATADIR/.orphan_checked_at"
 # 拔线防抖计数重新开始，避免拿着重启前的旧计数直接还原
 rm -f "$DATADIR/unplug_streak"
 # 守护可用性每次启动重新判定（可能换了二进制或换了机型）
@@ -591,18 +577,23 @@ qsc_ps_power_stats_flush() {
 }
 
 qsc_service_heartbeat() {
-	local now pending hb_gap
+	local now pending hb_gap hb_due=0
 	now="${QSC_PS_NOW:-$(date +%s 2>/dev/null)}"
 	case "$now" in ""|*[!0-9]*) return 0 ;; esac
-	# loop_count 每轮都写：热更新 verifier 要尽快看到 loops>0，不能等心跳门闩
-	printf '%s\n' "$QSC_SERVICE_LOOP_COUNT" >"$DATADIR/service_loop_count" 2>/dev/null
 	# heartbeat_sec = 两次写盘最小间隔（节流），不再是后台闹钟
 	hb_gap="${QSC_PS_HB_SEC:-600}"
 	case "$hb_gap" in ""|*[!0-9]*) hb_gap=600 ;; esac
 	[ "$hb_gap" -lt 60 ] 2>/dev/null && hb_gap=60
 	[ "$hb_gap" -gt 3600 ] 2>/dev/null && hb_gap=3600
-	if [ "$QSC_SERVICE_HEARTBEAT_LAST" -eq 0 ] ||
+	if [ "${QSC_SERVICE_HEARTBEAT_LAST:-0}" -eq 0 ] ||
 		[ "$((now - QSC_SERVICE_HEARTBEAT_LAST))" -ge "$hb_gap" ] 2>/dev/null; then
+		hb_due=1
+	fi
+	# loop_count：前几轮立刻写（热更新 verifier 要尽快看到 loops>0）；其后与心跳同频
+	if [ "${QSC_SERVICE_LOOP_COUNT:-0}" -le 3 ] 2>/dev/null || [ "$hb_due" = "1" ]; then
+		printf '%s\n' "$QSC_SERVICE_LOOP_COUNT" >"$DATADIR/service_loop_count" 2>/dev/null
+	fi
+	if [ "$hb_due" = "1" ]; then
 		printf '%s\n' "$now" >"$DATADIR/service_heartbeat" 2>/dev/null
 		QSC_PS_HB_WRITES=$((${QSC_PS_HB_WRITES:-0} + 1))
 		printf 'timestamp=%s\nloops=%s\nfull_rounds=%s\nnative_wakes=%s\nwake_reason=%s\nheartbeat_writes=%s\nlast_park_sec=%s\n' \

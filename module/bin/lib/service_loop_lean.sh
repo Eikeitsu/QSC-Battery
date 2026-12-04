@@ -139,17 +139,10 @@ qsc_service_lean_maintain_step() {
 			qsc_maintain_stop_while_plugged || true
 	fi
 	if type qsc_ps_maintain_secs >/dev/null 2>&1; then
-		qsc_ps_maintain_secs
+		qsc_ps_maintain_secs lean
 		_m="${QSC_PS_MAINTAIN_EFF:-${QSC_PS_MAINTAIN:-30}}"
 	else
 		_m="${QSC_PS_MAINTAIN:-30}"
-	fi
-	# lean 已确认稳态：亮屏默认 30s 过勤；抬到息屏档下限。
-	# MCA handle 仍 ≥60s 重申；用户更大配置不缩短。
-	if type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca &&
-		! { type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; }; then
-		[ "$_m" -lt 60 ] 2>/dev/null && _m=60
-	else
 		[ "$_m" -lt 90 ] 2>/dev/null && _m=90
 	fi
 	QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))

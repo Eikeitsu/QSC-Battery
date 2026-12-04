@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/device-db/schema/preset.schema.json",
+  "title": "QSCDevicePreset",
+  "description": "已审核、可下发的机型充电预设（Serving API / device-presets.json）",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "matches", "profile", "revision", "review_status"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "matches": {
+      "type": "array",
+      "description": "匹配键：* 或 model / device / brand:model / fingerprint 前缀",
+      "items": { "type": "string" },
+      "minItems": 1,
+      "maxItems": 32
+    },
+    "note": { "type": "string", "maxLength": 500 },
+    "revision": { "type": "integer", "minimum": 1 },
+    "review_status": {
+      "type": "string",
+      "enum": ["draft", "reviewed", "deprecated"]
+    },
+    "module_version_min": { "type": "string" },
+    "module_version_max": { "type": "string" },
+    "sample_count": { "type": "integer", "minimum": 0 },
+    "switch_test_ok": { "type": "boolean" },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preferred_switch": { "type": "string" },
+        "preferred_start": { "type": "string" },
+        "preferred_stop": { "type": "string" },
+        "reassert": { "type": "string" }
+      }
+    },
+    "replaced_by": { "type": "string", "description": "deprecated 时指向新 id" }
+  }
+}

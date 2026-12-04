@@ -209,6 +209,30 @@ qsc_stop_route_is_xm_power() {
 	return 1
 }
 
+# 显式 route kind（持锁/维持间隔可只读此字段，避免散落 is_mca && !xm_power）
+# 输出到 QSC_PS_ROUTE_KIND：xm_power|mca_handle|preferred|user|fallback|none
+qsc_ps_route_kind_refresh() {
+	if type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; then
+		QSC_PS_ROUTE_KIND=xm_power
+		return 0
+	fi
+	if [ -f "$DATADIR/power_switch" ] &&
+		type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca; then
+		QSC_PS_ROUTE_KIND=mca_handle
+		return 0
+	fi
+	if [ -f "$DATADIR/preferred_switch" ] && [ -f "$DATADIR/power_switch" ]; then
+		QSC_PS_ROUTE_KIND=preferred
+		return 0
+	fi
+	if [ -f "$DATADIR/power_switch" ]; then
+		QSC_PS_ROUTE_KIND=fallback
+		return 0
+	fi
+	QSC_PS_ROUTE_KIND=none
+	return 0
+}
+
 qsc_power_stop() {
 	stop_ok=0
 	stop_nodes=""

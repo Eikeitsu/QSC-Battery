@@ -19,6 +19,8 @@
 
 **入口（冻结）**：`module.prop` · `service.sh` · `customize.sh` · `uninstall.sh` · `action.sh` · `META-INF/`
 
+`bin/lib/` 用聚合脚本（如 `charge.sh` / `power_saver.sh` / `hot_update.sh`）再 `.` sibling；打包收录该目录**顶层全部** `*.sh`（非递归）。勿在 `module/` 下放 Node 一次性脚本。
+
 ```bash
 npm run build:module
 npm run package:module:all   # full / rust / c / sh / lite

@@ -1,12 +1,14 @@
 {
-  "version": 1,
-  "updated_at": "2026-08-26",
+  "version": 2,
+  "updated_at": "2026-12-04",
   "presets": [
     {
       "id": "safe.clear_preferred",
       "name": "回退到探测（清空 preferred）",
       "matches": ["*"],
       "note": "升级后出现充电反复启停 / 手填失效时用；会触发重新探测（含 MCA）。",
+      "revision": 1,
+      "review_status": "reviewed",
       "profile": {
         "preferred_switch": "",
         "preferred_start": "",

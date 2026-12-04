@@ -27,7 +27,7 @@ Optional CI guard: grep workflows / PR checks should fail if `id=QSC_Battery` or
 ```text
 QSC-Battery/
   apps/
-    apps/webui/              # Vue 3 + Vite WebUI → builds into module/webroot
+    webui/              # Vue 3 + Vite WebUI → builds into module/webroot
     android/            # Companion APP (Compose); Gradle project root
   module/               # Magisk delivery surface (stable entry names)
     bin/ lib/ config/ webroot/ META-INF/
@@ -39,7 +39,9 @@ QSC-Battery/
   tooling/
     scripts/
       build/ package/ release/ test/   # grouped by concern (legacy flat names still OK via path)
-    docs/ or BUILD.md RELEASE.md
+      dev/                             # one-shot splitters / audits — never ship in module/
+    device-db-worker/   # Cloudflare Worker (device-db report / preset)
+    BUILD.md RELEASE.md
   docs/                 # VitePress user docs → GitHub Pages
   archives/
   .github/
@@ -52,6 +54,7 @@ QSC-Battery/
 - Keep `module/` at the top level for Magisk contributor familiarity.
 - Use `apps/` for multi-client products (WebUI + Android).
 - Do **not** invent a shared Kotlin/Vue runtime package.
+- Do **not** put Node one-shot scripts under `module/`; keep them in `tooling/scripts/dev/`.
 
 ```mermaid
 flowchart TB
@@ -101,6 +104,18 @@ Rust and C implementations share CLI surface and exit codes; Magisk install may 
 
 Prefer business source files under ~500 lines (harder ceiling ~800). Generated assets and long switch-node lists may exceed that. Prefer thin Magisk entry scripts that `source` domain libs under `module/bin/lib/` (and `module/install/` for customize fragments).
 
+## Module shell layout
+
+Stable **aggregator** entries under `module/bin/lib/` `source` domain siblings (do not expand Magisk root scripts for this):
+
+| Aggregator       | Role                          | Example siblings                                                                                                       |
+| ---------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `charge.sh`      | Stop / restore / switch write | `charge_write.sh` → `charge_switch_write.sh`, `charge_mca.sh`, …                                                       |
+| `power_saver.sh` | Idle wait / plugged / decide  | `power_policy.sh` → `power_policy_scene.sh`; `power_saver_idle.sh` → `power_saver_native.sh`, `power_saver_xp_edge.sh` |
+| `hot_update.sh`  | Hot update apply / verify     | `hot_update_txn.sh` → `hot_update_txn_prep.sh`, `hot_update_verify.sh`, …                                              |
+
+**Packaging:** [`tooling/scripts/package-module.mjs`](tooling/scripts/package-module.mjs) `listLibScripts()` copies every **top-level** `module/bin/lib/*.sh` into the Magisk zip (not recursive). Keep runtime libs flat under `bin/lib/`; if you introduce subdirectories, update packaging in the same change.
+
 ## Versioning policy
 
 - **Module display version** (`module.prop` `version=`): release stamp / CI stamp owns this (date-aligned display + `versionCode`).
@@ -111,14 +126,16 @@ Prefer business source files under ~500 lines (harder ceiling ~800). Generated a
 
 - Debug-only scripts and `package:module:debug` stay out of the default contributor “happy path” docs; primary commands are `build:web`, `build:module`, `package:module`, `check`.
 - Do not ship debug-only helpers into user-facing Magisk zips unless explicitly selected by a packaging flag.
+- One-shot splitters / audits live only under `tooling/scripts/dev/`; never leave `.mjs` under `module/bin/`.
 
 ## Where to start
 
-| Want…                         | Go to…                                                                     |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| Magisk install / boot loop    | `module/customize.sh`, `module/service.sh`                                 |
-| Stop-charge / current / saver | `module/bin/qsc_switch.sh`, `module/bin/lib/`                              |
-| WebUI                         | `apps/webui/`                                                              |
-| Companion APP                 | `apps/android/`                                                            |
-| qscd build                    | `native/qscd-rust/`, `native/qscd-c/`, `tooling/scripts/build-native*.mjs` |
-| Release / CI                  | `tooling/RELEASE.md`, `.github/workflows/`                                 |
+| Want…                         | Go to…                                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Magisk install / boot loop    | `module/customize.sh`, `module/service.sh`                                                                                    |
+| Stop-charge / current / saver | `module/bin/qsc_switch.sh`, `module/bin/lib/` (aggregators above)                                                             |
+| WebUI                         | `apps/webui/`                                                                                                                 |
+| Companion APP                 | `apps/android/` — charge UI `ui/design/charge/ChargeHero*.kt`; XP `xposed/` (`QscXpConsts`, `QscXpPlugProbe`, `QscXpReflect`) |
+| Device-db Worker              | `tooling/device-db-worker/src/`                                                                                               |
+| qscd build                    | `native/qscd-rust/`, `native/qscd-c/`, `tooling/scripts/build-native*.mjs`                                                    |
+| Release / CI                  | `tooling/RELEASE.md`, `.github/workflows/`                                                                                    |

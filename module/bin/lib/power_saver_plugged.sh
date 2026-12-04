@@ -164,23 +164,20 @@ qsc_ps_charging_current_live() {
 	[ "${QSC_PS_CUR_UA:-0}" -ge 150000 ] 2>/dev/null
 }
 
-# 电池侧充电态（非 Discharging）
-qsc_ps_status_charge_like() {
-	local st
-	qsc_ps_read "$PSDIR/battery/status" || return 1
-	st="$QSC_PS_VAL"
-	case "$st" in
-		Charging|charging|Full|full|"Not charging"|Notcharging|not_charging) return 0 ;;
-	esac
-	return 1
-}
-
 # XP 插拔事实（仅注入且文件可读时）。无 XP → 返回 1，调用方当没这路。
 # 成功时：QSC_PS_XP_PLUG=plug|unplug，QSC_PS_XP_PLUG_AGE=秒。
+# 同一 QSC_PS_NOW 只解析一次，避免一轮扫描内重复 stat/awk。
 qsc_ps_xp_plug_read() {
 	local f=/data/system/qsc_xp_plug line st mt now
+	now="${QSC_PS_NOW:-0}"
+	if [ "$now" -gt 0 ] 2>/dev/null &&
+		[ "$now" = "${QSC_PS_XP_PLUG_CACHE_AT:-}" ]; then
+		[ -n "${QSC_PS_XP_PLUG:-}" ]
+		return $?
+	fi
 	QSC_PS_XP_PLUG=""
 	QSC_PS_XP_PLUG_AGE=999999
+	QSC_PS_XP_PLUG_CACHE_AT="$now"
 	[ -f /data/system/qsc_xp_off ] && return 1
 	type qsc_fg_xp_injected >/dev/null 2>&1 || return 1
 	qsc_fg_xp_injected || return 1
@@ -192,7 +189,7 @@ qsc_ps_xp_plug_read() {
 		*) return 1 ;;
 	esac
 	mt="$(stat -c %Y "$f" 2>/dev/null || echo 0)"
-	now="$(date +%s 2>/dev/null || echo 0)"
+	[ "$now" -gt 0 ] 2>/dev/null || now="$(date +%s 2>/dev/null || echo 0)"
 	case "$mt:$now" in *[!0-9:]*) return 1 ;; esac
 	QSC_PS_XP_PLUG="$st"
 	QSC_PS_XP_PLUG_AGE=$((now - mt))
@@ -615,6 +612,4 @@ qsc_ps_plugged_scan() {
 	return 1
 }
 
-# 未插电且无停充维持时可跳过整轮；简介由 worker/XP，不再靠 FULL_MAX_GAP 强行满轮。
-# 变量仅兼容旧诊断/脚本，策略路径已不读。
-QSC_PS_FULL_MAX_GAP=1800
+# 未插电且无停充维持时可跳过整轮；简介由 worker/XP。

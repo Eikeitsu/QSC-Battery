@@ -2,14 +2,15 @@
 
 ## Unreleased
 
-- **省电模型：深度驻停与亮屏解耦**：进档仍可参考息屏/夜间；退档与叫醒不跟亮屏（插拔 + 管理器 viewer 门）。SleepPlan 单点输出；DeferProbe + ExitConfirm 合并原多层 sticky；文案「息屏深睡/息屏加强」→「深度驻停」；`deep_full_gap`/`FULL_MAX_GAP` 未插电假旋钮标明兼容占位；lean idle/maintain 抽出
 - **新机型适配（[#19](https://github.com/Eikeitsu/QSC-Battery/issues/19)）**：华硕 **ROG Phone 7（AI2205）**；内置候选补上 `asuslib/bypass_stop_charging`、`smartchg_stop_charging`
-- **反馈缺陷入口**：APP / WebUI「机型资料库」可一键打开 GitHub 缺陷报告模板；提示可先导出日志再开 Issue
-- **修复智能插座通断电（[#11](https://github.com/Eikeitsu/QSC-Battery/issues/11)）**：停充后插座夜间断电、早间通电时，有的机型会一直当成「还插着」，整晚不充也不记拔插。现能正确识别适配器断电/恢复，断电按拔线、通电后重新评估是否该充（停充/Not charging 时 online·UCSI 须 VBUS/MCA；跟踪适配器通断边沿；qscd 同步）
-- **停充维持更稳、日志更好读**：软停充时不再误记「已拔线」；维持巡检少打扰，调试日志保留更久，方便对照一整晚通断（XP 认 VBUS 防 sticky unplug；lean 稳态亮屏≥90s / MCA≥60s；`maintain_stable` 不再误标 `wait_failed`；debug 下 `log.log` 保留加长）
-- **热更新体验**：部分必须重启的版本会走完整更新（**配置保留**，与清空重装分开）。热更结束后简介不再卡在「需重启」，总开关关闭也能显示「已关闭」；接管失败、服务起不来的误报一并修好（`QSC_HOT_UPDATE_CUTOVER_CODE=2026120401`；清 sticky「需重启」；`verify_fail`/空 pid 修正）
-- **请求适配更靠谱**：提交前先在本机跑诊断再上传（诊断与网络超时分开）；有测开关结果会一并带上，避免空 Issue。测开关仍建议、不强求（无 preferred 须有 diagnose；附 `switch_test.log`；禁止仅 `list_switch`）
-- **修复插电反应过慢**：部分机型（如 K90U）插电后系统「在线」信号不准，模块睡太久才发现已插电、可能错过停充点。现检测更准，有 LSPosed 时仍尽量一次长睡省电（XP：MCA/UCSI/充电态/VBUS；`POWER_CONNECTED` 始终写插拔事实；未插电重探约 3s 节流）
+- **修复智能插座通断电（[#11](https://github.com/Eikeitsu/QSC-Battery/issues/11)）**：停充后插座夜间断电、早间通电时，有的机型会一直当成「还插着」。现按适配器通断边沿识别断电/恢复（停充态结合 VBUS/MCA，不单信 online/UCSI）；通电后重新评估是否该充
+- **省电重构**：**深度驻停与亮屏解耦**，进档仍可参考息屏/夜间；退档与叫醒改为跟插拔、管理器进出，不再跟亮屏。SleepPlan 单点输出；DeferProbe / ExitConfirm 收拢原多层 sticky；文案「息屏深睡/息屏加强」→「深度驻停」；未插电下的 `deep_full_gap` / `FULL_MAX_GAP` 标明为兼容占位
+- **停充维持更稳、日志更好读**：假停充标记仅在恢复充电**成功**后清除；**线还插着、只是模块把充电停掉**时，不再误记成「已拔线」。维持巡检更省、同轮少重复探测；稳态间隔拉长少打扰；`maintain_stable` 不再误标 `wait_failed`；debug 下运行日志保留更久，方便对照一整晚通断
+- **修复插电反应过慢**：修复因省电深睡导致的模块日志延迟
+- **热更新体验**：必须重启的版本走完整更新且**保留配置**（与清空重装分开）。结束后简介不再卡「需重启」，关总开关也能显示「已关闭」；修好接管失败、服务起不来、空 pid / `verify_fail` 等误报
+- **请求适配更靠谱**：提交前先跑本机诊断再上传（诊断超时与网络超时分开）；有测开关结果会一并带上，避免空 Issue。测开关仍建议、不强求；禁止只交开关列表充数
+- **机型资料库与反馈**：远程预设查询（schema + Worker `GET /v1/preset` + WebUI）；上报 schema 对齐可选诊断字段；隐私仍默认同意、可关。APP / WebUI「机型资料库」可一键打开 GitHub 缺陷模板，并提示可先导出日志
+- **模块优化与工程整理**：清理死代码、假旋钮与极老 heartbeat 兼容；心跳写盘节流；守护文档推荐 Rust；大文件按域拆分（模块 shell / ChargeHero / XP / Worker）；文档写清 `bin/lib` 聚合入口与打包非递归收录规则
 
 ## 2026.12.02
 

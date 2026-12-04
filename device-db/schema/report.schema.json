@@ -78,6 +78,20 @@
       "description": "/sdcard/qsc_diagnose.txt 摘要（截断）",
       "maxLength": 16000
     },
+    "diagnose_bytes": {
+      "type": "integer",
+      "description": "诊断原文字节数（截断前）",
+      "minimum": 0
+    },
+    "diagnose_truncated": {
+      "type": "boolean",
+      "description": "diagnose_excerpt 是否已截断"
+    },
+    "switch_test_log": {
+      "type": "string",
+      "description": "测开关日志摘要",
+      "maxLength": 32000
+    },
     "note": { "type": "string", "maxLength": 500 }
   }
 }

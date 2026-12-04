@@ -45,7 +45,7 @@ WebUI 在模块管理器中打开（KernelSU、SukiSU、APatch 系、MMRL、WebU
 
 保存后一般立即生效；部分项依赖下一轮服务循环。
 
-守护说明：Rust / C 职责不同——Rust 可做阈值事件过滤与进程检测；C 更轻量。二者都是只读监听，**不写任何充电节点**（停充仍由 Shell 执行）。
+守护说明：**推荐 Rust**（阈值过滤、wake-file、maintain-stable）；C 更轻量作兜底。二者都是只读监听，**不写任何充电节点**（停充仍由 Shell 执行）。
 
 ## 日志
 

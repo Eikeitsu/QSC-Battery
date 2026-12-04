@@ -516,7 +516,7 @@ onMounted(async () => {
 
   <SectionHead
     title="仓库预制档"
-    hint="维护在 docs/public/device-presets.json；Pages 更新即可，不必发模块版"
+    hint="仓库 JSON 与 Worker GET /v1/preset 均可；隐私仍默认同意上报、可自行关闭"
   />
   <ThemedCard>
     <van-cell

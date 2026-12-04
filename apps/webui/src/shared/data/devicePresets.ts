@@ -1,6 +1,6 @@
 import type { DeviceProfileExport } from "@/shared/api/deviceProfile";
 import { exec } from "@/shared/api/ksu";
-import { DEVICE_PRESETS_URLS } from "@/shared/config/links";
+import { DEVICE_PRESET_API_URLS, DEVICE_PRESETS_URLS } from "@/shared/config/links";
 import { readStorage, writeStorage, STORAGE_KEYS } from "@/shared/config/storage";
 
 export type PresetSource = "builtin" | "repo" | "local";
@@ -279,4 +279,52 @@ export async function updateRepoPresetsFromRemote(): Promise<{
     updated_at: catalog.updated_at,
     url,
   };
+}
+
+/** Serving API：按机型拉取已审核预设（失败则返回空，由调用方回退仓库 JSON） */
+export async function fetchReviewedPresetsFromApi(query: {
+  model?: string;
+  device?: string;
+  fingerprint?: string;
+}): Promise<{ presets: DevicePreset[]; url: string; content_fnv?: string }> {
+  const model = String(query.model || "").trim();
+  const device = String(query.device || "").trim();
+  const fingerprint = String(query.fingerprint || "").trim();
+  if (!model && !device) {
+    throw new Error("model or device required");
+  }
+  const qs = new URLSearchParams();
+  if (model) qs.set("model", model);
+  if (device) qs.set("device", device);
+  if (fingerprint) qs.set("fingerprint", fingerprint);
+  let lastError = "无法查询预设 API";
+  for (const base of DEVICE_PRESET_API_URLS) {
+    const url = `${base}?${qs.toString()}`;
+    let text = await fetchTextViaHttp(url);
+    if (!text) text = await fetchTextViaShell(url);
+    if (!text) {
+      lastError = `拉取失败：${url}`;
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      if (!parsed || parsed.ok === false) {
+        lastError = `接口拒绝：${url}`;
+        continue;
+      }
+      const list = Array.isArray(parsed.presets) ? parsed.presets : [];
+      const presets = list
+        .map((item) => coercePreset(item, "repo"))
+        .filter(Boolean) as DevicePreset[];
+      return {
+        presets,
+        url,
+        content_fnv:
+          typeof parsed.content_fnv === "string" ? parsed.content_fnv : undefined,
+      };
+    } catch (e) {
+      lastError = `解析失败：${String((e as Error)?.message || e)}`;
+    }
+  }
+  throw new Error(lastError);
 }

@@ -31,6 +31,40 @@ qsc_sticky_stop_nodes_present() {
 	return 1
 }
 
+# 统一「还原节点成功后再清标记」。profile=fake_stop|unplug_lean|…
+# 返回 0=start_ok 且已清；1=还原失败（不清标记，留 resume_fail_hint）
+qsc_resume_charge_clear() {
+	local profile="${1:-unplug}" _keep_full=0
+	start_ok=0
+	type qsc_power_start >/dev/null 2>&1 || return 1
+	qsc_power_start
+	if [ "$start_ok" != "1" ]; then
+		touch "$DATADIR/resume_fail_hint" 2>/dev/null
+		return 1
+	fi
+	case "$profile" in
+		fake_stop)
+			[ -f "$DATADIR/charge_full_done" ] && _keep_full=1
+			rm -f "$DATADIR/power_switch" "$DATADIR/active_switch" \
+				"$DATADIR/power_on" "$DATADIR/power_off" \
+				"$DATADIR/.orphan_checked_at" \
+				"$DATADIR/.qscd_maintain_stable" 2>/dev/null
+			[ "$_keep_full" = "1" ] && touch "$DATADIR/charge_full_done" 2>/dev/null
+			type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
+			;;
+		*)
+			rm -f "$DATADIR/power_switch" "$DATADIR/temp_switch" \
+				"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
+				"$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable" \
+				"$DATADIR/charge_full_done" "$DATADIR/charge_full_since" \
+				"$DATADIR/now_c" 2>/dev/null
+			type qsc_clear_active_switch >/dev/null 2>&1 && qsc_clear_active_switch
+			type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
+			;;
+	esac
+	return 0
+}
+
 # DeepPark/lean 跳过 qsc_switch 时：在「确认线已拔」后按配置还原停充节点。
 # 切勿在 note_unplug_edge 里调用——停充后 online=0 的首轮也会记边沿，会误还原。
 # 返回 0=已处理；1=未启用/无需/未确认拔线；2=还原失败。
@@ -48,23 +82,12 @@ qsc_unplug_restore_after_edge() {
 	[ "$need" = "1" ] || return 1
 	type qsc_build_switch_list >/dev/null 2>&1 &&
 		qsc_build_switch_list 2>/dev/null || true
-	type qsc_power_start >/dev/null 2>&1 || return 2
-	start_ok=0
-	qsc_power_start
-	if [ "$start_ok" = "1" ]; then
-		rm -f "$DATADIR/power_switch" "$DATADIR/temp_switch" \
-			"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
-			"$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable" \
-			"$DATADIR/charge_full_done" "$DATADIR/charge_full_since" \
-			"$DATADIR/now_c" 2>/dev/null
-		type qsc_clear_active_switch >/dev/null 2>&1 && qsc_clear_active_switch
-		type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
+	if qsc_resume_charge_clear unplug; then
 		qsc_log info "已拔出充电器，还原充电节点并清除停充状态 [$start_node <- $start_val]"
 		qsc_log_once_clear unplug_restore 2>/dev/null || true
 		qsc_log_once_clear resume_fail 2>/dev/null || true
 		return 0
 	fi
-	touch "$DATADIR/resume_fail_hint" 2>/dev/null
 	qsc_log_once unplug_restore warn "拔出充电器后还原充电节点失败，将持续重试"
 	return 2
 }

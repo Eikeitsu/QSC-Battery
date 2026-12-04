@@ -54,3 +54,17 @@ dedupe_key = sha256(device|model|fp_short|identity)
 3. `https://qsc-device-db.xuxiaomo.workers.dev/v1/report`
 
 维护者也可本地用 `tooling/scripts/device-db-ingest.mjs` 单条合入（走 PR + CI）。
+
+**隐私**：模块侧默认同意上传，用户可在设置关闭（`device_report_consent=0`）；Serving 不改变此模型。
+
+## 下发（Serving）
+
+| 方法 | 路径                                     | 说明                                                                                                     |
+| ---- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| GET  | `/v1/preset?model=&device=&fingerprint=` | 返回 `review_status=reviewed` 的预设；优先 KV `preset:catalog`，否则拉 `docs/public/device-presets.json` |
+
+预设 schema：[`schema/preset.schema.json`](schema/preset.schema.json)。  
+匹配键：`*`、model 包含/前缀、`device:…`、`fp:…`。通配命中排在精确之后。  
+响应含 `content_fnv` 内容指纹；HMAC 签名可后续用 Worker Secret 加挂。
+
+客户端流程（目标）：拉取 → 测开关确认 → 写入 `preferred_switch`；社区 JSON 粘贴仍保留作备份。
