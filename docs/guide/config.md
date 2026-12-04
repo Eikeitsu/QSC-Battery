@@ -97,7 +97,7 @@
 | `night_schedule`                | 23:00-07:00 | 多行 `HH:MM-HH:MM`；**支持跨天**；`night_saver=0` 时不生效                                    |
 | `deep_idle_enable`              | 1           | 深睡（息屏持续或夜间）                                                                        |
 | `deep_after_sec`                | 600         | 息屏多久后深睡                                                                                |
-| `deep_idle_sec`                 | 3600        | 深睡未插电兜底秒数（DeepPark v2，小时级；插拔仍即时醒）                                       |
+| `deep_idle_sec`                 | 3600        | 深睡未插电兜底秒数（DeepPark v2，小时级；插拔与打开管理器仍可即时醒）                         |
 | `deep_full_gap_sec`             | 7200        | 深睡强制满轮间隔                                                                              |
 | `heartbeat_sec`                 | 600         | 心跳写盘**最小间隔**（节流；不再后台闹钟写盘）                                                |
 | `loop_interval_idle_sec`        | 90          | 无守护时未插电轻量间隔                                                                        |
@@ -108,7 +108,7 @@
 | `desc_viewer_pkgs`              | （空）      | 逗号追加管理器包名；Magisk←`requester`，KSU/SukiSU 随机包←`ksud debug package` / `libksud.so` |
 | `stop_hold_wakelock`            | auto        | `auto`=魅族/MCA 仅息屏·夜间持锁；`1`=持续持锁（挡 Doze）                                      |
 
-动态简介默认**按需刷新**：仅当模块管理器在前台时勤刷电量；无人看列表时可不更新电量数字（打开管理器会立即对齐）。停充/复充/关模块等状态变化仍会写入。关 `description_enable` 则固定文案并停 worker。
+动态简介默认**按需刷新**：仅当模块管理器在前台时勤刷电量；无人看列表时可不更新电量数字。打开管理器会立即对齐（含 DeepPark/息屏加强：只挂管理器唤醒，不挂亮灭屏，过夜 Doze 仍省）。停充/复充/关模块等状态变化仍会写入。关 `description_enable` 则固定文案并停 worker。
 
 守护实际版本写在 `data/native_version`（安装/下载时更新，只读状态，不是手改项）。
 

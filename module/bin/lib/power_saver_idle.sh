@@ -153,7 +153,8 @@ qsc_ps_native_exec() {
 qsc_ps_native_wait() {
 	local secs="$1" floor="$2" rc error_file wake_args=""
 	error_file="$DATADIR/qscd_wait_error.$$"
-	# Rust wake-file：有 XP 时挂事实总线；无 XP 文件不更新，无假醒。驻停只挂插拔。
+	# Rust wake-file：有 XP 时挂事实总线；无 XP 文件不更新，无假醒。
+	# 驻停：挂插拔 +（动态简介开时）管理器 viewer；不挂 screen/doze，保住过夜 Doze。
 	_parked=0
 	case "${QSC_PS_MODE:-}" in deep|screen_off) _parked=1 ;; esac
 	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && _parked=1
@@ -164,14 +165,17 @@ qsc_ps_native_wait() {
 		fi
 		# 插拔事实：驻停也挂，加快充电响应（与 uevent 互补；无 XP 则静默）
 		wake_args="--wake-file /data/system/qsc_xp_plug"
+		# 管理器门：深睡/息屏加强也挂 viewer，打开 Finasu/Magisk 能即时刷简介；
+		# 亮灭屏仍不挂，避免口袋亮一下打穿 Doze。
+		if [ "${QSC_PS_PROFILE:-balanced}" != "aggressive" ] &&
+			type qsc_description_enabled >/dev/null 2>&1 &&
+			qsc_description_enabled; then
+			type qsc_xp_ensure_bus >/dev/null 2>&1 &&
+				qsc_xp_ensure_bus /data/system/qsc_xp_viewer || true
+			wake_args="$wake_args --wake-file /data/system/qsc_xp_viewer"
+		fi
 		if [ "$_parked" != "1" ] &&
 			[ "${QSC_PS_PROFILE:-balanced}" != "aggressive" ]; then
-			if type qsc_description_enabled >/dev/null 2>&1 &&
-				qsc_description_enabled; then
-				type qsc_xp_ensure_bus >/dev/null 2>&1 &&
-					qsc_xp_ensure_bus /data/system/qsc_xp_viewer || true
-				wake_args="$wake_args --wake-file /data/system/qsc_xp_viewer"
-			fi
 			type qsc_xp_ensure_bus >/dev/null 2>&1 && {
 				qsc_xp_ensure_bus /data/system/qsc_xp_screen || true
 				qsc_xp_ensure_bus /data/system/qsc_xp_doze || true
@@ -637,7 +641,7 @@ qsc_ps_fallback_sleep() {
 	done
 }
 
-# 息屏驻停中：过夜应纯 qscd，勿挂 viewer 竞速/短片睡
+# 息屏驻停中：过夜靠 qscd（已挂 plug+viewer）；勿再挂 shell inotify 竞速/短片睡
 qsc_ps_wait_parked_screen_off() {
 	type qsc_ps_screen_is_off >/dev/null 2>&1 || return 1
 	qsc_ps_screen_is_off || return 1

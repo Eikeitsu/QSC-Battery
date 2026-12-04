@@ -5,6 +5,7 @@
 # 无 XP：按需启停 dumpsys 降级 worker。
 
 # DeepPark 驻停：强制静态简介、停 worker、清假「在看」标记
+# 例外：管理器 viewer 边沿待消费时不硬清「在看」，留给 ondemand 刷简介（开门）
 qsc_service_deeppark_harden() {
 	case "${QSC_PS_MODE:-}" in
 		deep|screen_off) ;;
@@ -13,7 +14,14 @@ qsc_service_deeppark_harden() {
 			;;
 	esac
 	QSC_PS_DESC_FORCE_STATIC=1
-	type qsc_desc_viewing_clear >/dev/null 2>&1 && qsc_desc_viewing_clear
+	_viewer_door=0
+	if type qsc_manager_viewer_xp_edge_pending >/dev/null 2>&1 &&
+		qsc_manager_viewer_xp_edge_pending; then
+		_viewer_door=1
+	fi
+	if [ "$_viewer_door" != "1" ]; then
+		type qsc_desc_viewing_clear >/dev/null 2>&1 && qsc_desc_viewing_clear
+	fi
 	type qsc_stop_description_worker >/dev/null 2>&1 &&
 		qsc_stop_description_worker
 	# 驻停禁止 dumpsys 亮屏探测旁路
@@ -33,11 +41,7 @@ qsc_service_desc_work_needed() {
 			fi
 			;;
 	esac
-	# DeepPark / 强制静态：不因 viewer 边沿跑简介（除非上面有遗留 worker）
-	case "${QSC_PS_MODE:-}" in
-		deep|screen_off) return 1 ;;
-	esac
-	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 1
+	# 管理器门：DeepPark 中也允许消费 viewer enter/leave（打开 Finasu 等即时刷简介）
 	if type qsc_manager_viewer_xp_edge_pending >/dev/null 2>&1 &&
 		qsc_manager_viewer_xp_edge_pending; then
 		return 0
@@ -46,6 +50,11 @@ qsc_service_desc_work_needed() {
 		qsc_desc_viewing_active; then
 		return 0
 	fi
+	# DeepPark / 强制静态：无管理器边沿则不跑简介
+	case "${QSC_PS_MODE:-}" in
+		deep|screen_off) return 1 ;;
+	esac
+	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 1
 	# 有 XP：仅 pending/观看/遗留 worker
 	if type qsc_fg_xp_ready >/dev/null 2>&1 && qsc_fg_xp_ready; then
 		return 1
@@ -316,11 +325,11 @@ qsc_service_loop_once() {
 				_wait_rc="$?"
 				qsc_runtime_trace "H1" "wait_exit" "$_wait_rc"
 				# endregion
-				# 等待返回：有边沿/观看才立刻 sync（XP enter 可能刚打断）
+				# 等待返回：有边沿/观看才立刻 sync（含 DeepPark 被 viewer 门叫醒）
 				QSC_PS_SCREEN_CACHE_AT=0
 				type qsc_ps_now >/dev/null 2>&1 && qsc_ps_now
-				# 仍驻停则继续 harden，避免亮一下又回到 DeepPark 时误刷简介
 				type qsc_ps_idle_secs >/dev/null 2>&1 && qsc_ps_idle_secs
+				# 仍驻停则 harden；有 viewer 待消费时 harden 不会清「在看」
 				type qsc_service_deeppark_harden >/dev/null 2>&1 &&
 					qsc_service_deeppark_harden
 				if type qsc_service_desc_work_needed >/dev/null 2>&1 &&

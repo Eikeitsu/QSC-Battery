@@ -4,6 +4,7 @@
 
 - **新机型适配（[#19](https://github.com/Eikeitsu/QSC-Battery/issues/19)）**：华硕 **ROG Phone 7（AI2205）**；内置候选补上 `asuslib/bypass_stop_charging`、`smartchg_stop_charging`
 - **反馈缺陷入口**：APP / WebUI「机型资料库」可一键打开 GitHub 缺陷报告模板；提示可先导出日志再开 Issue
+- **深睡也能刷简介**：DeepPark/息屏加强时额外挂管理器 `viewer` 唤醒（仍不挂亮灭屏）；打开 Finasu/Magisk 等可即时刷新动态简介，过夜 Doze 基本不受影响
 - **修复智能插座通断电（[#11](https://github.com/Eikeitsu/QSC-Battery/issues/11)）**：停充后插座夜间断电、早间通电时，有的机型会一直当成「还插着」，整晚不充也不记拔插。现能正确识别适配器断电/恢复，断电按拔线、通电后重新评估是否该充（停充/Not charging 时 online·UCSI 须 VBUS/MCA；跟踪适配器通断边沿；qscd 同步）
 - **停充维持更稳、日志更好读**：软停充时不再误记「已拔线」；维持巡检少打扰，调试日志保留更久，方便对照一整晚通断（XP 认 VBUS 防 sticky unplug；lean 稳态亮屏≥90s / MCA≥60s；`maintain_stable` 不再误标 `wait_failed`；debug 下 `log.log` 保留加长）
 - **热更新体验**：部分必须重启的版本会走完整更新（**配置保留**，与清空重装分开）。热更结束后简介不再卡在「需重启」，总开关关闭也能显示「已关闭」；接管失败、服务起不来的误报一并修好（`QSC_HOT_UPDATE_CUTOVER_CODE=2026120401`；清 sticky「需重启」；`verify_fail`/空 pid 修正）
