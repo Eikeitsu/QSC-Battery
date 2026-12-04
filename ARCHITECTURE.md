@@ -111,6 +111,7 @@ Stable **aggregator** entries under `module/bin/lib/` `source` domain siblings (
 | Aggregator       | Role                          | Example siblings                                                                                                       |
 | ---------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `charge.sh`      | Stop / restore / switch write | `charge_write.sh` → `charge_switch_write.sh`, `charge_mca.sh`, …                                                       |
+| `current.sh`     | Current / bypass / USB gate   | `current_limits.sh`, `current_bypass.sh`, `bypass_oplus.sh`, `usb_slow_block.sh`, `current_apply.sh`                   |
 | `power_saver.sh` | Idle wait / plugged / decide  | `power_policy.sh` → `power_policy_scene.sh`; `power_saver_idle.sh` → `power_saver_native.sh`, `power_saver_xp_edge.sh` |
 | `hot_update.sh`  | Hot update apply / verify     | `hot_update_txn.sh` → `hot_update_txn_prep.sh`, `hot_update_verify.sh`, …                                              |
 

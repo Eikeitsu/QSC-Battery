@@ -15,7 +15,7 @@ internal fun ConfigPowerSection(
     onEdit: (ConfigEditField) -> Unit,
 ) {
     fun v(key: String) = conf[key].orEmpty()
-    ChargeSection(title = "电量停充") {
+    ChargeSection(title = "充电保护 · 电量") {
         ChargeChoiceRow(
             title = "停止充电",
             chips = ChargePresets.powerStop,

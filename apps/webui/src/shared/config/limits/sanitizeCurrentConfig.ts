@@ -81,6 +81,16 @@ export function sanitizeCurrentConfig(
   );
   mark(safety !== Number(input.safety_temp_max));
 
+  const usbSlowMin = clampInt(
+    input.usb_slow_block_min_level ?? d.usb_slow_block_min_level,
+    LIMITS.usbSlowMinLevelMin,
+    LIMITS.usbSlowMinLevelMax,
+    d.usb_slow_block_min_level,
+  );
+  mark(
+    usbSlowMin !== Number(input.usb_slow_block_min_level ?? d.usb_slow_block_min_level),
+  );
+
   const app_list = sanitizePackageList(input.app_list);
   const bypass_schedule = sanitizeScheduleList(input.bypass_schedule);
   const battery_current = sanitizeSysPaths(
@@ -133,6 +143,8 @@ export function sanitizeCurrentConfig(
       app_list,
       bypass_mode: isBypassMode(input.bypass_mode) ? input.bypass_mode : BypassMode.Sim,
       safety_temp_max: safety,
+      usb_slow_block_enable: Number(input.usb_slow_block_enable) ? 1 : 0,
+      usb_slow_block_min_level: usbSlowMin,
       battery_current,
       restricted,
       current_reaffirm_sec: reaffirm,

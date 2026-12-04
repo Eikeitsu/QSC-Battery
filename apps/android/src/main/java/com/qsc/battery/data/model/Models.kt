@@ -149,12 +149,16 @@ data class CurrentConfig(
     ),
     val bypass_mode: String = "sim",
     val safety_temp_max: Int = 48,
+    val usb_slow_block_enable: Int = 0,
+    val usb_slow_block_min_level: Int = 10,
     val battery_current: List<String> = listOf(
         "/sys/class/power_supply/battery/fast_charge_current",
         "/sys/class/power_supply/battery/current_max",
         "/sys/class/power_supply/battery/constant_charge_current",
         "/sys/class/power_supply/battery/constant_charge_current_max",
         "/sys/class/power_supply/main/constant_charge_current_max",
+        "/sys/class/xm_power/charger/charger_thermal/wired_chg_curr",
+        "/sys/class/xm_power/charger/charger_thermal/wired_chg_curr2",
     ),
     val restricted: List<String> = listOf(
         "/sys/class/qcom-battery/restrict_chg value=1",

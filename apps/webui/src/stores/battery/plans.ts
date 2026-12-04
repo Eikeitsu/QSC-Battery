@@ -29,6 +29,8 @@ export function createBatteryPlans(
       if ((current.bypass_schedule || []).length) parts.push("旁路时段");
     }
     if (Number(current.slow_charge) <= 100) parts.push(`慢充≥${current.slow_charge}%`);
+    if (Number(current.usb_slow_block_enable))
+      parts.push(`禁USB≥${current.usb_slow_block_min_level}%`);
     if (Number(current.temperature_current)) parts.push("温控限流");
     if (Number(current.app_limit)) parts.push("游戏限流");
     return parts.join(" · ");

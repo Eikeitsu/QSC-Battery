@@ -70,6 +70,7 @@ export const ONE_LIMIT_CURRENT_PRESETS: ChipOption[] = [
 export const BYPASS_MODE_PRESETS: ChipOption[] = [
   { id: BypassMode.Sim, l: "模拟写电流" },
   { id: BypassMode.Auto, l: "自动节点" },
+  { id: BypassMode.Oplus, l: "一加系统" },
 ];
 
 /** id 为空表示不过滤（全部） */

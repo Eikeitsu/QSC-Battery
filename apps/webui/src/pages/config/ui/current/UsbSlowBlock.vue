@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import { showToast } from "vant";
+import SwitchCell from "@/shared/ui/SwitchCell.vue";
+import { useConfigFormContext } from "@/composables";
+import { LIMITS } from "@/shared";
+
+const { store, onCurrentSwitch } = useConfigFormContext();
+
+const usbSlowOn = () => !!Number(store.current.usb_slow_block_enable);
+
+async function onMinLevel() {
+  const n = Number(store.current.usb_slow_block_min_level);
+  const next = Math.min(
+    LIMITS.usbSlowMinLevelMax,
+    Math.max(LIMITS.usbSlowMinLevelMin, Number.isFinite(n) ? Math.round(n) : 10),
+  );
+  if (next !== n) {
+    showToast(
+      `最低电量已限制在 ${LIMITS.usbSlowMinLevelMin}–${LIMITS.usbSlowMinLevelMax}%`,
+    );
+  }
+  store.current.usb_slow_block_min_level = next;
+  await store.saveCurrent();
+}
+</script>
+
+<template>
+  <SwitchCell
+    title="禁止 USB / 低速充电"
+    label="电量足够时拦截电脑口等 SDP 慢充"
+    :model-value="usbSlowOn()"
+    @update:model-value="(v) => onCurrentSwitch('usb_slow_block_enable', v)"
+  />
+  <Transition name="cfg-reveal">
+    <div v-if="usbSlowOn()" class="reveal-block">
+      <van-field
+        v-model.number="store.current.usb_slow_block_min_level"
+        type="digit"
+        label="最低电量 %"
+        :placeholder="`${LIMITS.usbSlowMinLevelMin}–${LIMITS.usbSlowMinLevelMax}`"
+        input-align="right"
+        @change="onMinLevel"
+      />
+      <p class="field-hint">
+        电量低于此值不拦截，保证低电仍可用慢充口救急；不改温控、不关 usb/online。
+      </p>
+    </div>
+  </Transition>
+</template>
+
+<style scoped lang="scss">
+.reveal-block {
+  overflow: hidden;
+}
+
+.field-hint {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--qsc-text-3);
+  line-height: 1.4;
+}
+</style>

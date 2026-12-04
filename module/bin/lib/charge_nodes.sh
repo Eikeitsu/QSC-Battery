@@ -57,6 +57,13 @@ QSC_FALLBACK_SWITCHES="\
 /sys/class/power_supply/battery/charge_behaviour,start=auto,stop=inhibit-charge \
 /sys/class/oplus_chg/battery/mmi_charging_enable,start=1,stop=0 \
 /sys/devices/virtual/oplus_chg/battery/mmi_charging_enable,start=1,stop=0 \
+/sys/class/oplus_chg/battery/chg_enable,start=1,stop=0 \
+/sys/devices/virtual/oplus_chg/battery/chg_enable,start=1,stop=0 \
+/sys/class/oplus_chg/battery/charge_enable,start=1,stop=0 \
+/sys/class/power_supply/battery/mmi_charging_enable,start=1,stop=0 \
+/sys/class/power_supply/battery/charger_control,start=1,stop=0 \
+/sys/class/power_supply/battery/device/charge_disable,start=0,stop=1 \
+/sys/class/power_supply/usb/device/charge_disable,start=0,stop=1 \
 /sys/kernel/debug/google_charger/chg_suspend,start=0,stop=1 \
 /sys/kernel/debug/google_charger/input_suspend,start=0,stop=1 \
 /sys/kernel/debug/google_charger/chg_mode,start=1,stop=0 \

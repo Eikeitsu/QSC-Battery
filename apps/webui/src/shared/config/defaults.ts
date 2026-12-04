@@ -130,12 +130,16 @@ export const CURRENT_DEFAULTS: CurrentConfig = {
   ],
   bypass_mode: BypassMode.Sim,
   safety_temp_max: 48,
+  usb_slow_block_enable: 0,
+  usb_slow_block_min_level: 10,
   battery_current: [
     "/sys/class/power_supply/battery/fast_charge_current",
     "/sys/class/power_supply/battery/current_max",
     "/sys/class/power_supply/battery/constant_charge_current",
     "/sys/class/power_supply/battery/constant_charge_current_max",
     "/sys/class/power_supply/main/constant_charge_current_max",
+    "/sys/class/xm_power/charger/charger_thermal/wired_chg_curr",
+    "/sys/class/xm_power/charger/charger_thermal/wired_chg_curr2",
   ],
   restricted: [
     "/sys/class/qcom-battery/restrict_chg value=1",

@@ -37,10 +37,11 @@ export type ResolvedTheme = ThemeMode.Light | ThemeMode.Dark;
 export enum BypassMode {
   Sim = "sim",
   Auto = "auto",
+  Oplus = "oplus",
 }
 
 export function isBypassMode(v: unknown): v is BypassMode {
-  return v === BypassMode.Sim || v === BypassMode.Auto;
+  return v === BypassMode.Sim || v === BypassMode.Auto || v === BypassMode.Oplus;
 }
 
 export enum BadgeType {

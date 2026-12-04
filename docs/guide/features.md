@@ -33,11 +33,22 @@
 
 独立文件 `config/current.json`，总开关默认关闭。能力包括：
 
-- 模拟旁路（写电流接近 0）/ 本机硬件旁路节点（`bypass_mode=auto`）
+- **旁路供电**：`sim`（写电流接近 0）/ `auto`（本机硬件旁路节点）/ `oplus`（一加 `settings` 系统旁路，失败回落 sim）
 - 按电量、温度、时段触发旁路；过热改写小电流
 - 慢充、默认电流上限、温度一限/二限、游戏/前台限流
+- **禁止 USB / 低速充电**：电量不低于阈值时拦截 SDP/电脑口等慢充（写 `input_current_limit` / `input_suspend`，不关 `usb/online`）
 
-不改温控文件、不做内核补丁。
+不改温控文件，不做内核补丁、不刷 DTBO、不改 BAA。
+
+手测要点：
+
+| 场景                              | 期望                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `bypass_mode=sim` 触发旁路        | 电流节点目标 ≈ 0；无 thermal 目录改动                                              |
+| `bypass_mode=oplus`（一加）       | `settings get system bypass_charge_state`（或 `pass_through`）为 1；失败则回落 sim |
+| `usb_slow_block` + 电量 &lt; 阈值 | 不限制 SDP；低电可救急                                                             |
+| `usb_slow_block` + 电量达标 + SDP | 写入 `input_current_limit`/`input_suspend`；不改 `usb/online`                      |
+| 小米 `wired_chg_curr` 在列表中    | 仅当本机存在该 sysfs 时参与限流写入                                                |
 
 ## 省电与主循环
 

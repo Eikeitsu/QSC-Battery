@@ -97,6 +97,8 @@ if [ "$charge_eval" = "1" ] && [ ! -f "$DATADIR/power_switch" ] && [ "$module_of
 		if type qsc_bypass_hw_off >/dev/null 2>&1; then
 			qsc_bypass_hw_off
 		fi
+		type qsc_bypass_oplus_off >/dev/null 2>&1 && qsc_bypass_oplus_off
+		type qsc_usb_slow_block_clear >/dev/null 2>&1 && qsc_usb_slow_block_clear
 	elif type qsc_apply_current_control >/dev/null 2>&1; then
 		qsc_log_once_clear compat
 		# 电流控制开启且探测列表为空时，充电中重探测
@@ -109,15 +111,21 @@ if [ "$charge_eval" = "1" ] && [ ! -f "$DATADIR/power_switch" ] && [ "$module_of
 			qsc_current_probe_ctrl_files
 		fi
 		qsc_apply_current_control
+		type qsc_usb_slow_block_tick >/dev/null 2>&1 && qsc_usb_slow_block_tick
 	elif [ -f "$CURRENT_CONF" ]; then
 		qsc_log_once no_cc error "存在 current.json 但缺少 current.sh，请重新安装并勾选电流控制"
+		type qsc_usb_slow_block_tick >/dev/null 2>&1 && qsc_usb_slow_block_tick
 	fi
-elif [ "$charge_eval" != "1" ]; then
+else
+	# 未评估充电、已停充、或模块关闭：清旁路与 USB 慢充门禁
 	rm -f "$DATADIR/current_mode_tag"
 	rm -f "$DATADIR/current_reaffirm_ts" "$DATADIR/current_drift_streak"
 	if type qsc_bypass_hw_off >/dev/null 2>&1; then
 		qsc_bypass_hw_off
 	fi
+	type qsc_bypass_oplus_off >/dev/null 2>&1 && qsc_bypass_oplus_off
+	type qsc_usb_slow_block_clear >/dev/null 2>&1 && qsc_usb_slow_block_clear
+	rm -f "$DATADIR/usb_slow_block_logged"
 fi
 
 # 历史采样 + 循环间隔

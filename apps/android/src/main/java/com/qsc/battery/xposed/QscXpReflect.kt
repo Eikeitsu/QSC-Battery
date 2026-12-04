@@ -1,8 +1,6 @@
 package com.qsc.battery.xposed
 
-/**
- * 从 [QscXposedModule] 迁出的无实例状态反射辅助（ActivityRecord / PowerManager / 字段查找）。
- */
+// 从 QscXposedModule 迁出的无实例状态反射辅助（ActivityRecord / PowerManager / 字段查找）。
 
 internal fun isActivityCurrentlyResumed(ar: Any): Boolean {
     runCatching {

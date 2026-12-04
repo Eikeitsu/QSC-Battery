@@ -14,12 +14,18 @@
   // 旁路时段：字符串数组，格式 "HH:MM-HH:MM"（支持跨天，如 "22:00-08:00"）。空数组关闭。
   "bypass_schedule": [],
 
-  // 旁路方式：sim=仅写电流（默认，最稳妥）；auto=若本机存在已知旁路节点则优先用节点，否则回退 sim。
-  // 不会改温控文件，也不会做内核补丁。
+  // 旁路方式：sim=仅写电流（默认）；auto=已知旁路节点优先，否则回退 sim；
+  // oplus=一加/OPPO settings 系统旁路（失败回退 sim）。不改温控文件。
   "bypass_mode": "sim",
 
   // 旁路安全温度上限 (°C)：达到后不写 0 / 不开节点旁路，改为二限小电流。
   "safety_temp_max": 48,
+
+  // 禁止 USB/低速充电：0 关，1 开。仅插电且电量 >= 阈值时拦截 SDP/电脑口等慢充。
+  "usb_slow_block_enable": 0,
+
+  // 禁止 USB/低速的最低电量（%）。低于此值不拦截，保证低电仍可用慢充口救急。
+  "usb_slow_block_min_level": 10,
 
   // 慢充：电量 >= 该值且未进模拟旁路时，使用二限小电流。填 110 关闭。
   "slow_charge": 110,
@@ -55,7 +61,9 @@
     "/sys/class/power_supply/battery/current_max",
     "/sys/class/power_supply/battery/constant_charge_current",
     "/sys/class/power_supply/battery/constant_charge_current_max",
-    "/sys/class/power_supply/main/constant_charge_current_max"
+    "/sys/class/power_supply/main/constant_charge_current_max",
+    "/sys/class/xm_power/charger/charger_thermal/wired_chg_curr",
+    "/sys/class/xm_power/charger/charger_thermal/wired_chg_curr2"
   ],
 
   // 可选：台阶写入（微安）。0 或不写=直接写目标。如需兼容旧机可设 500000。

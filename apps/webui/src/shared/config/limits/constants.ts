@@ -22,6 +22,9 @@ export const LIMITS = {
   currentTempMax: 60,
   safetyTempMin: 40,
   safetyTempMax: 55,
+  /** 禁止 USB/低速最低电量 */
+  usbSlowMinLevelMin: 1,
+  usbSlowMinLevelMax: 50,
   /** 充满再停等待秒数（与 shell charge_full_wait_sec 一致） */
   chargeFullWaitMin: 60,
   chargeFullWaitMax: 3600,

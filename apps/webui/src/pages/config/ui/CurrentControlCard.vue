@@ -10,6 +10,7 @@ import BypassBlock from "./current/BypassBlock.vue";
 import SlowChargeBlock from "./current/SlowChargeBlock.vue";
 import TempCurrentBlock from "./current/TempCurrentBlock.vue";
 import AppLimitBlock from "./current/AppLimitBlock.vue";
+import UsbSlowBlock from "./current/UsbSlowBlock.vue";
 
 const { store, currentOpen, showApps, onCurrentSwitch, onAppsSaved } =
   useConfigFormContext();
@@ -17,20 +18,21 @@ const { store, currentOpen, showApps, onCurrentSwitch, onAppsSaved } =
 
 <template>
   <template v-if="store.currentFeature">
-    <SectionHead title="电流控制" hint="旁路、慢充与游戏限流（可选安装）" />
+    <SectionHead title="充电调速" hint="旁路供电、慢充、限流与禁 USB（可选安装）" />
     <ThemedCard>
       <SwitchCell
-        title="电流控制总开关"
+        title="充电调速总开关"
         :label="store.currentPlan"
         :model-value="!!Number(store.current.current_control)"
         @update:model-value="(v) => onCurrentSwitch('current_control', v)"
       />
       <Transition name="cfg-reveal">
         <van-collapse v-if="Number(store.current.current_control)" v-model="currentOpen">
-          <van-collapse-item :name="BinaryFlag.On" title="旁路 / 慢充 / 限流">
+          <van-collapse-item :name="BinaryFlag.On" title="旁路 / 慢充 / 限流 / 禁 USB">
             <ConfigBlock nested>
               <BypassBlock />
               <SlowChargeBlock />
+              <UsbSlowBlock />
               <TempCurrentBlock />
               <AppLimitBlock />
             </ConfigBlock>

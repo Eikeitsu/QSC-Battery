@@ -5,10 +5,8 @@ import com.qsc.battery.xposed.QscXpConsts.MCA_REAL_TYPE_PATHS
 import com.qsc.battery.xposed.QscXpConsts.PLUG_ONLINE_PATHS
 import java.io.File
 
-/**
- * 从 [QscXposedModule] 迁出的无实例状态插电探测（sysfs / BatteryService 反射）。
- * 节流与缓存（lastHeavyPlugProbe*）仍在 [QscXposedModule.probePlugged]。
- */
+// 从 QscXposedModule 迁出的无实例状态插电探测（sysfs / BatteryService 反射）。
+// 节流与缓存（lastHeavyPlugProbe*）仍在 QscXposedModule.probePlugged。
 
 /** 优先 BatteryService 内部状态；读不到返回 null。 */
 internal fun readPluggedFromService(service: Any?): Boolean? {

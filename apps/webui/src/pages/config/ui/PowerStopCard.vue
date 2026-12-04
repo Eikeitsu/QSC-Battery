@@ -68,7 +68,7 @@ watch(stopIsFull, async (ok) => {
 </script>
 
 <template>
-  <SectionHead title="电量停充" hint="到达阈值后停止充电，掉到恢复值再继续" />
+  <SectionHead title="充电保护 · 电量" hint="到达阈值后停止充电，掉到恢复值再继续" />
   <ThemedCard>
     <ConfigBlock :label="`停止电量 · ${store.powerPlan}`">
       <PresetValue

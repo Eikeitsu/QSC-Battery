@@ -137,6 +137,19 @@
 
 ---
 
-## 电流控制
+## 充电调速（电流控制）
+
+见 `config/current.json`（安装时可选）。WebUI「充电调速」、APP「进阶 → 充电调速」与 [功能介绍](/guide/features)。
+
+常用字段：
+
+| 键                         | 默认         | 说明                                                     |
+| -------------------------- | ------------ | -------------------------------------------------------- |
+| `current_control`          | `0`          | 总开关                                                   |
+| `bypass_enable`            | `0`          | 旁路供电总开关                                           |
+| `bypass_mode`              | `sim`        | `sim` / `auto` / `oplus`（非法回落 sim；**无 thermal**） |
+| `usb_slow_block_enable`    | `0`          | 禁止 USB/低速充电                                        |
+| `usb_slow_block_min_level` | `10`         | 低于此电量不拦截慢充口                                   |
+| `battery_current`          | （内置列表） | 限流写入候选；含小米 `xm_power/.../wired_chg_curr*`      |
 
 见 `config/current.json`（安装时可选）。字段说明见 WebUI「电流控制」与 [功能介绍](/guide/features)。

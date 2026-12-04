@@ -19,7 +19,7 @@ const {
 
 <template>
   <SwitchCell
-    title="旁路"
+    title="旁路供电"
     label="电量 / 温度 / 时段触发"
     :model-value="bypassOn"
     @update:model-value="(v) => onCurrentSwitch('bypass_enable', v)"
@@ -32,6 +32,10 @@ const {
         :model-value="store.current.bypass_mode"
         @update:model-value="onBypass"
       />
+      <p class="field-hint">
+        模拟=写电流≈0；自动=本机旁路节点；一加=系统
+        bypass_charge_state（失败回退模拟）。不改温控文件。
+      </p>
       <div class="block-label">旁路电量（≥ 触发，110=关）</div>
       <PresetValue
         :options="LEVEL_PRESETS"

@@ -73,6 +73,10 @@ export interface CurrentConfig {
   app_list: string[];
   bypass_mode: BypassMode;
   safety_temp_max: number;
+  /** 禁止 USB/低速充电：0 关 / 1 开 */
+  usb_slow_block_enable: number;
+  /** 禁 USB 最低电量（%）；低于此不拦截 */
+  usb_slow_block_min_level: number;
   battery_current: unknown[];
   /** 可选；`"路径 value=值"`；空则跳过 */
   restricted: string[];

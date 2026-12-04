@@ -347,12 +347,50 @@ internal fun ConfigAdvancedSections(
         }
     }
 
-    ChargeSection(title = "电流控制") {
-        ChargeToggleRow("启用电流控制", current.current_control == 1) {
+    ChargeSection(title = "充电调速") {
+        ChargeToggleRow("启用充电调速", current.current_control == 1) {
             vm.updateCurrent { c -> c.copy(current_control = if (it) 1 else 0) }
         }
-        ChargeToggleRow("旁路充电", current.bypass_enable == 1) {
+        ChargeToggleRow("旁路供电", current.bypass_enable == 1) {
             vm.updateCurrent { c -> c.copy(bypass_enable = if (it) 1 else 0) }
+        }
+        if (current.bypass_enable == 1) {
+            ChargeChoiceRow(
+                title = "旁路方式",
+                chips = ChargePresets.bypassMode,
+                selectedId = current.bypass_mode.ifBlank { "sim" },
+                onSelect = { mode ->
+                    vm.updateCurrent { c ->
+                        c.copy(
+                            bypass_mode = when (mode) {
+                                "auto", "oplus" -> mode
+                                else -> "sim"
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        ChargeToggleRow("禁止 USB / 低速充电", current.usb_slow_block_enable == 1) {
+            vm.updateCurrent { c -> c.copy(usb_slow_block_enable = if (it) 1 else 0) }
+        }
+        if (current.usb_slow_block_enable == 1) {
+            ChargeListRow(
+                title = "禁 USB 最低电量",
+                value = "${current.usb_slow_block_min_level} %",
+                onClick = {
+                    onEdit(
+                        ConfigEditField("禁 USB 最低电量", "%", true, 1, {
+                            current.usb_slow_block_min_level.toString()
+                        }) {
+                            val n = it.toIntOrNull() ?: current.usb_slow_block_min_level
+                            vm.updateCurrent { c ->
+                                c.copy(usb_slow_block_min_level = n.coerceIn(1, 50))
+                            }
+                        },
+                    )
+                },
+            )
         }
         ChargeToggleRow("温度限流", current.temperature_current == 1) {
             vm.updateCurrent { c -> c.copy(temperature_current = if (it) 1 else 0) }

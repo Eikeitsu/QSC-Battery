@@ -14,7 +14,7 @@ internal fun ConfigTempSection(
     onEdit: (ConfigEditField) -> Unit,
 ) {
     fun v(key: String) = conf[key].orEmpty()
-    ChargeSection(title = "温度") {
+    ChargeSection(title = "充电保护 · 温度") {
         ChargeToggleRow("温度停充", v("temperature_switch") == "1") {
             setLocal("temperature_switch", if (it) "1" else "0")
         }

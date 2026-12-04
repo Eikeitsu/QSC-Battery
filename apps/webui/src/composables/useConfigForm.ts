@@ -18,7 +18,11 @@ import { useAppStore } from "@/stores";
 
 type CurrentSwitchKey = keyof Pick<
   CurrentConfig,
-  "current_control" | "bypass_enable" | "temperature_current" | "app_limit"
+  | "current_control"
+  | "bypass_enable"
+  | "temperature_current"
+  | "app_limit"
+  | "usb_slow_block_enable"
 >;
 type CurrentLevelKey = keyof Pick<
   CurrentConfig,

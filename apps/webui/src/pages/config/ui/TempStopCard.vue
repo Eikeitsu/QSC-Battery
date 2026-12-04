@@ -11,7 +11,7 @@ const { store, setTemp, onSwitch } = useConfigFormContext();
 </script>
 
 <template>
-  <SectionHead title="温控停充" hint="电池过热时暂停，降温后再恢复" />
+  <SectionHead title="充电保护 · 温度" hint="电池过热时暂停，降温后再恢复" />
   <ThemedCard>
     <SwitchCell
       title="温控开关"

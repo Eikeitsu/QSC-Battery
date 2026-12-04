@@ -341,6 +341,11 @@ object ChargePresets {
         ChargeChip("6000000", "6A"),
         ChargeChip("8000000", "8A"),
     )
+    val bypassMode = listOf(
+        ChargeChip("sim", "模拟"),
+        ChargeChip("auto", "自动节点"),
+        ChargeChip("oplus", "一加系统"),
+    )
     val wakeLock = listOf(
         ChargeChip("0", "关"),
         ChargeChip("auto", "自动"),

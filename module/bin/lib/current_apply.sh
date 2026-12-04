@@ -454,6 +454,7 @@ qsc_apply_current_control() {
 	[ "$enable" = "1" ] || {
 		qsc_log_once cc_off debug "电流控制未开启，跳过限流"
 		qsc_bypass_hw_off
+		type qsc_bypass_oplus_off >/dev/null 2>&1 && qsc_bypass_oplus_off
 		return 0
 	}
 	qsc_log_once_clear cc_off
@@ -506,7 +507,7 @@ qsc_apply_current_control() {
 	[ "$app_cur" -gt "$cur1" ] 2>/dev/null && app_cur="$cur1"
 	[ "$cur2" -gt "$app_cur" ] 2>/dev/null && cur2="$app_cur"
 	case "$bypass_mode" in
-		auto) ;;
+		auto|oplus) ;;
 		*) bypass_mode="sim" ;;
 	esac
 	safety_temp="$(qsc_clamp_int "$safety_temp" 40 55 48)"
@@ -606,10 +607,24 @@ qsc_apply_current_control() {
 		mode_tag="高温保护"
 		log_name="高温保护"
 		qsc_bypass_hw_off
+		type qsc_bypass_oplus_off >/dev/null 2>&1 && qsc_bypass_oplus_off
 	fi
 
-	# 硬件旁路（扩展，bypass_mode=auto）
-	if [ "$want_bypass" = "1" ] && [ "$bypass_mode" = "auto" ]; then
+	# 旁路后端：oplus 系统旁路 / auto 硬件节点；失败回落 sim 写电流
+	if [ "$want_bypass" = "1" ] && [ "$bypass_mode" = "oplus" ]; then
+		if type qsc_bypass_oplus_on >/dev/null 2>&1 && qsc_bypass_oplus_on; then
+			used_hw=1
+			mode_tag="一加旁路"
+			log_name="一加系统旁路"
+			target=0
+			qsc_bypass_hw_off
+		else
+			qsc_log_once bypass_oplus warn "一加系统旁路不可用，回退模拟旁路"
+			type qsc_bypass_oplus_off >/dev/null 2>&1 && qsc_bypass_oplus_off
+			qsc_bypass_hw_off
+		fi
+	elif [ "$want_bypass" = "1" ] && [ "$bypass_mode" = "auto" ]; then
+		type qsc_bypass_oplus_off >/dev/null 2>&1 && qsc_bypass_oplus_off
 		if qsc_bypass_probe_node && qsc_bypass_hw_on "$QSC_BYPASS_NODE"; then
 			used_hw=1
 			mode_tag="节点旁路"
@@ -621,13 +636,18 @@ qsc_apply_current_control() {
 		fi
 	else
 		qsc_bypass_hw_off
+		type qsc_bypass_oplus_off >/dev/null 2>&1 && qsc_bypass_oplus_off
 	fi
 
 	if [ "$used_hw" = "1" ]; then
 		reason="${mode_tag}:hw"
 		if [ "$(cat "$DATADIR/current_mode_tag" 2>/dev/null)" != "$reason" ]; then
 			now_c="$(qsc_current_now_ua)"
-			qsc_log info "电量$battery_level ${log_name}：节点$QSC_BYPASS_NODE 实时电流${now_c} 温度${temperature}"
+			if [ "$bypass_mode" = "oplus" ]; then
+				qsc_log info "电量$battery_level ${log_name}：settings=${QSC_OPLUS_BYPASS_KEY:-?} 实时电流${now_c} 温度${temperature}"
+			else
+				qsc_log info "电量$battery_level ${log_name}：节点$QSC_BYPASS_NODE 实时电流${now_c} 温度${temperature}"
+			fi
 			echo "$reason" >"$DATADIR/current_mode_tag"
 		fi
 		return 0
