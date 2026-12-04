@@ -160,9 +160,9 @@ fun MoreScreen(
                 ChargeListRow(
                     title = if (ui.adaptBusy) "提交适配中…" else "提交本机适配",
                     summary = if (ui.preferredPath.isNotBlank()) {
-                        "已测出 preferred；有诊断更好。同机型已有 Issue 则追加评论\n${ui.preferredPath}"
+                        "已测出 preferred；缺诊断会先单独补跑再上传。同机型已有 Issue 则追加\n${ui.preferredPath}"
                     } else {
-                        "测不出节点也可提交：先跑诊断，带候选/诊断开「需人工」Issue"
+                        "无 preferred：须有诊断（缺则先单独补跑再上传）；建议插电测开关（不强求）"
                     },
                     onClick = {
                         if (ui.anyReportBusy) return@ChargeListRow
@@ -254,13 +254,13 @@ fun MoreScreen(
             text = {
                 Text(
                     if (hasPref) {
-                        "将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n" +
-                            "同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\n" +
+                        "将把机型身份、preferred、诊断（及已有测开关日志）发到 GitHub。\n" +
+                            "缺诊断时会先单独跑诊断再上传（与网络超时分开）。\n" +
+                            "同机型已有 Issue 会追加评论，不重复开单。\n\n" +
                             "preferred：\n${ui.preferredPath}"
                     } else {
-                        "本机尚未写出 preferred（测开关失败或无可用停充节点）。\n" +
-                            "请先跑诊断（Action：音量下→音量上，报告在 /sdcard/qsc_diagnose.txt），" +
-                            "将带上诊断摘要与候选节点开「需人工」Issue。\n" +
+                        "本机尚未写出 preferred。点「仍要提交」后若无诊断会先自动跑诊断再上传，并开「需人工」Issue。\n" +
+                            "建议插电后 Action 音量下→下测开关（写出 preferred 更准，不强求）。\n" +
                             "同机型已有 Issue 会追加评论。"
                     },
                 )

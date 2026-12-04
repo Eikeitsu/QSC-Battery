@@ -3,6 +3,11 @@ import { exec } from "./ksu";
 
 export type DeviceReportKind = "device-report" | "device-adapt";
 
+/** 本地 diagnose；与网络 POST 分超时 */
+const DIAGNOSE_TIMEOUT_MS = 90_000;
+/** 组包 + 上传；shell 内另有 curl connect/max-time */
+const NETWORK_TIMEOUT_MS = 60_000;
+
 export async function readDeviceReportConsent(): Promise<boolean> {
   const r = await exec(`cat '${PATHS.DATADIR}/device_report_consent' 2>/dev/null`, 5_000);
   const v = (r.stdout || "").trim();
@@ -19,18 +24,46 @@ export async function setDeviceReportConsent(on: boolean): Promise<boolean> {
   return r.errno === 0;
 }
 
+function shellPrelude(): string {
+  return [`MODDIR='${PATHS.MODDIR}'`, `. "$MODDIR/bin/common.sh" || exit 1`].join("; ");
+}
+
+async function hasDiagnoseFile(): Promise<boolean> {
+  const r = await exec(`[ -s /sdcard/qsc_diagnose.txt ] && echo 1 || echo 0`, 5_000);
+  return /(?:^|\n)1\b/.test((r.stdout || "").trim());
+}
+
+async function ensureDiagnose(): Promise<boolean> {
+  const script = `${shellPrelude()}; qsc_device_report_ensure_diagnose; echo RC:$?`;
+  const r = await exec(script, DIAGNOSE_TIMEOUT_MS);
+  const out = `${r.stdout || ""}\n${r.stderr || ""}`;
+  const m = out.match(/RC:(\d+)/);
+  return m ? Number(m[1]) === 0 : false;
+}
+
 /** 经模块 shell 组包并 POST（shell 内 org→net→dev 回退）；无网时返回错误文案 */
 export async function submitDeviceReport(
   kind: DeviceReportKind,
 ): Promise<{ ok: boolean; message: string }> {
+  // 适配：缺诊断时先单独跑 diagnose（本地超时），再 POST（网络超时）
+  if (kind === "device-adapt" && !(await hasDiagnoseFile())) {
+    const okDiag = await ensureDiagnose();
+    if (!okDiag) {
+      return {
+        ok: false,
+        message:
+          "缺少诊断报告且自动诊断失败/超时：请 Action 音量下→上生成 /sdcard/qsc_diagnose.txt 后再提交（测开关建议插电做，不强求）",
+      };
+    }
+  }
+
   const script = [
-    `MODDIR='${PATHS.MODDIR}'`,
-    `. "$MODDIR/bin/common.sh" || exit 1`,
+    shellPrelude(),
     kind === "device-adapt"
       ? `qsc_device_report_post device-adapt; echo RC:$?`
       : `qsc_device_report_post device-report; echo RC:$?`,
   ].join("; ");
-  const r = await exec(script, 45_000);
+  const r = await exec(script, NETWORK_TIMEOUT_MS);
   const out = `${r.stdout || ""}\n${r.stderr || ""}`;
   const m = out.match(/RC:(\d+)/);
   const rc = m ? Number(m[1]) : r.errno;
@@ -56,7 +89,11 @@ export async function submitDeviceReport(
     };
   }
   if (rc === 3) {
-    return { ok: false, message: "请先插电完成测开关并写出 preferred，再提交适配" };
+    return {
+      ok: false,
+      message:
+        "求助适配需要诊断：请 Action 音量下→上生成 /sdcard/qsc_diagnose.txt 后再提交（测开关建议插电做，不强求）",
+    };
   }
   const err = (
     await exec(`cat '${PATHS.DATADIR}/device_report_last_error' 2>/dev/null`, 3_000)

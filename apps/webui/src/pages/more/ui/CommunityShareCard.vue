@@ -51,8 +51,8 @@ const anyReportBusy = computed(() => adaptBusy.value || reportBusy.value);
 
 const adaptSummary = computed(() =>
   preferredPath.value
-    ? `已测出 preferred；有诊断更好。同机型已有 Issue 则追加评论\n${preferredPath.value}`
-    : "测不出节点也可提交：先跑诊断（Action 音量下→上），带候选/诊断开「需人工」Issue",
+    ? `已测出 preferred；缺诊断会先单独补跑再上传。同机型已有 Issue 则追加\n${preferredPath.value}`
+    : "无 preferred：须有诊断（缺则先单独补跑再上传）；建议插电测开关（不强求）",
 );
 
 function extractModelFromDeviceName(deviceName: string): string {
@@ -329,14 +329,14 @@ async function onSubmitReport(kind: "device-report" | "device-adapt") {
       if (preferredPath.value) {
         await showConfirmDialog({
           title: "提交本机适配？",
-          message: `将把机型身份、preferred，以及本机已有的诊断摘要发到 GitHub。\n同机型已有 Issue（含人工开的）会追加评论，不重复开单。\n\npreferred：\n${preferredPath.value}`,
+          message: `将把机型身份、preferred、诊断（及已有测开关日志）发到 GitHub。\n缺诊断时会先单独跑诊断再上传（与网络超时分开）。\n同机型已有 Issue 会追加评论，不重复开单。\n\npreferred：\n${preferredPath.value}`,
           confirmButtonText: "提交",
         });
       } else {
         await showConfirmDialog({
           title: "提交求助适配？",
           message:
-            "本机尚未写出 preferred（测开关失败或无可用停充节点）。\n请先跑诊断（Action：音量下→音量上，报告在 /sdcard/qsc_diagnose.txt），将带上诊断摘要与候选节点开「需人工」Issue。\n同机型已有 Issue 会追加评论。",
+            "本机尚未写出 preferred。点「仍要提交」后若无诊断会先自动跑诊断再上传，并开「需人工」Issue。\n建议插电后 Action 音量下→下测开关（写出 preferred 更准，不强求）。\n同机型已有 Issue 会追加评论。",
           confirmButtonText: "仍要提交",
         });
       }
@@ -379,7 +379,7 @@ onMounted(async () => {
 <template>
   <SectionHead
     title="机型资料库"
-    hint="适配 → Issue；无 preferred 也可交诊断求助。亦可上报本机摘要。"
+    hint="适配 → Issue；缺诊断会先单独补跑再上传。测开关建议做、不强求。"
   />
   <ThemedCard>
     <van-cell center title="同意上报机型资料" label="安装/更新与停充正常时可自动上报摘要">

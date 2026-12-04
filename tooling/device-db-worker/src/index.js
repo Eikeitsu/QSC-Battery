@@ -89,15 +89,14 @@ function validate(body) {
       }
     }
   }
-  // 适配：preferred 最佳；测不出节点时允许诊断摘要 / 候选节点求助
+  // 适配：preferred 最佳；无 preferred 的求助单必须有诊断（list_switch 仅附件）
   if (body.kind === "device-adapt") {
     const pref = body.preferred && body.preferred.path;
     const hasDiag =
       typeof body.diagnose_excerpt === "string" &&
       body.diagnose_excerpt.trim().length > 0;
-    const hasCand = Array.isArray(body.candidates) && body.candidates.length > 0;
-    if (!pref && !hasDiag && !hasCand) {
-      return "device-adapt requires preferred.path, diagnose_excerpt, or candidates";
+    if (!pref && !hasDiag) {
+      return "device-adapt without preferred requires diagnose_excerpt";
     }
   }
   return null;
@@ -175,6 +174,12 @@ function bodyJsonForIssue(body) {
   delete rest.diagnose_file;
   delete rest.diagnose_file_b64;
   delete rest.diagnose_gist_url;
+  // 测开关日志已在正文单独区块，结构化数据里去掉避免重复撑爆
+  if (rest.switch_test && typeof rest.switch_test === "object") {
+    const st = { ...rest.switch_test };
+    delete st.log_excerpt;
+    rest.switch_test = st;
+  }
   return rest;
 }
 
@@ -335,7 +340,7 @@ function issueMarkdown(body) {
     lines.push(
       "- **preferred**：（无）",
       "",
-      "> ⚠️ 测开关未写出可用节点（或本机无可用停充节点）。请结合诊断摘要 / 候选列表人工排查。",
+      "> ⚠️ 测开关未写出可用节点（或本机无可用停充节点）。请结合诊断摘要人工排查；候选列表仅供参考。",
     );
   }
   if (Array.isArray(body.candidates) && body.candidates.length) {
@@ -349,13 +354,29 @@ function issueMarkdown(body) {
       `- **active（实际生效）**：\`${active.path}\` · start=\`${active.start ?? ""}\` · stop=\`${active.stop ?? ""}\``,
     );
   }
-  if (body.switch_test && body.switch_test.path) {
-    lines.push(
-      `- **测开关**：\`${body.switch_test.path}\` · ok=${body.switch_test.ok === true}`,
-    );
+  if (body.switch_test && typeof body.switch_test === "object") {
+    const st = body.switch_test;
+    const bits = [];
+    if (st.path) bits.push(`\`${st.path}\``);
+    if (typeof st.ok === "boolean") bits.push(`ok=${st.ok}`);
+    if (st.result) bits.push(`result=\`${st.result}\``);
+    if (st.status) bits.push(`status=\`${st.status}\``);
+    if (bits.length) {
+      lines.push(`- **测开关**：${bits.join(" · ")}`);
+    }
   }
   if (body.module_version) {
     lines.push("", `模块版本：\`${body.module_version}\``);
+  }
+  if (body.switch_test && body.switch_test.log_excerpt) {
+    lines.push(
+      "",
+      "## 测开关日志",
+      "",
+      "```text",
+      String(body.switch_test.log_excerpt),
+      "```",
+    );
   }
   if (body.diagnose_gist_url) {
     lines.push(

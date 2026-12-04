@@ -67,6 +67,32 @@ qsc_device_report_diagnose_excerpt() {
 	fi
 }
 
+# 无诊断或空文件时跑 diagnose.sh（仅本地；勿与网络 POST 共用超时）
+# 由 APP/WebUI 在提交前单独调用；qsc_device_report_post 本身不再自动跑。
+qsc_device_report_ensure_diagnose() {
+	local f="/sdcard/qsc_diagnose.txt" diag=""
+	if [ -f "$f" ] && [ -s "$f" ]; then
+		return 0
+	fi
+	diag="${BINDIR:-$MODDIR/bin}/diagnose.sh"
+	[ -f "$diag" ] || return 1
+	chmod 0755 "$diag" 2>/dev/null
+	sh "$diag" >/dev/null 2>&1 || true
+	[ -f "$f" ] && [ -s "$f" ]
+}
+
+# 测开关日志摘要（有则附带）；过大截断
+QSC_DEVICE_REPORT_SWITCH_LOG_MAX="${QSC_DEVICE_REPORT_SWITCH_LOG_MAX:-12000}"
+qsc_device_report_switch_log_excerpt() {
+	local f="$DATADIR/switch_test.log"
+	[ -f "$f" ] && [ -s "$f" ] || return 1
+	if head -c 1 "$f" >/dev/null 2>&1; then
+		head -c "$QSC_DEVICE_REPORT_SWITCH_LOG_MAX" "$f" 2>/dev/null
+	else
+		head -n 400 "$f" 2>/dev/null
+	fi
+}
+
 # 诊断文件字节数；无文件则空
 qsc_device_report_diagnose_bytes() {
 	local f="/sdcard/qsc_diagnose.txt" n
@@ -160,21 +186,28 @@ qsc_device_report_build_json() {
 	fi
 	mod_ver="$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2-)"
 	[ -z "$mod_ver" ] && mod_ver="$(grep '^versionCode=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
-	# 测开关结果（test_switch 写入）
+	# 测开关结果 / 状态 / 日志（test_switch 写入；有则附带，不强求跑过）
 	st_path=""
 	st_ok=""
+	st_result=""
+	st_status=""
+	st_log=""
 	if [ -f "$DATADIR/switch_test_result" ]; then
-		_st="$(tr -d '\r' <"$DATADIR/switch_test_result" | head -n 1)"
-		case "$_st" in
+		st_result="$(tr -d '\r' <"$DATADIR/switch_test_result" | head -n 1)"
+		case "$st_result" in
 			ok\ path=*)
 				st_ok=true
-				st_path="${_st#ok path=}"
+				st_path="${st_result#ok path=}"
 				;;
-			none|*)
+			*)
 				st_ok=false
 				;;
 		esac
 	fi
+	if [ -f "$DATADIR/switch_test_status" ]; then
+		st_status="$(tr -d '\r' <"$DATADIR/switch_test_status" | head -n 1)"
+	fi
+	st_log="$(qsc_device_report_switch_log_excerpt 2>/dev/null | qsc_json_escape_multiline)"
 	printf '{'
 	printf '"schema_version":1,'
 	printf '"kind":"%s",' "$(qsc_json_escape "$kind")"
@@ -215,8 +248,14 @@ qsc_device_report_build_json() {
 		printf '"stop":"%s"' "$(qsc_json_escape "$act_stop")"
 		printf '},'
 	fi
-	if [ -n "$st_path" ]; then
-		printf '"switch_test":{"ok":%s,"path":"%s"},' "${st_ok:-false}" "$(qsc_json_escape "$st_path")"
+	if [ -n "$st_result" ] || [ -n "$st_status" ] || [ -n "$st_log" ]; then
+		printf '"switch_test":{'
+		printf '"ok":%s' "${st_ok:-false}"
+		[ -n "$st_path" ] && printf ',"path":"%s"' "$(qsc_json_escape "$st_path")"
+		[ -n "$st_result" ] && printf ',"result":"%s"' "$(qsc_json_escape "$st_result")"
+		[ -n "$st_status" ] && printf ',"status":"%s"' "$(qsc_json_escape "$st_status")"
+		[ -n "$st_log" ] && printf ',"log_excerpt":"%s"' "$st_log"
+		printf '},'
 	fi
 	printf '"candidates":[%s]' "${path_json}"
 	# 诊断：正文内联摘要；超限则 diagnose_truncated=true，由 curl multipart 附原文件
@@ -357,18 +396,13 @@ qsc_device_report_post() {
 	local kind="${1:-device-report}" body url rc=1 any=0
 	type qsc_device_report_build_json >/dev/null 2>&1 || return 1
 	mkdir -p "$DATADIR" 2>/dev/null
-	# 适配：有 preferred 最佳；无 preferred 时允许带诊断/候选节点求助（测不出停充的机型）
+	# 适配：有 preferred 最佳（测开关建议但不强求）；无 preferred 的求助单必须有诊断。
+	# list_switch 仅附件。本函数只做组包+网络 POST，不跑 diagnose（由调用方分步、分超时）。
 	if [ "$kind" = "device-adapt" ]; then
 		_pref="$(qsc_profile_get preferred_switch 2>/dev/null)"
 		if [ -z "$_pref" ]; then
-			_has_diag=0
-			_has_cand=0
-			[ -f /sdcard/qsc_diagnose.txt ] && _has_diag=1
-			if [ -f "$LIST_SWITCH" ] && grep -q '[^[:space:]]' "$LIST_SWITCH" 2>/dev/null; then
-				_has_cand=1
-			fi
-			if [ "$_has_diag" != "1" ] && [ "$_has_cand" != "1" ]; then
-				printf 'device-adapt needs preferred, diagnose (/sdcard/qsc_diagnose.txt), or list_switch candidates\n' \
+			if [ ! -f /sdcard/qsc_diagnose.txt ] || [ ! -s /sdcard/qsc_diagnose.txt ]; then
+				printf 'device-adapt needs diagnose (/sdcard/qsc_diagnose.txt); run Action 音量下→上 or qsc_device_report_ensure_diagnose\n' \
 					>"$DATADIR/device_report_last_error" 2>/dev/null
 				return 3
 			fi

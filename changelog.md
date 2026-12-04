@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **机型适配提交**：无 preferred 须有诊断；缺诊断时由 APP/WebUI **先单独跑 diagnose、再 POST**（本地/网络超时分开）；有测开关结果与 `switch_test.log` 一并附上；不再允许仅靠 `list_switch` 开空 Issue；测开关仍建议、不强求
 - **修复智能插座通断电场景**：停充后常 `Not charging` 且 UCSI `online` 粘住，插座夜间断电/早间通电不记 UNPLUG/PLUG，整晚假「插电维持」到恢复线也不充。现 `online`/UCSI 在停充或 Not charging 时须 VBUS/MCA 旁证；跟踪适配器供电边沿，断电按拔线还原、通电清停充迟滞并当新插电；qscd 同步
 - **修复热更新误报**：`modules_update`/payload 已空时仍显示「热更新未完成 / 保留标准更新 / 需重启」；总开关关闭时也会被该 sticky 标记挡住「已关闭」。无待应用更新源则清标记并恢复正常简介；仍有更新包时保留完整重启流程
 - **修复热更新接管校验失败**：`verify_fail pid=? loops=?`（服务未写出心跳或被旧锁秒退）；启动前先建 `data/`、pkill 后清单实例锁，verifier 可重拉服务；`alive=1` 空 pid 误报一并修正
