@@ -34,13 +34,11 @@ class DeviceReportRepository(
         ).ok
     }
 
-    private fun shellPrelude(): String =
-        "MODDIR='${ModulePaths.MODDIR}'; . \"\$MODDIR/bin/common.sh\" || exit 1; "
+    private fun shellPrelude(): String = "MODDIR='${ModulePaths.MODDIR}'; . \"\$MODDIR/bin/common.sh\" || exit 1; "
 
     /** 本地诊断：与网络 POST 分步、分超时 */
     private suspend fun ensureDiagnose(): Boolean {
-        val script = shellPrelude() +
-            "qsc_device_report_ensure_diagnose; echo RC:\$?"
+        val script = shellPrelude() + "qsc_device_report_ensure_diagnose; echo RC:\$?"
         val r = root.exec(script, DIAGNOSE_TIMEOUT_MS)
         if (r.err.trim() == "timeout") return false
         val rc = Regex("""RC:(\d+)""")
@@ -75,8 +73,7 @@ class DeviceReportRepository(
                 )
             }
         }
-        val script = shellPrelude() +
-            "qsc_device_report_post $k; echo RC:\$?"
+        val script = shellPrelude() + "qsc_device_report_post $k; echo RC:\$?"
         val r = root.exec(script, NETWORK_TIMEOUT_MS)
         val blob = "${r.out}\n${r.err}"
         if (r.err.trim() == "timeout" && !blob.contains("RC:")) {
@@ -139,6 +136,7 @@ class DeviceReportRepository(
     companion object {
         /** 仅本地 diagnose.sh */
         private const val DIAGNOSE_TIMEOUT_MS = 90_000L
+
         /** 组包 + curl/wget 上传（shell 内另有 connect/max-time） */
         private const val NETWORK_TIMEOUT_MS = 60_000L
     }

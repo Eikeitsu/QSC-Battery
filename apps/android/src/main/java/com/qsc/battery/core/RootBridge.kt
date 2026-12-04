@@ -23,20 +23,19 @@ class RootBridge {
         } ?: false
     }
 
-    suspend fun exec(cmd: String, timeoutMs: Long = 15_000L): ExecResult =
-        withContext(Dispatchers.IO) {
-            val result = withTimeoutOrNull(timeoutMs.coerceAtLeast(1_000L)) {
-                Shell.cmd(cmd).exec()
-            }
-            if (result == null) {
-                return@withContext ExecResult(code = -1, out = "", err = "timeout")
-            }
-            ExecResult(
-                code = result.code,
-                out = result.out.joinToString("\n"),
-                err = result.err.joinToString("\n"),
-            )
+    suspend fun exec(cmd: String, timeoutMs: Long = 15_000L): ExecResult = withContext(Dispatchers.IO) {
+        val result = withTimeoutOrNull(timeoutMs.coerceAtLeast(1_000L)) {
+            Shell.cmd(cmd).exec()
         }
+        if (result == null) {
+            return@withContext ExecResult(code = -1, out = "", err = "timeout")
+        }
+        ExecResult(
+            code = result.code,
+            out = result.out.joinToString("\n"),
+            err = result.err.joinToString("\n"),
+        )
+    }
 
     suspend fun exists(path: String): Boolean {
         val r = exec("[ -e '$path' ]")
