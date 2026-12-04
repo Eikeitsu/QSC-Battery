@@ -75,6 +75,7 @@ find /sys/class/qcom-battery/ -maxdepth 1 -type f \( \
 
 # ASUS / 华为 / LGE / MTK / Google / Nubia / OPLUS
 find /sys/class/asuslib/ -maxdepth 1 -type f \( \
+	-iname "bypass_stop_charging" -o -iname "smartchg_stop_charging" -o \
 	-iname "charger_limit_en" -o -iname "charging_suspend_en" \
 	\) 2>/dev/null | sed -n 's/$/,start=0,stop=1/g;p' >>"$LIST_SWITCH"
 find /sys/class/battchg_ext/ -maxdepth 1 -type f \( \
@@ -200,6 +201,8 @@ cat >>"$LIST_SWITCH" << 'EOF'
 /sys/class/qcom-battery/input_suspend,start=0,stop=1
 /sys/class/qcom-battery/battery_charging_enabled,start=1,stop=0
 /sys/class/qcom-battery/charging_suspend_battery,start=0,stop=1
+/sys/class/asuslib/bypass_stop_charging,start=0,stop=1
+/sys/class/asuslib/smartchg_stop_charging,start=0,stop=1
 /sys/class/asuslib/charger_limit_en,start=0,stop=1
 /sys/class/asuslib/charging_suspend_en,start=0,stop=1
 /sys/class/hw_power/charger/charge_data/enable_charger,start=1,stop=0
