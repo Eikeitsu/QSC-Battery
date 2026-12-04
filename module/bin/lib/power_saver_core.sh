@@ -71,6 +71,9 @@ qsc_ps_log_native_wake() {
 	case "$wake" in
 		event|ok) human="收到供电变化，开始检查" ;;
 		timeout) human="等待超时，按计划检查" ;;
+		# 稳态超时本就是计划内巡检，勿写成「被叫醒」以免排障误读
+		maintain_stable) human="维持稳态，按计划巡检" ;;
+		maintain_need) human="维持需复评" ;;
 		*) human="被叫醒（原因：$wake）" ;;
 	esac
 	msg="${mode}: ${human}"

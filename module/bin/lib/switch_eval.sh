@@ -76,10 +76,10 @@ fi
 if [ "$charge_eval" = "1" ]; then
 	if type qsc_trim_file_lines >/dev/null 2>&1; then
 		if qsc_debug_enabled; then
-			# 排障时保留更长窗口，避免关键判定被裁掉
+			# 排障时保留更长窗口，避免关键判定/过夜边沿被裁掉
 			qsc_trim_file_lines "$LOG_FILE" 2000 1500
 		else
-			qsc_trim_file_lines "$LOG_FILE" 400 300
+			qsc_trim_file_lines "$LOG_FILE" 800 600
 		fi
 	elif [ -f "$LOG_FILE" ]; then
 		log_n="$(wc -l <"$LOG_FILE" 2>/dev/null | tr -d ' ')"

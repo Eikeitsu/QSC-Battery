@@ -309,7 +309,14 @@ qsc_ps_native_wait() {
 	else
 		qsc_ps_native_parse_stderr "$error_file"
 	fi
-	[ -n "$QSC_PS_NATIVE_ERROR" ] || QSC_PS_NATIVE_ERROR=wait_failed
+	# rc=0 且仅有 wake=（无 reason=，如 maintain_stable）时标 ok，勿误标 wait_failed
+	if [ -z "$QSC_PS_NATIVE_ERROR" ]; then
+		if [ "$rc" -eq 0 ]; then
+			QSC_PS_NATIVE_ERROR=ok
+		else
+			QSC_PS_NATIVE_ERROR=wait_failed
+		fi
+	fi
 	qsc_dbg "qscd wait 结束 mode=${QSC_PS_NATIVE_MODE:-?} rc=$rc err=${QSC_PS_NATIVE_ERROR:-?} secs=$secs floor=$floor"
 	rm -f "$error_file" 2>/dev/null
 	# region agent log

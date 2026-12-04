@@ -2,12 +2,11 @@
 
 ## Unreleased
 
-- **热更新切断线**：新增 `QSC_HOT_UPDATE_CUTOVER_CODE`（当前 `2026120401`）。已装版本低于该值、本次包不低于该值时，跳过热更新、走需重启的完整更新（**保留配置**）；与 `QSC_CLEAN_CUTOVER_CODE` 清空重装分开。发必须重启的版本时把切断线设为该包 `versionCode`
-- **机型适配提交**：无 preferred 须有诊断；缺诊断时由 APP/WebUI **先单独跑 diagnose、再 POST**（本地/网络超时分开）；有测开关结果与 `switch_test.log` 一并附上；不再允许仅靠 `list_switch` 开空 Issue；测开关仍建议、不强求
-- **修复智能插座通断电场景**：停充后常 `Not charging` 且 UCSI `online` 粘住，插座夜间断电/早间通电不记 UNPLUG/PLUG，整晚假「插电维持」到恢复线也不充。现 `online`/UCSI 在停充或 Not charging 时须 VBUS/MCA 旁证；跟踪适配器供电边沿，断电按拔线还原、通电清停充迟滞并当新插电；qscd 同步
-- **修复热更新误报**：`modules_update`/payload 已空时仍显示「热更新未完成 / 保留标准更新 / 需重启」；总开关关闭时也会被该 sticky 标记挡住「已关闭」。无待应用更新源则清标记并恢复正常简介；仍有更新包时保留完整重启流程
-- **修复热更新接管校验失败**：`verify_fail pid=? loops=?`（服务未写出心跳或被旧锁秒退）；启动前先建 `data/`、pkill 后清单实例锁，verifier 可重拉服务；`alive=1` 空 pid 误报一并修正
-- **修复插电事件过晚（根因在 XP）**：K90U/MCA 常 `usb/online=0`，XP 只看 online 会漏写 `qsc_xp_plug`，DeepPark 长睡到电量已高才记 PLUG。XP 对齐 MCA/UCSI/充电态旁证；`POWER_CONNECTED` 始终写插拔事实（不依赖 want_bcast）；插电边沿默认打 INFO。MCA/电流重探在未插电时约 3s 节流，避免加重 XP 耗电；详细日志下约 30s 输出一次探测路径。有 XP 仍一次长等省电；仅 qscd 不可用时收紧回退上限
+- **修复智能插座通断电**：停充后插座夜间断电、早间通电时，有的机型会一直当成「还插着」，整晚不充也不记拔插。现能正确识别适配器断电/恢复，断电按拔线、通电后重新评估是否该充（停充/Not charging 时 online·UCSI 须 VBUS/MCA；跟踪适配器通断边沿；qscd 同步）
+- **停充维持更稳、日志更好读**：软停充时不再误记「已拔线」；维持巡检少打扰，调试日志保留更久，方便对照一整晚通断（XP 认 VBUS 防 sticky unplug；lean 稳态亮屏≥90s / MCA≥60s；`maintain_stable` 不再误标 `wait_failed`；debug 下 `log.log` 保留加长）
+- **热更新体验**：部分必须重启的版本会走完整更新（**配置保留**，与清空重装分开）。热更结束后简介不再卡在「需重启」，总开关关闭也能显示「已关闭」；接管失败、服务起不来的误报一并修好（`QSC_HOT_UPDATE_CUTOVER_CODE=2026120401`；清 sticky「需重启」；`verify_fail`/空 pid 修正）
+- **请求适配更靠谱**：提交前先在本机跑诊断再上传（诊断与网络超时分开）；有测开关结果会一并带上，避免空 Issue。测开关仍建议、不强求（无 preferred 须有 diagnose；附 `switch_test.log`；禁止仅 `list_switch`）
+- **修复插电反应过慢**：部分机型（如 K90U）插电后系统「在线」信号不准，模块睡太久才发现已插电、可能错过停充点。现检测更准，有 LSPosed 时仍尽量一次长睡省电（XP：MCA/UCSI/充电态/VBUS；`POWER_CONNECTED` 始终写插拔事实；未插电重探约 3s 节流）
 
 ## 2026.12.02
 

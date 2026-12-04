@@ -898,8 +898,14 @@ class QscXposedModule : XposedModule() {
             lastHeavyPlugProbeVal.set(true)
             return PlugProbe(true, "charge", "status/current")
         }
+        // 软停充常 Discharging + usb/online=0，但 VBUS 仍在；与 Magisk qsc_ps_vbus_live 对齐，
+        // 避免误写 sticky unplug（智能插座真断电时 VBUS 会掉，仍能正确 unplug）。
+        if (readVbusLive()) {
+            lastHeavyPlugProbeVal.set(true)
+            return PlugProbe(true, "vbus", "voltage_now")
+        }
         lastHeavyPlugProbeVal.set(false)
-        return PlugProbe(false, "none", "svc=${svc ?: "null"} sysfs=0 mca=0 charge=0")
+        return PlugProbe(false, "none", "svc=${svc ?: "null"} sysfs=0 mca=0 charge=0 vbus=0")
     }
 
     private fun maybeLogPlugProbe(probe: PlugProbe, force: Boolean) {
@@ -1021,6 +1027,28 @@ class QscXposedModule : XposedModule() {
         var abs = kotlin.math.abs(cur)
         if (abs in 1 until 10_000L) abs *= 1000L // mA → µA
         return abs >= 150_000L
+    }
+
+    /**
+     * USB VBUS 约 >3V。对齐 Magisk：µV>3_000_000 直接信；
+     * mV(3k..20k) 仅当 usb online/present=1（避免未插电噪声假插电）。
+     */
+    private fun readVbusLive(): Boolean {
+        val raw = runCatching {
+            File("/sys/class/power_supply/usb/voltage_now").readText().trim()
+        }.getOrNull() ?: return false
+        val v = raw.toLongOrNull() ?: return false
+        if (v > 3_000_000L) return true
+        if (v in 3_000L..20_000L) {
+            val online = runCatching {
+                File("/sys/class/power_supply/usb/online").readText().trim()
+            }.getOrNull()
+            val present = runCatching {
+                File("/sys/class/power_supply/usb/present").readText().trim()
+            }.getOrNull()
+            return online == "1" || present == "1"
+        }
+        return false
     }
 
     private fun findField(cls: Class<*>, name: String): java.lang.reflect.Field? {

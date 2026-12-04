@@ -87,8 +87,12 @@ qsc_boot_cleanup_logs() {
 		"$DATADIR/switch_test_status" 2>/dev/null
 	# debug.log：跨重启保留链路，但按 256KiB 封顶，避免 debug_on 忘关撑爆分区
 	qsc_trim_file_bytes "$DATADIR/debug.log" 262144 131072
-	# 运行日志软上限：超过 400 行留最近 300 行（主循环里还会再裁）
-	qsc_trim_file_lines "${LOG_FILE:-$DATADIR/log.log}" 400 300
+	# 运行日志软上限：与 switch_eval 一致；debug_on 时保留更长窗口，避免过夜 rise/fall 被裁掉
+	if qsc_debug_enabled; then
+		qsc_trim_file_lines "${LOG_FILE:-$DATADIR/log.log}" 2000 1500
+	else
+		qsc_trim_file_lines "${LOG_FILE:-$DATADIR/log.log}" 800 600
+	fi
 	# 电流失败黑名单（#6）：历史无上限可胀到数十 GB，启动时按体积处理
 	if type qsc_ch_curr_session_fail_sanitize >/dev/null 2>&1; then
 		qsc_ch_curr_session_fail_sanitize

@@ -386,6 +386,14 @@ qsc_service_loop_once() {
 			else
 				_m="${QSC_PS_MAINTAIN:-30}"
 			fi
+			# lean 已确认稳态：亮屏默认 30s 过勤（debug 会冲掉过夜边沿）；
+			# 抬到息屏档下限。MCA handle 仍 ≥60s 重申；用户更大配置不缩短。
+			if type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca &&
+				! { type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; }; then
+				[ "$_m" -lt 60 ] 2>/dev/null && _m=60
+			else
+				[ "$_m" -lt 90 ] 2>/dev/null && _m=90
+			fi
 			QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
 			QSC_PS_LAST_PARK_SEC="$_m"
 			qsc_runtime_trace "H1" "loop_lean_maintain" "$QSC_SERVICE_LOOP_COUNT:$_m"
