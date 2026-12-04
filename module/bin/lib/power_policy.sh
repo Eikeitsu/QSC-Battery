@@ -1,5 +1,6 @@
 #!/system/bin/sh
-# 分级省电策略：档位 × 息屏/夜间/深睡；停充维持亦可按场景拉长（MCA 除外）
+# 分级省电：日用驻停 / 深度驻停（进档可参考息屏·夜间；退档不跟亮屏；叫醒=插拔+管理器）
+# SleepPlan 单点输出：QSC_PS_TIER / WAKE_MASK / LEAN_OK / DESC_POLICY / PROBE_SCREEN
 
 QSC_PS_PROFILE=balanced
 QSC_PS_SCREEN_OFF_SAVER=1
@@ -10,12 +11,15 @@ QSC_PS_DEEP_IDLE=3600
 QSC_PS_DEEP_FULL_GAP=7200
 QSC_PS_HB_SEC=600
 QSC_PS_SCREEN_DUMPSYS=0
-# 连续息屏满此秒数才切到 screen_off 模式（防亮灭闪动刷日志/抖策略）
+# 连续息屏满此秒数才进深度驻停浅档（防亮灭闪动）；内部 MODE 仍可用 screen_off
 QSC_PS_SCREEN_OFF_ENTER=90
 # 驻停不足此秒数退出时不写 INFO 总结（仍结束段）
 QSC_PS_PARK_MIN_SUMMARY=180
+# DeferProbe：驻停 lean 醒跳过亮度的次数（每 max+1 次全量一次）
+QSC_PS_DEFER_MAX_DEEP=2
+QSC_PS_DEFER_MAX_DAY=4
 
-# 运行态（qsc_ps_policy_refresh 填写）
+# 运行态（qsc_ps_policy_refresh / SleepPlan 填写）
 QSC_PS_MODE=active
 QSC_PS_MODE_WAS=
 QSC_PS_SCREEN_OFF=0
@@ -26,8 +30,16 @@ QSC_PS_SCREEN_OFF_SINCE=0
 QSC_PS_SCREEN_CACHE_AT=0
 QSC_PS_SCREEN_CACHE_VAL=0
 QSC_PS_MAINTAIN_EFF=30
+# SleepPlan
+QSC_PS_TIER=active
+QSC_PS_WAKE_MASK=plug
+QSC_PS_LEAN_OK=0
+QSC_PS_DESC_POLICY=ondemand
+QSC_PS_PROBE_SCREEN=1
+QSC_PS_DEFER_N=0
+QSC_PS_EXIT_HITS=0
 
-# 息屏/夜间/深睡驻停段（三者重合时合成一段，退出才总结）
+# 深度/日用驻停段（重合合成一段，退出才总结）
 QSC_PS_PARK_ACTIVE=0
 QSC_PS_PARK_LABEL=
 QSC_PS_PARK_SINCE=0
@@ -46,20 +58,18 @@ qsc_ps_apply_profile_defaults() {
 			[ "${QSC_PS_IDLE_NATIVE_SET:-0}" = "1" ] || QSC_PS_IDLE_NATIVE=3600
 			[ "${QSC_PS_HB_SET:-0}" = "1" ] || QSC_PS_HB_SEC=1800
 			[ "${QSC_PS_DEEP_IDLE_SET:-0}" = "1" ] || QSC_PS_DEEP_IDLE=7200
-			QSC_PS_FULL_MAX_GAP=7200
 			QSC_PS_DESC_FORCE_STATIC=1
 			;;
 		custom)
-			QSC_PS_FULL_MAX_GAP=3600
 			QSC_PS_DESC_FORCE_STATIC=0
 			;;
 		balanced|*)
 			[ "${QSC_PS_IDLE_NATIVE_SET:-0}" = "1" ] || QSC_PS_IDLE_NATIVE=1800
 			[ "${QSC_PS_HB_SET:-0}" = "1" ] || QSC_PS_HB_SEC=600
-			QSC_PS_FULL_MAX_GAP=3600
 			QSC_PS_DESC_FORCE_STATIC=0
 			;;
 	esac
+	# FULL_MAX_GAP / deep_full_gap_sec：未插电已不再强制满轮；仅兼容旧诊断字段
 }
 
 # 廉价息屏探测；失败视为亮屏。优先读 XP 亮灭屏边沿（opt-in）；否则 sysfs，缓存 60s。
@@ -254,9 +264,9 @@ qsc_ps_wakelock_screen_wants_hold() {
 	return 1
 }
 
-# 当前是否处于「省电驻停」场景（息屏/夜间/深睡；重合算一段）
+# 当前是否处于「省电驻停」场景（深度驻停浅/满档、夜间；重合算一段）
 qsc_ps_park_tier() {
-	# 输出: deep|night|screen_off|（空=非驻停）
+	# 输出: deep|night|screen_off|（空=非驻停）；screen_off=深度驻停浅档
 	case "${QSC_PS_MODE:-}" in
 		deep)
 			if [ "${QSC_PS_NIGHT:-0}" = "1" ]; then
@@ -291,11 +301,91 @@ qsc_ps_park_tier() {
 
 qsc_ps_park_label_zh() {
 	case "$1" in
-		night) printf '%s' "夜间深睡" ;;
-		deep) printf '%s' "息屏深睡" ;;
-		screen_off) printf '%s' "息屏加强" ;;
+		night) printf '%s' "夜间驻停" ;;
+		deep) printf '%s' "深度驻停" ;;
+		screen_off) printf '%s' "深度驻停(浅)" ;;
 		*) printf '%s' "${1:-驻停}" ;;
 	esac
+}
+
+# SleepPlan：由 MODE/场景填 WAKE_MASK 等；native_wait / harden 只读这些字段
+qsc_ps_sleep_plan_sync() {
+	local mask="plug" desc_on=0
+	if [ "${QSC_PS_PROFILE:-balanced}" != "aggressive" ] &&
+		type qsc_description_enabled >/dev/null 2>&1 &&
+		qsc_description_enabled; then
+		desc_on=1
+		mask="plug,viewer"
+	fi
+	case "${QSC_PS_MODE:-}" in
+		deep)
+			QSC_PS_TIER=deep_park
+			QSC_PS_WAKE_MASK="$mask"
+			QSC_PS_LEAN_OK=1
+			QSC_PS_DESC_POLICY=static
+			QSC_PS_PROBE_SCREEN=0
+			QSC_PS_DESC_FORCE_STATIC=1
+			;;
+		screen_off)
+			QSC_PS_TIER=deep_park
+			QSC_PS_WAKE_MASK="$mask"
+			QSC_PS_LEAN_OK=1
+			QSC_PS_DESC_POLICY=static
+			QSC_PS_PROBE_SCREEN=0
+			QSC_PS_DESC_FORCE_STATIC=1
+			;;
+		park)
+			QSC_PS_TIER=day_park
+			if [ "$desc_on" = "1" ]; then
+				QSC_PS_WAKE_MASK="plug,viewer,screen,doze"
+			else
+				QSC_PS_WAKE_MASK="plug,screen,doze"
+			fi
+			QSC_PS_LEAN_OK=1
+			QSC_PS_DESC_POLICY=ondemand
+			QSC_PS_PROBE_SCREEN=1
+			;;
+		maintain)
+			QSC_PS_TIER=maintain
+			QSC_PS_WAKE_MASK="$mask"
+			QSC_PS_LEAN_OK=1
+			if [ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ]; then
+				QSC_PS_DESC_POLICY=static
+				QSC_PS_PROBE_SCREEN=0
+			else
+				QSC_PS_DESC_POLICY=ondemand
+				QSC_PS_PROBE_SCREEN=1
+				[ "$desc_on" = "1" ] &&
+					QSC_PS_WAKE_MASK="plug,viewer,screen,doze"
+			fi
+			;;
+		plugged)
+			QSC_PS_TIER=plugged
+			QSC_PS_WAKE_MASK="plug,viewer,screen,doze"
+			QSC_PS_LEAN_OK=0
+			QSC_PS_DESC_POLICY=ondemand
+			QSC_PS_PROBE_SCREEN=1
+			;;
+		*)
+			QSC_PS_TIER=active
+			QSC_PS_WAKE_MASK="plug,viewer,screen,doze"
+			QSC_PS_LEAN_OK=0
+			QSC_PS_DESC_POLICY=ondemand
+			QSC_PS_PROBE_SCREEN=1
+			;;
+	esac
+	[ "${QSC_PS_PROFILE:-balanced}" = "aggressive" ] && {
+		QSC_PS_DESC_POLICY=static
+		QSC_PS_DESC_FORCE_STATIC=1
+	}
+}
+
+# wake_mask 是否含某源（comma 列表）
+qsc_ps_wake_mask_has() {
+	case ",${QSC_PS_WAKE_MASK:-}," in
+		*",$1,"*) return 0 ;;
+	esac
+	return 1
 }
 
 qsc_ps_park_session_begin() {
@@ -416,11 +506,10 @@ qsc_ps_policy_edge_log() {
 	fi
 
 	if [ "$new_park" = "1" ]; then
-		QSC_PS_PARK_EXIT_SINCE=0
-		QSC_PS_DEEP_EXIT_HITS=0
+		QSC_PS_EXIT_HITS=0
 		if [ "${QSC_PS_PARK_ACTIVE:-0}" != "1" ]; then
 			qsc_ps_park_session_begin "$tier"
-			# 进入息屏加强/深睡：停简介 worker，少一个常驻 shell
+			# 进入深度驻停：停简介 worker，少一个常驻 shell
 			type qsc_stop_description_worker >/dev/null 2>&1 &&
 				qsc_stop_description_worker
 			type qsc_description_restore_static >/dev/null 2>&1 &&
@@ -445,53 +534,33 @@ qsc_ps_policy_edge_log() {
 	QSC_PS_MODE_WAS="$cur"
 }
 
-# 深睡粘滞：跳过息屏 sysfs 探测，沿用 deep idle。
-# 每隔 QSC_PS_DEEP_STICKY_MAX（默认 2）次 lean 醒做一次全量场景刷新。
-# 退出深睡需连续两次全量探测都非 deep（防亮度抖动误退出 → 反复启停 worker）。
-# 返回 0=已粘滞处理；1=需走全量 policy_refresh
-qsc_ps_policy_try_deep_sticky() {
-	local max="${QSC_PS_DEEP_STICKY_MAX:-2}" n
-	case "${QSC_PS_MODE_WAS:-}" in
-		deep) ;;
-		*) return 1 ;;
-	esac
-	[ "${QSC_PS_CONF_RELOADED:-0}" = "1" ] && return 1
-	case "$max" in ""|*[!0-9]*) max=2 ;; esac
-	[ "$max" -lt 1 ] 2>/dev/null && max=1
-	n=$((${QSC_PS_DEEP_STICKY_N:-0} + 1))
-	QSC_PS_DEEP_STICKY_N="$n"
-	if [ $((n % (max + 1))) -eq 0 ] 2>/dev/null; then
-		return 1
+# 对 deep/screen_off 应用深度驻停 sleep（满档 / 浅档）
+qsc_ps_apply_deep_park_idle() {
+	local kind="${1:-deep}"
+	if [ "$kind" = "screen_off" ]; then
+		QSC_PS_MODE=screen_off
+		QSC_PS_DEEP=0
+		QSC_PS_SCREEN_OFF=1
+		QSC_PS_IDLE_EFF="${QSC_PS_IDLE:-90}"
+		qsc_ps_native_ready 2>/dev/null &&
+			[ "${QSC_PS_IDLE_NATIVE:-0}" -gt "$QSC_PS_IDLE_EFF" ] 2>/dev/null &&
+			QSC_PS_IDLE_EFF="$QSC_PS_IDLE_NATIVE"
+		QSC_PS_IDLE_EFF=$((QSC_PS_IDLE_EFF + QSC_PS_IDLE_EFF / 2))
+		[ "$QSC_PS_IDLE_EFF" -gt 7200 ] 2>/dev/null && QSC_PS_IDLE_EFF=7200
+	else
+		QSC_PS_MODE=deep
+		QSC_PS_DEEP=1
+		QSC_PS_SCREEN_OFF=1
+		QSC_PS_IDLE_EFF="${QSC_PS_DEEP_IDLE:-3600}"
+		QSC_PS_HB_SEC="$(qsc_clamp_int "${QSC_PS_HB_SEC:-600}" 180 3600 600)"
 	fi
-	QSC_PS_MODE=deep
-	QSC_PS_DEEP=1
-	QSC_PS_SCREEN_OFF=1
 	QSC_PS_DESC_FORCE_STATIC=1
-	QSC_PS_IDLE_EFF="${QSC_PS_DEEP_IDLE:-3600}"
-	QSC_PS_FULL_MAX_GAP="${QSC_PS_DEEP_FULL_GAP:-7200}"
-	QSC_PS_HB_SEC="$(qsc_clamp_int "${QSC_PS_HB_SEC:-600}" 180 3600 600)"
 	QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
 	QSC_PS_LAST_PARK_SEC="$QSC_PS_IDLE_EFF"
-	return 0
+	qsc_ps_sleep_plan_sync
 }
 
-# 亮屏未插电「日用驻停」粘滞：不反复读亮度，沿用 native idle。
-# 动态简介仍开：打开管理器靠 qscd wake-file / XP enter 叫醒，不依赖这里探测。
-qsc_ps_policy_try_day_sticky() {
-	local max="${QSC_PS_DAY_STICKY_MAX:-4}" n
-	case "${QSC_PS_MODE_WAS:-}" in
-		park) ;;
-		*) return 1 ;;
-	esac
-	[ "${QSC_PS_CONF_RELOADED:-0}" = "1" ] && return 1
-	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 1
-	case "$max" in ""|*[!0-9]*) max=4 ;; esac
-	[ "$max" -lt 1 ] 2>/dev/null && max=1
-	n=$((${QSC_PS_DAY_STICKY_N:-0} + 1))
-	QSC_PS_DAY_STICKY_N="$n"
-	if [ $((n % (max + 1))) -eq 0 ] 2>/dev/null; then
-		return 1
-	fi
+qsc_ps_apply_day_park_idle() {
 	QSC_PS_MODE=park
 	QSC_PS_DEEP=0
 	QSC_PS_SCREEN_OFF=0
@@ -502,28 +571,69 @@ qsc_ps_policy_try_day_sticky() {
 		QSC_PS_IDLE_EFF="$QSC_PS_IDLE_NATIVE"
 	QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
 	QSC_PS_LAST_PARK_SEC="$QSC_PS_IDLE_EFF"
+	qsc_ps_sleep_plan_sync
+}
+
+# DeferProbe：驻停 lean 醒多数轮次跳过亮度，沿用上一档 SleepPlan
+# 返回 0=已延期处理；1=需全量探测
+qsc_ps_policy_try_defer_probe() {
+	local max=2 n kind=
+	case "${QSC_PS_MODE_WAS:-}" in
+		deep|screen_off)
+			kind=deep
+			max="${QSC_PS_DEFER_MAX_DEEP:-${QSC_PS_DEEP_STICKY_MAX:-2}}"
+			;;
+		park)
+			kind=day
+			max="${QSC_PS_DEFER_MAX_DAY:-${QSC_PS_DAY_STICKY_MAX:-4}}"
+			[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 1
+			;;
+		*) return 1 ;;
+	esac
+	[ "${QSC_PS_CONF_RELOADED:-0}" = "1" ] && return 1
+	case "$max" in ""|*[!0-9]*) max=2 ;; esac
+	[ "$max" -lt 1 ] 2>/dev/null && max=1
+	n=$((${QSC_PS_DEFER_N:-0} + 1))
+	QSC_PS_DEFER_N="$n"
+	if [ $((n % (max + 1))) -eq 0 ] 2>/dev/null; then
+		return 1
+	fi
+	if [ "$kind" = "deep" ]; then
+		qsc_ps_apply_deep_park_idle "${QSC_PS_MODE_WAS}"
+	else
+		qsc_ps_apply_day_park_idle
+	fi
 	return 0
 }
 
-# 若本应从驻停退出，先滞回一段时间（默认=screen_off_enter_sec），避免亮灭闪一下就结算总结/拉 worker
-qsc_ps_policy_hold_park_exit() {
-	local now="${QSC_PS_NOW:-0}" need="${QSC_PS_SCREEN_OFF_ENTER:-90}" since
-	case "$need" in ""|*[!0-9]*) need=90 ;; esac
-	[ "$need" -lt 30 ] 2>/dev/null && need=30
-	since="${QSC_PS_PARK_EXIT_SINCE:-0}"
-	if [ "$since" -le 0 ] 2>/dev/null; then
-		QSC_PS_PARK_EXIT_SINCE="$now"
+# ExitConfirm：离开深度驻停需连续 2 次全量探测都非深档（不跟亮屏即时退）
+# cand=候选 MODE；若拦截则改写 QSC_PS_MODE 并 return 0
+qsc_ps_policy_exit_confirm() {
+	local cand="$1" was="${QSC_PS_MODE_WAS:-}"
+	case "$was" in
+		deep|screen_off) ;;
+		*)
+			QSC_PS_EXIT_HITS=0
+			return 1
+			;;
+	esac
+	case "$cand" in
+		deep|screen_off)
+			QSC_PS_EXIT_HITS=0
+			return 1
+			;;
+	esac
+	QSC_PS_EXIT_HITS=$((${QSC_PS_EXIT_HITS:-0} + 1))
+	if [ "${QSC_PS_EXIT_HITS:-0}" -lt 2 ] 2>/dev/null; then
+		qsc_ps_apply_deep_park_idle "$was"
 		return 0
 	fi
-	if [ "$now" -gt 0 ] 2>/dev/null &&
-		[ "$((now - since))" -ge "$need" ] 2>/dev/null; then
-		return 1
-	fi
-	return 0
+	QSC_PS_EXIT_HITS=0
+	return 1
 }
 
 qsc_ps_policy_refresh() {
-	local plugged=0 now="${QSC_PS_NOW:-0}"
+	local plugged=0 now="${QSC_PS_NOW:-0}" cand=
 
 	QSC_PS_MODE=active
 	QSC_PS_DESC_FORCE_STATIC=0
@@ -536,31 +646,16 @@ qsc_ps_policy_refresh() {
 		plugged=1
 	fi
 
-	# 未插电深睡粘滞：不读亮度，直接再睡
-	# 允许残留 power_switch（拔线保留迟滞）：未插电不应卡在 maintain
-	if [ "$plugged" != "1" ] &&
-		type qsc_ps_policy_try_deep_sticky >/dev/null 2>&1 &&
-		qsc_ps_policy_try_deep_sticky; then
-		QSC_PS_DAY_STICKY_N=0
+	# 未插电 DeferProbe：不读亮度，直接再睡（拔线迟滞未插电也不卡 maintain）
+	if [ "$plugged" != "1" ] && qsc_ps_policy_try_defer_probe; then
+		qsc_ps_policy_edge_log
 		return 0
 	fi
-	QSC_PS_DEEP_STICKY_N=0
-	# 亮屏日用驻停粘滞（动态简介仍可用：管理器 enter 事件叫醒）
-	if [ "$plugged" != "1" ] &&
-		type qsc_ps_policy_try_day_sticky >/dev/null 2>&1 &&
-		qsc_ps_policy_try_day_sticky; then
-		return 0
-	fi
-	QSC_PS_DAY_STICKY_N=0
+	QSC_PS_DEFER_N=0
 
-	# 先刷新场景，再分支（停充维持也要息屏信息）
 	qsc_ps_policy_scene
 
-	# 仅「仍插电 + 停充标记」才走 maintain；未插电有标记：
-	# - unplug_restore=1：禁止带着停充标记进 DeepPark（短间隔，交给 switch_eval 防抖 /
-	#   lean 管家去还原）。切勿在本函数里直接还原——qsc_switch 末尾 next_sleep→idle_secs
-	#   会进到这里，停充后 online=0 的首轮也会误清 power_switch（壳层回归）。
-	# - unplug_restore=0：保留迟滞，可走下方 park/deep
+	# 仍插电 + 停充标记 → maintain
 	if [ "$plugged" = "1" ] &&
 		[ -f "$DATADIR/power_switch" ] && [ ! -f "$MODULE_OFF_FLAG" ]; then
 		QSC_PS_MODE=maintain
@@ -568,10 +663,12 @@ qsc_ps_policy_refresh() {
 		if [ "${QSC_PS_SCREEN_OFF:-0}" = "1" ] || [ "${QSC_PS_DEEP:-0}" = "1" ]; then
 			QSC_PS_DESC_FORCE_STATIC=1
 		fi
+		qsc_ps_sleep_plan_sync
 		qsc_ps_policy_edge_log
 		return 0
 	fi
 
+	# 未插电待拔线还原：短 park，抑制深度驻停
 	if [ "$plugged" != "1" ] && [ ! -f "$MODULE_OFF_FLAG" ] &&
 		type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
 		qsc_unplug_restore_enabled; then
@@ -587,7 +684,12 @@ qsc_ps_policy_refresh() {
 			QSC_PS_IDLE_EFF="$(qsc_clamp_int "${QSC_PS_IDLE:-30}" 5 120 30)"
 			QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
 			QSC_PS_DESC_FORCE_STATIC=1
-			qsc_ps_dbg ps_restore debug "待拔线还原，抑制 DeepPark idle=${QSC_PS_IDLE_EFF}"
+			QSC_PS_TIER=restore
+			QSC_PS_WAKE_MASK=plug,viewer
+			QSC_PS_LEAN_OK=0
+			QSC_PS_DESC_POLICY=static
+			QSC_PS_PROBE_SCREEN=0
+			qsc_ps_dbg ps_restore debug "待拔线还原，抑制深度驻停 idle=${QSC_PS_IDLE_EFF}"
 			qsc_ps_policy_edge_log
 			return 0
 		fi
@@ -595,122 +697,49 @@ qsc_ps_policy_refresh() {
 
 	if [ "$plugged" = "1" ]; then
 		QSC_PS_MODE=plugged
-		QSC_PS_PARK_EXIT_SINCE=0
-		QSC_PS_DEEP_EXIT_HITS=0
+		QSC_PS_EXIT_HITS=0
+		qsc_ps_sleep_plan_sync
 		qsc_ps_policy_edge_log
 		return 0
 	fi
 
-	QSC_PS_MODE=park
+	# 未插电候选档：夜间/长息屏→深度满档；短息屏够 enter→浅档；否则日用驻停
+	cand=park
 	if [ "${QSC_PS_DEEP:-0}" = "1" ]; then
-		QSC_PS_MODE=deep
-		QSC_PS_IDLE_EFF="${QSC_PS_DEEP_IDLE:-3600}"
-		QSC_PS_FULL_MAX_GAP="${QSC_PS_DEEP_FULL_GAP:-7200}"
-		QSC_PS_HB_SEC="$(qsc_clamp_int "${QSC_PS_HB_SEC:-600}" 180 3600 600)"
-		QSC_PS_DESC_FORCE_STATIC=1
-		QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
-		QSC_PS_LAST_PARK_SEC="$QSC_PS_IDLE_EFF"
-		QSC_PS_PARK_EXIT_SINCE=0
-		QSC_PS_DEEP_EXIT_HITS=0
-		qsc_ps_policy_edge_log
-		return 0
-	fi
-
-	# 曾在深睡：单次探测非 deep 不够，连续 2 次才允许退出（防亮度闪一下）
-	case "${QSC_PS_MODE_WAS:-}" in
-		deep)
-			QSC_PS_DEEP_EXIT_HITS=$((${QSC_PS_DEEP_EXIT_HITS:-0} + 1))
-			if [ "${QSC_PS_DEEP_EXIT_HITS:-0}" -lt 2 ] 2>/dev/null; then
-				QSC_PS_MODE=deep
-				QSC_PS_DEEP=1
-				QSC_PS_SCREEN_OFF=1
-				QSC_PS_DESC_FORCE_STATIC=1
-				QSC_PS_IDLE_EFF="${QSC_PS_DEEP_IDLE:-3600}"
-				QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
-				QSC_PS_LAST_PARK_SEC="$QSC_PS_IDLE_EFF"
-				qsc_ps_policy_edge_log
-				return 0
-			fi
-			;;
-		*)
-			QSC_PS_DEEP_EXIT_HITS=0
-			;;
-	esac
-
-	# 息屏加强：须连续息屏满 screen_off_enter_sec（默认 90s）才切 MODE，
-	# 避免口袋亮灭立刻进出；深睡仍按 deep_after_sec（默认 600s）另计。
-	if [ "${QSC_PS_SCREEN_OFF:-0}" = "1" ]; then
+		cand=deep
+	elif [ "${QSC_PS_SCREEN_OFF:-0}" = "1" ]; then
 		_enter="${QSC_PS_SCREEN_OFF_ENTER:-90}"
 		_since="${QSC_PS_SCREEN_OFF_SINCE:-0}"
 		case "$_enter" in ""|*[!0-9]*) _enter=90 ;; esac
 		if [ "$now" -gt 0 ] 2>/dev/null &&
 			[ "$_since" -gt 0 ] 2>/dev/null &&
 			[ "$((now - _since))" -ge "$_enter" ] 2>/dev/null; then
-			QSC_PS_MODE=screen_off
-			QSC_PS_IDLE_EFF="$QSC_PS_IDLE"
-			qsc_ps_native_ready 2>/dev/null &&
-				[ "${QSC_PS_IDLE_NATIVE:-0}" -gt "$QSC_PS_IDLE_EFF" ] 2>/dev/null &&
-				QSC_PS_IDLE_EFF="$QSC_PS_IDLE_NATIVE"
-			# 息屏加强：native idle ×1.5，上限跟 idle_native 钳位对齐（7200）
-			QSC_PS_IDLE_EFF=$((QSC_PS_IDLE_EFF + QSC_PS_IDLE_EFF / 2))
-			[ "$QSC_PS_IDLE_EFF" -gt 7200 ] 2>/dev/null && QSC_PS_IDLE_EFF=7200
-			QSC_PS_DESC_FORCE_STATIC=1
-			QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
-			QSC_PS_LAST_PARK_SEC="$QSC_PS_IDLE_EFF"
-			QSC_PS_PARK_EXIT_SINCE=0
-			qsc_ps_policy_edge_log
-			return 0
+			cand=screen_off
 		fi
 	fi
 
-	# 将离开息屏加强/深睡：滞回，避免短暂误判亮屏就结算总结
-	# idle 仍可按驻停拉长；真亮屏时放开简介，避免打开管理器还卡静态约 90s
-	case "${QSC_PS_MODE_WAS:-}" in
-		deep|screen_off)
-			if qsc_ps_policy_hold_park_exit; then
-				QSC_PS_MODE="${QSC_PS_MODE_WAS}"
-				if [ "$QSC_PS_MODE" = "deep" ]; then
-					QSC_PS_IDLE_EFF="${QSC_PS_DEEP_IDLE:-3600}"
-				else
-					QSC_PS_IDLE_EFF="$QSC_PS_IDLE"
-					qsc_ps_native_ready 2>/dev/null &&
-						[ "${QSC_PS_IDLE_NATIVE:-0}" -gt "$QSC_PS_IDLE_EFF" ] 2>/dev/null &&
-						QSC_PS_IDLE_EFF="$QSC_PS_IDLE_NATIVE"
-					QSC_PS_IDLE_EFF=$((QSC_PS_IDLE_EFF + QSC_PS_IDLE_EFF / 2))
-					[ "$QSC_PS_IDLE_EFF" -gt 7200 ] 2>/dev/null && QSC_PS_IDLE_EFF=7200
-				fi
-				QSC_PS_WAIT_FALLBACK="$QSC_PS_IDLE_EFF"
-				QSC_PS_LAST_PARK_SEC="$QSC_PS_IDLE_EFF"
-				QSC_PS_SCREEN_CACHE_AT=0
-				if type qsc_ps_screen_is_off >/dev/null 2>&1 && ! qsc_ps_screen_is_off; then
-					QSC_PS_DESC_FORCE_STATIC=0
-					QSC_PS_SCREEN_OFF=0
-					QSC_PS_DEEP=0
-					if type qsc_ps_desc_worker_wanted >/dev/null 2>&1 &&
-						qsc_ps_desc_worker_wanted; then
-						type qsc_start_description_worker >/dev/null 2>&1 &&
-							qsc_start_description_worker
-					fi
-				else
-					QSC_PS_DESC_FORCE_STATIC=1
-					QSC_PS_SCREEN_OFF=1
-					[ "$QSC_PS_MODE" = "deep" ] && QSC_PS_DEEP=1
-				fi
-				qsc_ps_policy_edge_log
-				return 0
-			fi
-			;;
-	esac
-	QSC_PS_PARK_EXIT_SINCE=0
-	QSC_PS_DEEP_EXIT_HITS=0
+	# ExitConfirm：不因亮屏即时退深度驻停
+	if qsc_ps_policy_exit_confirm "$cand"; then
+		qsc_ps_policy_edge_log
+		return 0
+	fi
 
+	case "$cand" in
+		deep) qsc_ps_apply_deep_park_idle deep ;;
+		screen_off) qsc_ps_apply_deep_park_idle screen_off ;;
+		*) qsc_ps_apply_day_park_idle ;;
+	esac
 	qsc_ps_policy_edge_log
 	return 0
 }
 
 qsc_ps_desc_suppressed() {
+	[ "${QSC_PS_DESC_POLICY:-}" = "static" ] && return 0
 	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 0
 	[ "${QSC_PS_PROFILE:-balanced}" = "aggressive" ] && return 0
+	case "${QSC_PS_TIER:-}" in
+		deep_park) return 0 ;;
+	esac
 	[ "${QSC_PS_DEEP:-0}" = "1" ] && return 0
 	[ "${QSC_PS_SCREEN_OFF:-0}" = "1" ] && [ "${QSC_PS_SCREEN_OFF_SAVER:-0}" = "1" ] && return 0
 	return 1
@@ -723,8 +752,11 @@ qsc_ps_desc_worker_wanted() {
 	type qsc_description_enabled >/dev/null 2>&1 || return 1
 	qsc_description_enabled || return 1
 	[ "${QSC_PS_PROFILE:-balanced}" = "aggressive" ] && return 1
-	# DeepPark v2：强制静态 / 深睡 / 息屏加强绝不启 worker
+	[ "${QSC_PS_DESC_POLICY:-}" = "static" ] && return 1
 	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 1
+	case "${QSC_PS_TIER:-}" in
+		deep_park) return 1 ;;
+	esac
 	case "${QSC_PS_MODE:-}" in
 		deep|screen_off) return 1 ;;
 	esac

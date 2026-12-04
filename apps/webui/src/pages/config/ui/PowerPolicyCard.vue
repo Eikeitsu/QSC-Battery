@@ -44,7 +44,7 @@ const customOpen = computed(() => store.settings.power_profile === "custom");
 <template>
   <SectionHead
     title="省电策略"
-    hint="未插电事件驱动驻停；插拔仍即时响应。模块进程仍有基线功耗，不是绝对零耗电。"
+    hint="未插电事件驱动驻停；进档可参考息屏/夜间，退档不跟亮屏。插拔与打开管理器仍即时响应。非绝对零耗电。"
   />
   <ThemedCard>
     <SwitchCell
@@ -62,17 +62,19 @@ const customOpen = computed(() => store.settings.power_profile === "custom");
         <van-radio name="custom">自定义</van-radio>
       </van-radio-group>
     </div>
-    <p class="hint">均衡深睡约 1h；强力约 2h 兜底、强制静态简介；心跳仅为写盘节流。</p>
+    <p class="hint">
+      均衡深度驻停约 1h；强力约 2h 兜底、强制静态简介；心跳仅为写盘节流。
+    </p>
 
     <SwitchCell
-      title="息屏加强"
-      label="未插电息屏时放大 idle、暂停动态简介"
+      title="深度驻停·浅档"
+      label="连续息屏后放大 idle、静态简介（不因亮屏退出）"
       :model-value="store.settings.screen_off_saver !== '0'"
       @update:model-value="(v) => onSwitch('screen_off_saver', v)"
     />
     <SwitchCell
       title="夜间省电"
-      label="命中时段进入深驻停（DeepPark）；支持跨天"
+      label="命中时段直接深度驻停；支持跨天"
       :model-value="store.settings.night_saver === '1'"
       @update:model-value="onNightSaver"
     />
@@ -90,8 +92,8 @@ const customOpen = computed(() => store.settings.power_profile === "custom");
       </ConfigBlock>
     </template>
     <SwitchCell
-      title="深睡"
-      label="息屏持续一段时间或夜间时用更深 idle / 满轮间隔"
+      title="深度驻停·满档"
+      label="息屏持续一段时间或夜间时用更长 idle；退档不跟亮屏"
       :model-value="store.settings.deep_idle_enable !== '0'"
       @update:model-value="(v) => onSwitch('deep_idle_enable', v)"
     />
@@ -106,24 +108,16 @@ const customOpen = computed(() => store.settings.power_profile === "custom");
       <van-field
         v-model="store.settings.deep_after_sec"
         type="digit"
-        label="深睡等待(秒)"
-        placeholder="息屏多久后深睡"
+        label="满档等待(秒)"
+        placeholder="息屏多久后深度驻停满档"
         input-align="right"
         @change="persist"
       />
       <van-field
         v-model="store.settings.deep_idle_sec"
         type="digit"
-        label="深睡 idle(秒)"
+        label="深度驻停 idle(秒)"
         placeholder="60–14400"
-        input-align="right"
-        @change="persist"
-      />
-      <van-field
-        v-model="store.settings.deep_full_gap_sec"
-        type="digit"
-        label="深睡满轮间隔"
-        placeholder="秒"
         input-align="right"
         @change="persist"
       />
@@ -193,7 +187,8 @@ const customOpen = computed(() => store.settings.power_profile === "custom");
     </van-collapse>
 
     <p class="hint">
-      有 Rust 守护时未插电靠插拔 uevent 唤醒；无守护时最长延迟约等于未插电/深睡 idle。
+      有 Rust 守护时未插电靠插拔与打开管理器唤醒；无守护时最长延迟约等于日用/深度驻停
+      idle。深度驻停不因亮屏退出。
     </p>
   </ThemedCard>
 </template>

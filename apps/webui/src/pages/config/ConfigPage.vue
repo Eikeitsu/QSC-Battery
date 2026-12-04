@@ -16,7 +16,7 @@ const navItems = [
   {
     name: SubRouteName.ConfigPower,
     title: "省电策略",
-    label: "档位、息屏/夜间/深睡、未插电驻停",
+    label: "档位、日用/深度驻停、夜间、未插电驻停",
   },
   {
     name: SubRouteName.ConfigSwitches,

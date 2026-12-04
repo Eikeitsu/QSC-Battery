@@ -79,7 +79,7 @@ internal fun ConfigAdvancedSections(
             },
         )
         ChargeDivider()
-        ChargeToggleRow("息屏加强", v("screen_off_saver") != "0") {
+        ChargeToggleRow("深度驻停·浅档", v("screen_off_saver") != "0") {
             setLocal("screen_off_saver", if (it) "1" else "0")
         }
         ChargeToggleRow("夜间省电", v("night_saver") == "1") {
@@ -97,7 +97,7 @@ internal fun ConfigAdvancedSections(
                 onClick = { onEditNightSchedules() },
             )
         }
-        ChargeToggleRow("深睡", v("deep_idle_enable") != "0") {
+        ChargeToggleRow("深度驻停·满档", v("deep_idle_enable") != "0") {
             setLocal("deep_idle_enable", if (it) "1" else "0")
         }
         ChargeToggleRow(
@@ -116,8 +116,8 @@ internal fun ConfigAdvancedSections(
             Triple("近阈值间隔", "loop_interval_sec", "秒"),
             Triple("维持间隔", "loop_interval_maintain_sec", "秒"),
             Triple("近窗口", "loop_interval_near_window", "%"),
-            Triple("深睡等待", "deep_after_sec", "秒"),
-            Triple("深睡 idle", "deep_idle_sec", "秒(可达小时)"),
+            Triple("满档等待", "deep_after_sec", "秒"),
+            Triple("深度驻停 idle", "deep_idle_sec", "秒(可达小时)"),
             Triple("心跳写盘节流", "heartbeat_sec", "秒"),
         ).forEach { (title, key, unit) ->
             ChargeListRow(
@@ -129,7 +129,7 @@ internal fun ConfigAdvancedSections(
             )
         }
         Text(
-            text = "未插电由插拔事件唤醒；无守护时延迟约等于未插电/深睡 idle。非绝对零耗电。",
+            text = "进档可参考息屏/夜间；退档不跟亮屏。叫醒=插拔与打开管理器。非绝对零耗电。",
             style = ChargeTheme.typography.caption,
             color = ChargeTheme.colors.muted,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

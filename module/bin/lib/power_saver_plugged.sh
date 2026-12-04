@@ -616,5 +616,5 @@ qsc_ps_plugged_scan() {
 }
 
 # 未插电且无停充维持时可跳过整轮；简介由 worker/XP，不再靠 FULL_MAX_GAP 强行满轮。
-# （变量仍保留，深睡路径可能写入，仅作兼容/诊断。）
+# 变量仅兼容旧诊断/脚本，策略路径已不读。
 QSC_PS_FULL_MAX_GAP=1800

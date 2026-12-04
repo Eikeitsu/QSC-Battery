@@ -153,50 +153,71 @@ qsc_ps_native_exec() {
 qsc_ps_native_wait() {
 	local secs="$1" floor="$2" rc error_file wake_args=""
 	error_file="$DATADIR/qscd_wait_error.$$"
-	# Rust wake-file：有 XP 时挂事实总线；无 XP 文件不更新，无假醒。
-	# 驻停：挂插拔 +（动态简介开时）管理器 viewer；不挂 screen/doze，保住过夜 Doze。
-	_parked=0
-	case "${QSC_PS_MODE:-}" in deep|screen_off) _parked=1 ;; esac
-	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && _parked=1
+	# Rust wake-file：只消费 SleepPlan 的 WAKE_MASK（无 plan 时兜底：plug + 条件 viewer）
 	if type qsc_native_has >/dev/null 2>&1 && qsc_native_has wake-file &&
 		[ -d /data/system ]; then
-		if type qsc_xp_ensure_bus >/dev/null 2>&1; then
-			qsc_xp_ensure_bus /data/system/qsc_xp_plug || true
+		_mask="${QSC_PS_WAKE_MASK:-}"
+		if [ -z "$_mask" ]; then
+			_mask=plug
+			case "${QSC_PS_MODE:-}" in
+				deep|screen_off) ;;
+				*)
+					[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] ||
+						_mask="plug,viewer,screen,doze"
+					;;
+			esac
+			if type qsc_description_enabled >/dev/null 2>&1 &&
+				qsc_description_enabled &&
+				[ "${QSC_PS_PROFILE:-balanced}" != "aggressive" ]; then
+				case ",$_mask," in
+					*,viewer,*) ;;
+					*) _mask="$_mask,viewer" ;;
+				esac
+			fi
 		fi
-		# 插拔事实：驻停也挂，加快充电响应（与 uevent 互补；无 XP 则静默）
-		wake_args="--wake-file /data/system/qsc_xp_plug"
-		# 管理器门：深睡/息屏加强也挂 viewer，打开 Finasu/Magisk 能即时刷简介；
-		# 亮灭屏仍不挂，避免口袋亮一下打穿 Doze。
-		if [ "${QSC_PS_PROFILE:-balanced}" != "aggressive" ] &&
-			type qsc_description_enabled >/dev/null 2>&1 &&
-			qsc_description_enabled; then
+		QSC_PS_WAKE_MASK="$_mask"
+		_wm_has() {
+			case ",${QSC_PS_WAKE_MASK:-}," in *",$1,"*) return 0 ;; esac
+			return 1
+		}
+		if _wm_has plug; then
+			type qsc_xp_ensure_bus >/dev/null 2>&1 &&
+				qsc_xp_ensure_bus /data/system/qsc_xp_plug || true
+			wake_args="--wake-file /data/system/qsc_xp_plug"
+		fi
+		if _wm_has viewer; then
 			type qsc_xp_ensure_bus >/dev/null 2>&1 &&
 				qsc_xp_ensure_bus /data/system/qsc_xp_viewer || true
 			wake_args="$wake_args --wake-file /data/system/qsc_xp_viewer"
 		fi
-		if [ "$_parked" != "1" ] &&
-			[ "${QSC_PS_PROFILE:-balanced}" != "aggressive" ]; then
-			type qsc_xp_ensure_bus >/dev/null 2>&1 && {
+		if _wm_has screen; then
+			type qsc_xp_ensure_bus >/dev/null 2>&1 &&
 				qsc_xp_ensure_bus /data/system/qsc_xp_screen || true
-				qsc_xp_ensure_bus /data/system/qsc_xp_doze || true
-			}
 			wake_args="$wake_args --wake-file /data/system/qsc_xp_screen"
-			wake_args="$wake_args --wake-file /data/system/qsc_xp_doze"
-			# 广播边沿：仅用户开启 want_bcast 时挂接
-			if [ -f /data/system/qsc_xp_want_bcast ]; then
-				type qsc_xp_ensure_bus >/dev/null 2>&1 &&
-					qsc_xp_ensure_bus /data/system/qsc_xp_bcast || true
-				wake_args="$wake_args --wake-file /data/system/qsc_xp_bcast"
-			fi
-			# 游戏/停充：前台边沿叫醒限流评估
-			if [ -f /data/system/qsc_xp_fg_policy ] &&
-				{ grep -q '^game=1' /data/system/qsc_xp_fg_policy 2>/dev/null ||
-					grep -q '^app_stop=1' /data/system/qsc_xp_fg_policy 2>/dev/null; }; then
-				type qsc_xp_ensure_bus >/dev/null 2>&1 &&
-					qsc_xp_ensure_bus /data/system/qsc_xp_fg_edge || true
-				wake_args="$wake_args --wake-file /data/system/qsc_xp_fg_edge"
-			fi
 		fi
+		if _wm_has doze; then
+			type qsc_xp_ensure_bus >/dev/null 2>&1 &&
+				qsc_xp_ensure_bus /data/system/qsc_xp_doze || true
+			wake_args="$wake_args --wake-file /data/system/qsc_xp_doze"
+		fi
+		# 广播 / 前台边沿：非深度驻停且用户开了策略时挂
+		case "${QSC_PS_TIER:-}" in
+			deep_park) ;;
+			*)
+				if [ -f /data/system/qsc_xp_want_bcast ]; then
+					type qsc_xp_ensure_bus >/dev/null 2>&1 &&
+						qsc_xp_ensure_bus /data/system/qsc_xp_bcast || true
+					wake_args="$wake_args --wake-file /data/system/qsc_xp_bcast"
+				fi
+				if [ -f /data/system/qsc_xp_fg_policy ] &&
+					{ grep -q '^game=1' /data/system/qsc_xp_fg_policy 2>/dev/null ||
+						grep -q '^app_stop=1' /data/system/qsc_xp_fg_policy 2>/dev/null; }; then
+					type qsc_xp_ensure_bus >/dev/null 2>&1 &&
+						qsc_xp_ensure_bus /data/system/qsc_xp_fg_edge || true
+					wake_args="$wake_args --wake-file /data/system/qsc_xp_fg_edge"
+				fi
+				;;
+		esac
 	fi
 	qsc_dbg "qscd wait 进入 secs=$secs floor=$floor watch=$([ -x "$BINDIR/qscd" ] && qsc_ps_watch_supported && echo 1 || echo 0) switch=$([ -f "$DATADIR/power_switch" ] && echo 1 || echo 0)"
 	if qsc_ps_watch_supported; then
@@ -233,6 +254,9 @@ qsc_ps_native_wait() {
 			type qsc_ps_xp_event_ok >/dev/null 2>&1 && qsc_ps_xp_event_ok && _xp_edge=1
 			_park_seg=$secs
 			_do_park_seg=0
+			case "${QSC_PS_TIER:-}" in
+				deep_park) _do_park_seg=1 ;;
+			esac
 			case "${QSC_PS_MODE:-}" in
 				deep|screen_off) _do_park_seg=1 ;;
 			esac
@@ -557,6 +581,9 @@ qsc_ps_wait_race_viewer() {
 qsc_ps_fallback_sleep() {
 	local secs="${1:-3}" left chunk=3 _xp=0 _park=0
 	case "$secs" in ""|*[!0-9]*) secs=3 ;; esac
+	case "${QSC_PS_TIER:-}" in
+		deep_park) _park=1 ;;
+	esac
 	case "${QSC_PS_MODE:-}" in
 		deep|screen_off) _park=1 ;;
 	esac
@@ -641,14 +668,18 @@ qsc_ps_fallback_sleep() {
 	done
 }
 
-# 息屏驻停中：过夜靠 qscd（已挂 plug+viewer）；勿再挂 shell inotify 竞速/短片睡
+# 深度驻停中：过夜靠 qscd（已挂 plug+viewer）；勿再挂 shell inotify 竞速/短片睡
 qsc_ps_wait_parked_screen_off() {
 	type qsc_ps_screen_is_off >/dev/null 2>&1 || return 1
 	qsc_ps_screen_is_off || return 1
+	case "${QSC_PS_TIER:-}" in
+		deep_park) return 0 ;;
+	esac
 	case "${QSC_PS_MODE:-}" in
 		deep|screen_off) return 0 ;;
 	esac
 	[ "${QSC_PS_PARK_ACTIVE:-0}" = "1" ] && return 0
+	[ "${QSC_PS_DESC_POLICY:-}" = "static" ] && return 0
 	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 0
 	[ "${QSC_PS_DEEP:-0}" = "1" ] && return 0
 	return 1

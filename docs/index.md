@@ -20,7 +20,7 @@ features:
   - title: 电流控制
     details: 安装时可选。模拟旁路、硬件旁路节点、慢充、温控阶梯限流与游戏限流，默认关闭。
   - title: 分级省电
-    details: 未插电快路径 + qscd 事件睡；息屏加强 / 深睡 / 可选夜间；简介按需刷新。
+    details: 未插电快路径 + qscd 事件睡；日用/深度驻停 / 可选夜间（退档不跟亮屏）；简介按需刷新。
   - title: WebUI · APP · CLI
     details: 模块内 WebUI、Compose 伴侣 APP、qsc 命令行（含 stats / diagnostic）。
 ---

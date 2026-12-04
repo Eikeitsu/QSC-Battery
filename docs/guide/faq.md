@@ -67,21 +67,21 @@ WebUI「我的 → 机型节点社区分享」可导入或分享预设。注意�
 
 ### 待机掉得很快？模块在干嘛？ {#standby}
 
-**DeepPark v2**（当前默认）：未插电 + 息屏/夜间时，主循环只做 **插拔/conf 边沿** 才醒；深睡超时约 **1h（均衡）/ 2h（强力）**；**不再**有每几分钟必醒的心跳子进程。
+**待机驻停**（当前默认）：未插电时主循环以 **插拔 / 管理器 viewer / conf** 边沿叫醒；深度驻停超时约 **1h（均衡）/ 2h（强力）**。进档可参考息屏与夜间；**退档不跟亮屏**（避免通知/口袋亮灭打穿 Doze）。**不再**有每几分钟必醒的心跳子进程。
 
 **未插电时模块主要在干什么：**
 
 1. **主服务 + qscd**：`watch` 阻塞等插拔（或超长超时兜底）；心跳仅在醒来时**节流写盘**
-2. **动态简介（可保持开启）**：息屏/深睡写静态；亮屏无人看几乎不写盘；打开管理器仍即时刷。有 XP 时无第二进程；无 XP 才低频 dumpsys 探测
-3. **息屏探测**：深睡粘滞时多数轮次不读亮度 sysfs
-4. **XP**：仅前台/亮灭屏写小文件
+2. **动态简介（可保持开启）**：深度驻停写静态；日用无人看几乎不写盘；打开管理器仍即时刷。有 XP 时无第二进程；无 XP 才低频 dumpsys 探测
+3. **息屏探测**：深度驻停 DeferProbe 多数轮次不读亮度 sysfs
+4. **XP**：插拔/管理器边沿写小文件；深度驻停**不挂**亮灭屏唤醒
 
-**如何确认 DeepPark 在干活：**
+**如何确认驻停在干活：**
 
 1. `ps -A | grep -E 'heartbeat|qsc'`：不应再有独立 heartbeat 循环 shell
 2. `touch /data/adb/modules/QSC_Battery/data/diagnostic_on`，过一阵看 `data/service_power_stats`：
    - `last_park_sec` 应为小时级（如 3600）
-   - `park_wakes_total` 一夜应是个位数～十余次（主要是超时），不是上百
+   - `park_wakes_total` 一夜应是个位数～十余次（主要是插拔/超时），不是上百，也**不应**因亮屏刷屏
    - `heartbeat_writes` 远少于旧版「每 180s 一次」
 3. 测完删掉 `diagnostic_on`
 
@@ -100,7 +100,7 @@ WebUI「我的 → 机型节点社区分享」可导入或分享预设。注意�
 
 **插电停充过夜**：默认只在部分机型、且息屏/夜间才短暂持锁，亮屏会放开，避免白天一直挡休眠。
 
-**管理器里电量数字比真机慢**：正常。没人打开 Magisk/KSU 等列表时几乎不刷简介电量；打开后应对齐。若已启用 LSPosed（作用域 `system`）并重启过，进出管理器应接近即时；否则最多约数十秒（dumpsys 降级）。
+**管理器里电量数字比真机慢**：正常。没人打开 Magisk/KSU 等列表时几乎不刷简介电量；打开后应对齐（深度驻停下亦然）。若已启用 LSPosed（作用域 `system`）并重启过，进出管理器应接近即时；否则最多约数十秒（dumpsys 降级）。
 
 ### 想自己确认「省电有没有在干活」？
 
@@ -113,9 +113,9 @@ WebUI「我的 → 机型节点社区分享」可导入或分享预设。注意�
 /data/adb/qsc/bin/qsc diagnostic off
 ```
 
-日志里也可看到「进入/退出息屏·夜间·深睡」和退出时的唤醒总结。看 `data/service_power_stats` 时重点对照 `park_wakes_total`、`last_park_sec`、`heartbeat_writes`。更细说明见 [CLI](/guide/cli) 与 [配置 · 省电](/guide/config#powerconf省电)。
+日志里也可看到「进入/退出日用·夜间·深度驻停」和退出时的唤醒总结。看 `data/service_power_stats` 时重点对照 `park_wakes_total`、`last_park_sec`、`heartbeat_writes`。更细说明见 [CLI](/guide/cli) 与 [配置 · 省电](/guide/config#powerconf省电)。
 
-**注意**：DeepPark v2 的 2h 超时需要带新上限的 **Rust qscd**（`WAIT_MAX_CAP=14400`）。若仍是旧二进制，超时会被钳在 3600s，壳侧逻辑仍正确，只是强力档兜底达不到 2h。
+**注意**：强力档约 2h 超时需要带新上限的 **Rust qscd**（`WAIT_MAX_CAP=14400`）。若仍是旧二进制，超时会被钳在 3600s，壳侧逻辑仍正确，只是强力档兜底达不到 2h。
 
 ---
 

@@ -76,39 +76,40 @@
 未插电为**事件驱动驻停**（qscd 阻塞在插拔 uevent），不是杀进程，也不是绝对「零耗电」。
 主循环在确认未插电后进入 **lean**：再醒时几乎只 wait；简介/XP 管家仅在拔电首轮或配置变更时跑。
 配置按文件 mtime 哨兵加载（未变不重读）；App/WebUI 保存会 bump `data/conf_reload_req`（手改 conf 靠 mtime 即可）。
-进深睡后会**粘滞**数轮（少读亮度）；进入息屏加强/深睡会停简介 worker。未插电不再定时强制满轮 `qsc_switch`。
+
+**待机驻停模型**：进档可参考息屏与夜间；**退档与叫醒不跟亮屏**。深度驻停期间多数轮次不读亮度（DeferProbe）；离开深度档需超时后全量探测并经 ExitConfirm。打开管理器靠 viewer 门即时刷简介。未插电不再定时强制满轮 `qsc_switch`。
 
 未插电时大致时间线（默认均衡档）：
 
-1. **亮屏日用**：快路径跳过满轮 + qscd 长睡（兜底约 600s）
-2. **连续息屏 ≥ `screen_off_enter_sec`（默认 90s）** → 息屏加强（放大 idle、停动态简介）
-3. **再连续息屏 ≥ `deep_after_sec`（默认 600s）** → 深睡（兜底约 900s）
-4. **开启夜间且命中时段** → 直接按深睡参数（不要求先满 10 分钟息屏）
+1. **日用驻停**（亮屏或短息屏）：快路径 + qscd 长睡（兜底约 `loop_interval_idle_native_sec`，默认 1800s）
+2. **连续息屏 ≥ `screen_off_enter_sec`（默认 90s）** → 深度驻停浅档（放大 idle、静态简介）
+3. **再连续息屏 ≥ `deep_after_sec`（默认 600s）** → 深度驻停满档（兜底约 `deep_idle_sec`，默认 **3600s**；强力档约 **7200s**）
+4. **开启夜间且命中时段** → 直接深度驻停满档（不要求先满 10 分钟息屏）
 
-亮灭闪动：不足约 90s 不会进息屏加强；过短驻停也不写 INFO 总结。
+亮灭闪动：不足约 90s 不会进深度驻停浅档；过短驻停也不写 INFO 总结。**亮屏不会立刻退出深度驻停**。
 
 | 键                              | 默认        | 含义                                                                                          |
 | ------------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
 | `power_saver`                   | 1           | 省电总开关                                                                                    |
 | `power_profile`                 | balanced    | `balanced` / `aggressive` / `custom`                                                          |
-| `screen_off_saver`              | 1           | 息屏加强                                                                                      |
-| `screen_off_enter_sec`          | 90          | 连续息屏多久才进息屏加强；`0`=立刻                                                            |
-| `night_saver`                   | 1           | 夜间省电（DeepPark v2 默认开）                                                                |
+| `screen_off_saver`              | 1           | 深度驻停浅档（连续息屏后放大 idle）                                                           |
+| `screen_off_enter_sec`          | 90          | 连续息屏多久才进深度驻停浅档；`0`=立刻                                                        |
+| `night_saver`                   | 1           | 夜间省电（默认开）                                                                            |
 | `night_schedule`                | 23:00-07:00 | 多行 `HH:MM-HH:MM`；**支持跨天**；`night_saver=0` 时不生效                                    |
-| `deep_idle_enable`              | 1           | 深睡（息屏持续或夜间）                                                                        |
-| `deep_after_sec`                | 600         | 息屏多久后深睡                                                                                |
-| `deep_idle_sec`                 | 3600        | 深睡未插电兜底秒数（DeepPark v2，小时级；插拔与打开管理器仍可即时醒）                         |
-| `deep_full_gap_sec`             | 7200        | 深睡强制满轮间隔                                                                              |
+| `deep_idle_enable`              | 1           | 深度驻停满档（息屏持续或夜间）                                                                |
+| `deep_after_sec`                | 600         | 息屏多久后进深度驻停满档                                                                      |
+| `deep_idle_sec`                 | 3600        | 深度驻停满档兜底秒数（小时级；插拔与打开管理器仍可即时醒）                                    |
+| `deep_full_gap_sec`             | 7200        | **兼容占位**；未插电已不按此强制满轮                                                          |
 | `heartbeat_sec`                 | 600         | 心跳写盘**最小间隔**（节流；不再后台闹钟写盘）                                                |
 | `loop_interval_idle_sec`        | 90          | 无守护时未插电轻量间隔                                                                        |
-| `loop_interval_idle_native_sec` | 1800        | 有 qscd 时未插电超时兜底（DeepPark v2）                                                       |
-| `loop_interval_*`               | 见模板      | 自定义档可调；插电近阈值不受 DeepPark 放松                                                    |
+| `loop_interval_idle_native_sec` | 1800        | 有 qscd 时日用驻停超时兜底                                                                    |
+| `loop_interval_*`               | 见模板      | 自定义档可调；插电近阈值不受深度驻停放松                                                      |
 | `native_daemon` / `native_impl` | 1 / rust    | 事件守护                                                                                      |
 | `description_enable`            | 1           | 动态简介                                                                                      |
 | `desc_viewer_pkgs`              | （空）      | 逗号追加管理器包名；Magisk←`requester`，KSU/SukiSU 随机包←`ksud debug package` / `libksud.so` |
 | `stop_hold_wakelock`            | auto        | `auto`=魅族/MCA 仅息屏·夜间持锁；`1`=持续持锁（挡 Doze）                                      |
 
-动态简介默认**按需刷新**：仅当模块管理器在前台时勤刷电量；无人看列表时可不更新电量数字。打开管理器会立即对齐（含 DeepPark/息屏加强：只挂管理器唤醒，不挂亮灭屏，过夜 Doze 仍省）。停充/复充/关模块等状态变化仍会写入。关 `description_enable` 则固定文案并停 worker。
+动态简介默认**按需刷新**：仅当模块管理器在前台时勤刷电量；无人看列表时可不更新电量数字。打开管理器会立即对齐（含深度驻停：只挂管理器唤醒，**不挂亮灭屏**，过夜 Doze 仍省）。停充/复充/关模块等状态变化仍会写入。关 `description_enable` 则固定文案并停 worker。
 
 守护实际版本写在 `data/native_version`（安装/下载时更新，只读状态，不是手改项）。
 

@@ -31,15 +31,15 @@ qsc_ps_can_skip_round() {
 				;;
 		esac
 	fi
-	# 未插电：不再用 FULL_MAX_GAP 强行满轮（简介已由 worker/XP；停充逻辑无事可做）
+	# 未插电：不按 FULL_MAX_GAP/deep_full_gap 强行满轮（简介靠 worker/XP + viewer 门）
 	# 仅当显式要求（QSC_PS_FORCE_FULL=1）才走满轮。
 	[ "${QSC_PS_FORCE_FULL:-0}" = "1" ] && return 1
 	return 0
 }
 
 # 省电路径下的简介刷新。
-# 跳过整轮时 qsc_switch.sh 不会跑，而简介只在满轮里刷新，未插电时最长要等
-# QSC_PS_FULL_MAX_GAP 才动一次，管理器里看着像电量/温度卡住了。
+# 跳过整轮时 qsc_switch.sh 不会跑；未插电靠 viewer 门 / 状态突变刷简介，
+# 不再依赖已废弃的 FULL_MAX_GAP 定时满轮。
 # 优先复用统一电池快照，只有 sysfs 不完整时才走 dumpsys 兜底；仅在显示值变化时
 # 真正改写 module.prop。温度待机时会在两三度间来回抖，只靠「值变了就写」会变成
 # 每 30 秒改一次 prop，所以再压一道最小间隔：省电的关键是别唤醒 CPU、别乱写盘。

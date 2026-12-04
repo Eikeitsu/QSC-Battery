@@ -1,19 +1,27 @@
 #!/system/bin/sh
 # service: one loop iteration (defined as function so `return` replaces sourced `continue`)
 
+# lean idle/maintain 抽出（异常出口注释见该文件）
+. "$LIBDIR/service_loop_lean.sh"
+
 # XP 路径：主服务消费边沿 + 刷简介；停掉遗留 worker。
 # 无 XP：按需启停 dumpsys 降级 worker。
 
-# DeepPark 驻停：强制静态简介、停 worker、清假「在看」标记
-# 例外：管理器 viewer 边沿待消费时不硬清「在看」，留给 ondemand 刷简介（开门）
+# 深度驻停 harden：强制静态简介、停 worker、清假「在看」
+# 例外：管理器 viewer 边沿待消费时不硬清「在看」，留给 ondemand 刷简介
 qsc_service_deeppark_harden() {
-	case "${QSC_PS_MODE:-}" in
-		deep|screen_off) ;;
-		*)
-			[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] || return 0
-			;;
+	_need=0
+	case "${QSC_PS_TIER:-}" in
+		deep_park) _need=1 ;;
 	esac
+	case "${QSC_PS_MODE:-}" in
+		deep|screen_off) _need=1 ;;
+	esac
+	[ "${QSC_PS_DESC_POLICY:-}" = "static" ] && _need=1
+	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && _need=1
+	[ "$_need" = "1" ] || return 0
 	QSC_PS_DESC_FORCE_STATIC=1
+	QSC_PS_DESC_POLICY=static
 	_viewer_door=0
 	if type qsc_manager_viewer_xp_edge_pending >/dev/null 2>&1 &&
 		qsc_manager_viewer_xp_edge_pending; then
@@ -24,7 +32,6 @@ qsc_service_deeppark_harden() {
 	fi
 	type qsc_stop_description_worker >/dev/null 2>&1 &&
 		qsc_stop_description_worker
-	# 驻停禁止 dumpsys 亮屏探测旁路
 	QSC_PS_SCREEN_DUMPSYS=0
 	return 0
 }
@@ -41,7 +48,7 @@ qsc_service_desc_work_needed() {
 			fi
 			;;
 	esac
-	# 管理器门：DeepPark 中也允许消费 viewer enter/leave（打开 Finasu 等即时刷简介）
+	# 管理器门：深度驻停中也允许消费 viewer enter/leave
 	if type qsc_manager_viewer_xp_edge_pending >/dev/null 2>&1 &&
 		qsc_manager_viewer_xp_edge_pending; then
 		return 0
@@ -50,10 +57,14 @@ qsc_service_desc_work_needed() {
 		qsc_desc_viewing_active; then
 		return 0
 	fi
-	# DeepPark / 强制静态：无管理器边沿则不跑简介
+	# 深度驻停 / 强制静态：无管理器边沿则不跑简介
+	case "${QSC_PS_TIER:-}" in
+		deep_park) return 1 ;;
+	esac
 	case "${QSC_PS_MODE:-}" in
 		deep|screen_off) return 1 ;;
 	esac
+	[ "${QSC_PS_DESC_POLICY:-}" = "static" ] && return 1
 	[ "${QSC_PS_DESC_FORCE_STATIC:-0}" = "1" ] && return 1
 	# 有 XP：仅 pending/观看/遗留 worker
 	if type qsc_fg_xp_ready >/dev/null 2>&1 && qsc_fg_xp_ready; then
@@ -258,87 +269,16 @@ qsc_service_loop_once() {
 			rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 			qsc_runtime_trace "H1" "adapter_power_edge" "$QSC_SERVICE_LOOP_COUNT"
 		fi
-		# —— 未插电 lean 再入：几乎只 wait；配置未变则跳过简介/XP 管家 ——
-		# 未插电 lean：允许残留 power_switch（拔线迟滞），勿因此卡出 DeepPark
-		# 例外：漏判未插电但大电流仍在充 → 退出 lean，避免 DeepPark 整夜满轮0漏停充
-		# 例外2：仍有 power_on /（power_switch 且需拔线还原）→ 禁止再入 lean，否则只记 UNPLUG 不还原节点
-		_lean_block=0
-		if [ "${QSC_SERVICE_LEAN_IDLE:-0}" = "1" ]; then
-			if [ "$_adapter_edge" = "1" ]; then
-				_lean_block=1
-			elif [ -f "$DATADIR/power_on" ]; then
-				_lean_block=1
-			elif [ -f "$DATADIR/power_switch" ] &&
-				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
-				qsc_unplug_restore_enabled; then
-				_lean_block=1
-			elif type qsc_sticky_stop_nodes_present >/dev/null 2>&1 &&
-				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
-				qsc_unplug_restore_enabled &&
-				qsc_sticky_stop_nodes_present; then
-				_lean_block=1
-			fi
-		fi
-		if [ "$_lean_block" = "1" ]; then
+		# —— 未插电 lean 再入：几乎只 wait（异常出口见 service_loop_lean.sh）——
+		if [ "${QSC_SERVICE_LEAN_IDLE:-0}" = "1" ] &&
+			type qsc_service_lean_idle_should_break >/dev/null 2>&1 &&
+			qsc_service_lean_idle_should_break; then
 			QSC_SERVICE_LEAN_IDLE=0
 			qsc_runtime_trace "H1" "lean_break_restore" "$QSC_SERVICE_LOOP_COUNT"
 		fi
-		if [ "${QSC_SERVICE_LEAN_IDLE:-0}" = "1" ] &&
-			[ ! -f "$MODULE_OFF_FLAG" ] &&
-			type qsc_ps_plugged >/dev/null 2>&1 &&
-			! qsc_ps_plugged &&
-			{ ! type qsc_ps_charging_current_live >/dev/null 2>&1 ||
-				! qsc_ps_charging_current_live; }; then
-			qsc_ps_load_conf
-			qsc_ps_now
-			_now="$QSC_PS_NOW"
-			# region agent log
-			qsc_runtime_trace "H1" "loop_lean" "$QSC_SERVICE_LOOP_COUNT:$_now:${QSC_PS_CONF_RELOADED:-0}"
-			# endregion
-			qsc_service_heartbeat
-			# 未插电强制放锁，避免残留 wake_lock 挡系统 Doze
-			type qsc_stop_wakelock_release >/dev/null 2>&1 &&
-				qsc_stop_wakelock_release
-			# 先算 idle/策略，再 harden（深睡粘滞依赖 idle_secs → policy_refresh）
-			if type qsc_ps_idle_secs >/dev/null 2>&1; then
-				qsc_ps_idle_secs
-			else
-				QSC_PS_IDLE_EFF="${QSC_PS_IDLE:-30}"
-			fi
-			type qsc_service_deeppark_harden >/dev/null 2>&1 &&
-				qsc_service_deeppark_harden
-			# 每次 lean 唤醒都做轻量拔线管家（含卡死节点还原）；勿只在改配置时跑
-			qsc_service_unplug_housekeep 0
-			type qsc_service_deeppark_harden >/dev/null 2>&1 &&
-				qsc_service_deeppark_harden
-			# 还原后若仍需满轮（失败重试），退出 lean 走下面完整路径
-			if [ -f "$DATADIR/power_switch" ] &&
-				type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
-				qsc_unplug_restore_enabled; then
-				QSC_SERVICE_LEAN_IDLE=0
-				qsc_runtime_trace "H1" "lean_exit_after_housekeep" "$QSC_SERVICE_LOOP_COUNT"
-			else
-				QSC_PS_LAST_PARK_SEC="${QSC_PS_IDLE_EFF:-30}"
-				QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
-				qsc_ps_wait "${QSC_PS_IDLE_EFF:-30}"
-				# region agent log
-				_wait_rc="$?"
-				qsc_runtime_trace "H1" "wait_exit" "$_wait_rc"
-				# endregion
-				# 等待返回：有边沿/观看才立刻 sync（含 DeepPark 被 viewer 门叫醒）
-				QSC_PS_SCREEN_CACHE_AT=0
-				type qsc_ps_now >/dev/null 2>&1 && qsc_ps_now
-				type qsc_ps_idle_secs >/dev/null 2>&1 && qsc_ps_idle_secs
-				# 仍驻停则 harden；有 viewer 待消费时 harden 不会清「在看」
-				type qsc_service_deeppark_harden >/dev/null 2>&1 &&
-					qsc_service_deeppark_harden
-				if type qsc_service_desc_work_needed >/dev/null 2>&1 &&
-					qsc_service_desc_work_needed &&
-					type qsc_service_desc_ondemand_sync >/dev/null 2>&1; then
-					qsc_service_desc_ondemand_sync
-				fi
-				return 0
-			fi
+		if type qsc_service_lean_idle_step >/dev/null 2>&1 &&
+			qsc_service_lean_idle_step; then
+			return 0
 		fi
 
 		qsc_ps_load_conf
@@ -347,68 +287,9 @@ qsc_service_loop_once() {
 		# region agent log
 		qsc_runtime_trace "H1" "loop_enter" "$QSC_SERVICE_LOOP_COUNT:$_now"
 		# endregion
-		# —— 插电停充 lean 维持（Rust maintain-stable；含 MCA，醒时轻量重申）——
-		_lean_maintain=0
-		if [ "${_adapter_edge:-0}" != "1" ] &&
-			[ -f "$DATADIR/power_switch" ] &&
-			[ ! -f "$MODULE_OFF_FLAG" ] &&
-			type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged &&
-			type qsc_native_has >/dev/null 2>&1 && qsc_native_has maintain-stable &&
-			[ "$(cat "$DATADIR/.qscd_maintain_stable" 2>/dev/null | tr -d ' \r\n')" = "1" ]; then
-			_lean_maintain=1
-		fi
-		if [ "$_lean_maintain" = "1" ]; then
-			# lean 不跑 qsc_switch：必须在此拦截恢复电量，否则会卡停充到拔线
-			_lm_lvl="$(cat "${PSDIR:-/sys/class/power_supply}/battery/capacity" 2>/dev/null | tr -d ' \r\n')"
-			_lm_start="${QSCV_power_start:-}"
-			case "$_lm_start" in ""|*[!0-9]*) _lm_start=30 ;; esac
-			case "$_lm_lvl" in ""|*[!0-9]*) _lm_lvl="" ;; esac
-			if [ -n "$_lm_lvl" ] && [ "$_lm_lvl" -le "$_lm_start" ] 2>/dev/null; then
-				qsc_log info "停充维持：电量${_lm_lvl}≤恢复${_lm_start}，退出 lean 跑满轮"
-				rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
-				qsc_runtime_trace "H1" "lean_maintain_resume" "$QSC_SERVICE_LOOP_COUNT:$_lm_lvl:$_lm_start"
-				_lean_maintain=0
-			elif type qsc_ps_adapter_power_live >/dev/null 2>&1 &&
-				! qsc_ps_adapter_power_live; then
-				# 粘 UCSI 仍报插电但 VBUS 已无：退出 lean，交给拔线/通电边沿
-				type qsc_ps_adapter_power_dump >/dev/null 2>&1 &&
-					qsc_ps_adapter_power_dump "lean_exit" 1
-				qsc_log info "停充维持：无适配器供电（VBUS/MCA），退出 lean"
-				rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
-				QSC_PS_PLUG_CACHE_AT=0
-				_lean_maintain=0
-			fi
-		fi
-		if [ "$_lean_maintain" = "1" ]; then
-			qsc_service_heartbeat
-			type qsc_stop_wakelock_acquire >/dev/null 2>&1 &&
-				qsc_stop_wakelock_acquire || true
-			type qsc_low_batt_guard >/dev/null 2>&1 && qsc_low_batt_guard
-			# MCA：跳过满轮 qsc_switch，但仍按节流窗口轻量重申 handle_state
-			if type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca; then
-				type qsc_maintain_stop_while_plugged >/dev/null 2>&1 &&
-					qsc_maintain_stop_while_plugged || true
-			fi
-			if type qsc_ps_maintain_secs >/dev/null 2>&1; then
-				qsc_ps_maintain_secs
-				_m="${QSC_PS_MAINTAIN_EFF:-${QSC_PS_MAINTAIN:-30}}"
-			else
-				_m="${QSC_PS_MAINTAIN:-30}"
-			fi
-			# lean 已确认稳态：亮屏默认 30s 过勤（debug 会冲掉过夜边沿）；
-			# 抬到息屏档下限。MCA handle 仍 ≥60s 重申；用户更大配置不缩短。
-			if type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca &&
-				! { type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; }; then
-				[ "$_m" -lt 60 ] 2>/dev/null && _m=60
-			else
-				[ "$_m" -lt 90 ] 2>/dev/null && _m=90
-			fi
-			QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
-			QSC_PS_LAST_PARK_SEC="$_m"
-			qsc_runtime_trace "H1" "loop_lean_maintain" "$QSC_SERVICE_LOOP_COUNT:$_m"
-			qsc_ps_wait "$_m"
-			_wait_rc="$?"
-			qsc_runtime_trace "H1" "wait_exit" "$_wait_rc"
+		# —— 插电停充 lean 维持（Rust maintain-stable）——
+		if type qsc_service_lean_maintain_step >/dev/null 2>&1 &&
+			qsc_service_lean_maintain_step; then
 			return 0
 		fi
 		qsc_service_unplug_housekeep 0
