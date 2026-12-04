@@ -1,6 +1,8 @@
 export const LINKS = {
   docs: "https://eikeitsu.github.io/QSC-Battery/",
   repo: "https://github.com/Eikeitsu/QSC-Battery",
+  /** GitHub 结构化缺陷模板（.github/ISSUE_TEMPLATE/bug_report.yml） */
+  bugReport: "https://github.com/Eikeitsu/QSC-Battery/issues/new?template=bug_report.yml",
   origin: "https://github.com/410154425/QuantitativeStopCharging_switch_magisk",
   wxPay:
     "https://payapp.weixin.qq.com/qrpay/order/home2?key=idc_CHNDVI_dHFNbTNZIWMMKIEdzUZtCA--",

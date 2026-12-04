@@ -22,6 +22,7 @@ import {
   submitDeviceReport,
 } from "@/shared/api/deviceReport";
 import { loadDeviceProfileExport } from "@/shared/api/deviceProfile";
+import { LINKS } from "@/shared/config/links";
 
 interface CommunitySharePayload {
   v: 1;
@@ -322,6 +323,24 @@ async function onToggleReportConsent(on: boolean) {
   showSuccessToast(on ? "已同意上报机型资料" : "已关闭自动上报");
 }
 
+async function onFeedbackBug() {
+  try {
+    await showConfirmDialog({
+      title: "反馈缺陷",
+      message:
+        "将打开 GitHub「缺陷报告」模板，填写机型、版本与复现步骤。\n\n若与停充/插拔有关，建议先在「排障」导出日志，开 Issue 时作为附件或网盘链接附上。",
+      confirmButtonText: "打开 GitHub",
+    });
+  } catch {
+    return;
+  }
+  try {
+    await api.openUrl(LINKS.bugReport);
+  } catch (e: unknown) {
+    showToast(String((e as Error)?.message || e || "无法打开链接"));
+  }
+}
+
 async function onSubmitReport(kind: "device-report" | "device-adapt") {
   if (kind === "device-adapt") {
     await refreshPreferred();
@@ -379,7 +398,7 @@ onMounted(async () => {
 <template>
   <SectionHead
     title="机型资料库"
-    hint="适配 → Issue；缺诊断会先单独补跑再上传。测开关建议做、不强求。"
+    hint="适配 / 上报走机器人；缺陷请开 GitHub Issue。测开关建议做、不强求。"
   />
   <ThemedCard>
     <van-cell center title="同意上报机型资料" label="安装/更新与停充正常时可自动上报摘要">
@@ -415,6 +434,12 @@ onMounted(async () => {
         {{ reportBusy ? "上报资料中…" : "上报本机资料" }}
       </van-button>
     </div>
+    <van-cell
+      title="反馈缺陷"
+      label="停充失败、假拔线、崩溃等 → 打开 GitHub 缺陷模板（建议先导出日志）"
+      is-link
+      @click="onFeedbackBug"
+    />
   </ThemedCard>
 
   <SectionHead

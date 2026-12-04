@@ -1,5 +1,7 @@
 package com.qsc.battery.ui.more
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +42,11 @@ import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpRuntime
+import kotlinx.coroutines.launch
+
+/** 与 WebUI LINKS.bugReport、仓库 bug_report.yml 模板保持一致 */
+private const val BUG_REPORT_URL =
+    "https://github.com/Eikeitsu/QSC-Battery/issues/new?template=bug_report.yml"
 
 @Composable
 fun MoreScreen(
@@ -48,12 +57,15 @@ fun MoreScreen(
     onOpenXp: () -> Unit,
     snackbar: SnackbarHostState,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val factory = remember(container) { AppViewModelFactory(container) }
     val vm: MoreViewModel = viewModel(factory = factory)
     val ui by vm.ui.collectAsStateWithLifecycle()
     var tileSheet by remember { mutableStateOf(false) }
     var consentDialog by remember { mutableStateOf(false) }
     var adaptConfirmDialog by remember { mutableStateOf(false) }
+    var bugReportDialog by remember { mutableStateOf(false) }
     var pendingReportKind by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect { vm.refreshMeta() }
@@ -185,6 +197,12 @@ fun MoreScreen(
                         }
                     },
                 )
+                ChargeDivider()
+                ChargeListRow(
+                    title = "反馈缺陷",
+                    summary = "停充失败、假拔线、崩溃等 → 打开 GitHub 缺陷模板（建议先导出日志）",
+                    onClick = { bugReportDialog = true },
+                )
             }
 
             ChargeSection(title = "排障") {
@@ -278,6 +296,42 @@ fun MoreScreen(
             },
             dismissButton = {
                 TextButton(onClick = { adaptConfirmDialog = false }) { Text("取消") }
+            },
+        )
+    }
+
+    if (bugReportDialog) {
+        AlertDialog(
+            onDismissRequest = { bugReportDialog = false },
+            title = { Text("反馈缺陷") },
+            text = {
+                Text(
+                    "将打开 GitHub「缺陷报告」模板，填写机型、版本与复现步骤。\n\n" +
+                        "若问题与停充/插拔有关，建议先在本页「排障 → 导出日志」打包 zip，" +
+                        "开 Issue 时作为附件或网盘链接附上。",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        bugReportDialog = false
+                        val ok = runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(BUG_REPORT_URL)),
+                            )
+                        }.isSuccess
+                        if (!ok) {
+                            scope.launch {
+                                snackbar.showSnackbar(
+                                    "无法打开浏览器，请稍后重试或手动访问仓库 Issues",
+                                )
+                            }
+                        }
+                    },
+                ) { Text("打开 GitHub") }
+            },
+            dismissButton = {
+                TextButton(onClick = { bugReportDialog = false }) { Text("取消") }
             },
         )
     }
