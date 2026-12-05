@@ -287,7 +287,9 @@ private fun BatteryBlocksCanvas(
                             val base = targetFill.coerceAtLeast(0.08f)
                             (0.12f + 0.88f * waveEase) * base
                         }
+
                         isActive && lit >= segments -> 1f
+
                         else -> targetFill
                     }
                     if (fill <= 0.02f) continue
@@ -295,9 +297,12 @@ private fun BatteryBlocksCanvas(
                     val col = blockColor(t, accent).copy(
                         alpha = when {
                             highlight -> 0.82f + 0.18f * ((waveEase - 0.55f) / 0.45f)
+
                             isActive -> 0.88f + 0.12f * pulse
+
                             !charging && i == (lit - 1).coerceAtLeast(0) && lit > 0 ->
                                 0.90f + 0.10f * pulse
+
                             else -> 0.96f
                         },
                     )
@@ -387,7 +392,9 @@ private fun BatteryBlocksCanvas(
                             val base = targetFill.coerceAtLeast(0.08f)
                             (0.12f + 0.88f * waveEase) * base
                         }
+
                         isActive && lit >= segments -> 1f
+
                         else -> targetFill
                     }
                     if (fill <= 0.02f) continue
@@ -395,9 +402,12 @@ private fun BatteryBlocksCanvas(
                     val col = blockColor(t, accent).copy(
                         alpha = when {
                             highlight -> 0.82f + 0.18f * ((waveEase - 0.55f) / 0.45f)
+
                             isActive -> 0.86f + 0.14f * pulse
+
                             !charging && fromBottom == (lit - 1).coerceAtLeast(0) && lit > 0 ->
                                 0.90f + 0.10f * pulse
+
                             else -> 0.95f
                         },
                     )
