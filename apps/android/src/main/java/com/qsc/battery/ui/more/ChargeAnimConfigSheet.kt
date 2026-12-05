@@ -154,7 +154,7 @@ fun ChargeAnimConfigSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 // 电池形态本身较矮，直接铺完整 ChargeHero（电量/状态文字在右侧）。
-                // 圆环+气泡带高于预览框：限宽测量后按高度等比缩小，避免压成椭圆或裁掉气泡。
+                // 圆环外扩波高于预览框：限宽测量后按高度等比缩小，避免压成椭圆或裁掉光晕。
                 // （切勿 Constraints() 无约束测量：fillMaxWidth + weight 会让右侧文字宽变 0，只剩电池壳。）
                 val preview = @Composable {
                     ChargeHero(
@@ -259,7 +259,7 @@ fun ChargeAnimConfigSheet(
                     )
                     FillRow(
                         title = "电量块",
-                        summary = "分段色块，低电偏红、高电偏绿",
+                        summary = "分段色块，充电时逐格注满",
                         selected = cfg.batteryFill == BatteryFillStyle.Blocks,
                         enabled = true,
                         onClick = {
@@ -268,7 +268,7 @@ fun ChargeAnimConfigSheet(
                     )
                     FillRow(
                         title = "普通填充",
-                        summary = "圆角实心进度，充电时扫光",
+                        summary = "圆角实心进度，扫光与壳体脉冲",
                         selected = cfg.batteryFill == BatteryFillStyle.Solid,
                         enabled = true,
                         onClick = {
@@ -284,7 +284,7 @@ fun ChargeAnimConfigSheet(
                     fontWeight = FontWeight.SemiBold,
                 )
                 val effects = listOf(
-                    RingEffect.SoftPulse to ("柔光脉冲" to "外扩柔光环与上升粒子"),
+                    RingEffect.SoftPulse to ("柔光脉冲" to "柔光外扩波与进度拖尾"),
                     RingEffect.ArcOrbit to ("弧光流转" to "进度环弧光拖尾旋转"),
                     RingEffect.NeonMinimal to ("极简霓虹" to "细环进度 + 中心闪电"),
                     RingEffect.LiquidRise to ("液体上涌" to "环内液面，底部粘团汇入"),

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,14 +28,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-// ─── 1. 柔光脉冲 ───────────────────────────────────────────────────
+// ─── 柔光脉冲（环呼吸 + 进度拖尾；无底部上升气泡）────────────────
 
 @Composable
 internal fun ChargeHeroPulse(
@@ -55,8 +54,18 @@ internal fun ChargeHeroPulse(
     val muted = ChargeTheme.colors.muted
     val energy = if (charging) currentEnergy.coerceIn(0f, 1f) else 0f
     val motion = if (charging) rememberPulseMotion(energy) else null
-    // 上下对称余量：顶给光晕、底给粒子叠层；充电/未充电外框尺寸不变
-    val canvasPad = 64.dp
+    // 外扩波需要余量；充/未充外框同尺寸
+    val canvasPad = 56.dp
+    val sparkSeeds = remember {
+        List(5) { i ->
+            SparkSeed(
+                angleFrac = (i + 0.5f) / 5f,
+                radiusJitter = 0.92f + (i % 3) * 0.03f,
+                phase = (i * 0.19f) % 1f,
+                size = 2.4f + (i % 3) * 0.7f,
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -70,18 +79,19 @@ internal fun ChargeHeroPulse(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
-                val ringR = (heroSize.toPx() - heroStroke.toPx()) / 2f
-                // 外扩不得顶破画布，避免顶部被裁成平边
+                val strokePx = heroStroke.toPx()
+                val ringR = (heroSize.toPx() - strokePx) / 2f
                 val maxR = size.minDimension * 0.49f
-                val glowA = motion?.glowAlpha ?: 0.08f
-                val expand = 0.14f + 0.18f * energy
-                val ringAlpha = 0.12f + 0.14f * energy
+                val lvl = animated.coerceIn(0f, 1f)
 
-                val glowR = min(ringR * (1.22f + 0.28f * energy), maxR)
+                // 1) 底晕：明显可见的 soft bloom
+                val glowBase = if (motion != null) motion.glowAlpha else 0.06f
+                val glowR = min(ringR * (1.28f + 0.22f * energy), maxR)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0f to progress.copy(alpha = glowA),
-                        0.55f to progress.copy(alpha = glowA * 0.35f),
+                        0f to progress.copy(alpha = glowBase * 1.15f),
+                        0.45f to progress.copy(alpha = glowBase * 0.55f),
+                        0.78f to progress.copy(alpha = glowBase * 0.18f),
                         1f to Color.Transparent,
                         center = c,
                         radius = glowR,
@@ -90,101 +100,140 @@ internal fun ChargeHeroPulse(
                     center = c,
                 )
 
+                // 2) 外扩描边波（充电）
                 if (motion != null) {
-                    val layers = 2 + (energy * 2.5f).toInt().coerceIn(0, 2)
-                    for (i in 0..layers) {
-                        val phase = (motion.pulse + i / (layers + 1f)) % 1f
+                    val waves = 3
+                    val expand = 0.10f + 0.22f * energy
+                    val strokeW = (2.6f + 1.4f * energy).coerceIn(2.4f, 4.2f)
+                    for (i in 0 until waves) {
+                        val phase = (motion.pulse + i / waves.toFloat()) % 1f
                         val ease = FastOutSlowInEasing.transform(phase)
-                        val r = min(ringR * (1.04f + ease * expand), maxR)
-                        val a = (1f - ease) * ringAlpha
+                        val r = min(ringR * (1.02f + ease * expand), maxR)
+                        val a = (1f - ease) * (0.34f + 0.28f * energy)
+                        if (a < 0.02f) continue
                         drawCircle(
-                            brush = Brush.radialGradient(
-                                0.72f to Color.Transparent,
-                                0.88f to progress.copy(alpha = a * 0.55f),
-                                0.94f to progress.copy(alpha = a),
-                                1f to Color.Transparent,
-                                center = c,
-                                radius = r,
-                            ),
+                            color = progress.copy(alpha = a),
                             radius = r,
                             center = c,
+                            style = Stroke(width = strokeW * (1f - ease * 0.35f)),
+                        )
+                    }
+                }
+
+                // 轨道 + 进度（画在同一层，保证与外扩波同心）
+                val arcStroke = strokePx
+                val arcSize = Size(ringR * 2f, ringR * 2f)
+                val topLeft = Offset(c.x - ringR, c.y - ringR)
+                drawArc(
+                    color = track.copy(alpha = 0.50f),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = arcStroke * 0.92f, cap = StrokeCap.Round),
+                    size = arcSize,
+                    topLeft = topLeft,
+                )
+                if (lvl > 0.005f) {
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            colors = listOf(
+                                progress.copy(alpha = 0.70f),
+                                progress,
+                                progress.copy(alpha = 0.88f),
+                                progress,
+                            ),
+                            center = c,
+                        ),
+                        startAngle = -90f,
+                        sweepAngle = 360f * lvl,
+                        useCenter = false,
+                        style = Stroke(width = arcStroke, cap = StrokeCap.Round),
+                        size = arcSize,
+                        topLeft = topLeft,
+                    )
+                }
+
+                // 3) 进度头拖尾亮弧
+                if (motion != null && lvl > 0.02f) {
+                    val headSpan = 18f + 22f * energy
+                    val headA = 0.35f + 0.40f * energy
+                    val headStart = -90f + 360f * lvl - headSpan
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = headA * 0.35f),
+                                Color.White.copy(alpha = headA),
+                                progress.copy(alpha = headA * 0.55f),
+                            ),
+                            center = c,
+                        ),
+                        startAngle = headStart,
+                        sweepAngle = headSpan,
+                        useCenter = false,
+                        style = Stroke(
+                            width = arcStroke * (0.72f + 0.18f * energy),
+                            cap = StrokeCap.Round,
+                        ),
+                        size = arcSize,
+                        topLeft = topLeft,
+                    )
+                    // 进度端点光核
+                    val tipAng = (-90f + 360f * lvl) * (PI.toFloat() / 180f)
+                    val tip = Offset(
+                        c.x + cos(tipAng) * ringR,
+                        c.y + sin(tipAng) * ringR,
+                    )
+                    val tipR = 3.2f + 2.2f * energy
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to Color.White.copy(alpha = 0.85f),
+                            0.45f to progress.copy(alpha = 0.55f),
+                            1f to Color.Transparent,
+                            center = tip,
+                            radius = tipR * 2.2f,
+                        ),
+                        radius = tipR * 2.2f,
+                        center = tip,
+                    )
+                }
+
+                // 4) 环缘微光点：贴在进度弧附近缓慢漂移
+                if (motion != null && lvl > 0.05f) {
+                    val count = (3 + (energy * 2.5f).toInt()).coerceIn(3, 5)
+                    sparkSeeds.take(count).forEach { s ->
+                        val drift = (motion.shimmer + s.phase) % 1f
+                        val along = (s.angleFrac * 0.85f + drift * 0.15f).coerceIn(0f, 1f)
+                        val angDeg = -90f + 360f * lvl * along
+                        val ang = angDeg * (PI.toFloat() / 180f)
+                        val rr = ringR * s.radiusJitter
+                        val p = Offset(c.x + cos(ang) * rr, c.y + sin(ang) * rr)
+                        val twinkle = 0.55f + 0.45f * sin((motion.pulse + s.phase) * PI.toFloat() * 2f)
+                        val a = (0.18f + 0.22f * energy) * twinkle
+                        val r = s.size * (0.9f + 0.35f * energy)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                0f to Color.White.copy(alpha = a),
+                                0.5f to progress.copy(alpha = a * 0.55f),
+                                1f to Color.Transparent,
+                                center = p,
+                                radius = r * 2.4f,
+                            ),
+                            radius = r * 2.4f,
+                            center = p,
                         )
                     }
                 }
             }
 
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(heroSize)) {
-                Canvas(modifier = Modifier.size(heroSize)) {
-                    val stroke = heroStroke.toPx()
-                    val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
-                    val topLeft = Offset(stroke / 2f, stroke / 2f)
-                    drawArc(
-                        color = track.copy(alpha = 0.55f),
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = stroke * 0.92f, cap = StrokeCap.Round),
-                        size = arcSize,
-                        topLeft = topLeft,
-                    )
-                    drawArc(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(
-                                progress.copy(alpha = 0.75f),
-                                progress,
-                                progress.copy(alpha = 0.9f),
-                                progress,
-                            ),
-                        ),
-                        startAngle = -90f,
-                        sweepAngle = 360f * animated,
-                        useCenter = false,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                        size = arcSize,
-                        topLeft = topLeft,
-                    )
-                    if (motion != null && animated > 0.02f) {
-                        val shimmerSpan = 16f + 18f * energy
-                        val shimmerA = 0.22f + 0.28f * energy
-                        rotate(degrees = -90f + 360f * animated - 6f + motion.shimmer * (8f + 16f * energy)) {
-                            drawArc(
-                                brush = Brush.sweepGradient(
-                                    0f to Color.Transparent,
-                                    0.4f to Color.White.copy(alpha = shimmerA),
-                                    1f to Color.Transparent,
-                                ),
-                                startAngle = 0f,
-                                sweepAngle = shimmerSpan,
-                                useCenter = false,
-                                style = Stroke(width = stroke * (0.7f + 0.2f * energy), cap = StrokeCap.Round),
-                                size = arcSize,
-                                topLeft = topLeft,
-                            )
-                        }
-                    }
+            // 环心文案（不占环外高度）
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = levelText, style = ChargeTheme.typography.display, color = ink)
+                Text(text = statusLine, style = ChargeTheme.typography.body, color = muted)
+                if (charging) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    ChargingChip(progress)
                 }
-                // 徽标进环心：不占用环外高度，充/未充外框一致
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = levelText, style = ChargeTheme.typography.display, color = ink)
-                    Text(text = statusLine, style = ChargeTheme.typography.body, color = muted)
-                    if (charging) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        ChargingChip(progress)
-                    }
-                }
-            }
-
-            // 粒子叠在环底垫区内向上汇入，不额外撑高 Column
-            if (charging) {
-                SoftBubbleField(
-                    accent = progress,
-                    currentEnergy = energy,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 2.dp)
-                        .width(heroSize * 0.48f)
-                        .height(canvasPad - 8.dp),
-                )
             }
         }
 
@@ -198,104 +247,18 @@ internal fun ChargeHeroPulse(
     }
 }
 
-/** 柔光脉冲上升粒子：环下正中软边圆点 + 底缘淡雾；密度/速度随电流。 */
-@Composable
-internal fun SoftBubbleField(
-    accent: Color,
-    currentEnergy: Float,
-    modifier: Modifier = Modifier,
-) {
-    val energy = currentEnergy.coerceIn(0f, 1f)
-    val infinite = rememberInfiniteTransition(label = "softBubbles")
-    val clock by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 3600f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3_600_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "bubbleClock",
-    )
-    val seeds = remember {
-        List(14) { i ->
-            val lane = ((i % 7) - 3) / 3f // ≈ -1..1
-            BubbleSeed(
-                xFrac = 0.50f + lane * 0.16f,
-                size = 2.8f + (i % 5) * 1.15f,
-                speed = 0.42f + (i % 5) * 0.12f,
-                phase = (i * 0.17f) % 1f,
-                sway = 4f + (i % 4) * 3.5f,
-            )
-        }
-    }
-    val activeCount = (7 + (energy * 7f).toInt()).coerceIn(7, 14)
-    val speedBoost = 0.55f + 1.35f * energy
-    val sizeBoost = 0.85f + 0.75f * energy
-    val fogA = 0.07f + 0.10f * energy
-    val particle = Color(
-        red = accent.red * 0.42f,
-        green = accent.green * 0.52f,
-        blue = accent.blue * 0.45f,
-        alpha = 1f,
-    )
-
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w * 0.5f
-
-        drawRect(
-            brush = Brush.radialGradient(
-                0f to particle.copy(alpha = fogA),
-                0.55f to particle.copy(alpha = fogA * 0.35f),
-                1f to Color.Transparent,
-                center = Offset(cx, h * 0.92f),
-                radius = w * 0.55f,
-            ),
-        )
-
-        seeds.take(activeCount).forEach { b ->
-            val life = ((clock * b.speed * speedBoost * 0.22f) + b.phase) % 1f
-            val y = h * (1.06f - life * 1.18f)
-            val taper = 1f - life * 0.35f
-            val x = cx + (w * (b.xFrac - 0.5f) + sin(life * PI.toFloat() * 2f + b.phase * 5f) * b.sway) * taper
-            val edgeX = when {
-                x < w * 0.18f -> (x / (w * 0.18f)).coerceIn(0f, 1f)
-                x > w * 0.82f -> ((w - x) / (w * 0.18f)).coerceIn(0f, 1f)
-                else -> 1f
-            }
-            val edgeY = when {
-                y < h * 0.12f -> (y / (h * 0.12f)).coerceIn(0f, 1f)
-                y > h * 0.92f -> ((h - y) / (h * 0.08f)).coerceIn(0f, 1f)
-                else -> 1f
-            }
-            val lifeA = when {
-                life < 0.1f -> life / 0.1f
-                life > 0.72f -> ((1f - life) / 0.28f).coerceIn(0f, 1f)
-                else -> 1f
-            }
-            val alpha = lifeA * edgeX * edgeY * (0.40f + 0.28f * energy)
-            val r = b.size * sizeBoost * (0.75f + life * 0.55f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to particle.copy(alpha = alpha),
-                    0.55f to particle.copy(alpha = alpha * 0.45f),
-                    1f to Color.Transparent,
-                    center = Offset(x, y),
-                    radius = r,
-                ),
-                radius = r,
-                center = Offset(x, y),
-            )
-        }
-    }
-}
-
 // ─── Motion ───────────────────────────────────────────────────────
 
 internal data class PulseMotion(val pulse: Float, val glowAlpha: Float, val shimmer: Float)
 
-/** 脉冲相位/光晕/扫光速度与亮度随电流（energy 0..1）。 */
+private data class SparkSeed(
+    val angleFrac: Float,
+    val radiusJitter: Float,
+    val phase: Float,
+    val size: Float,
+)
+
+/** 外扩波 / bloom / 拖尾速度与亮度随电流（energy 0..1）。 */
 @Composable
 internal fun rememberPulseMotion(energy: Float): PulseMotion {
     val e = energy.coerceIn(0f, 1f)
@@ -309,20 +272,12 @@ internal fun rememberPulseMotion(energy: Float): PulseMotion {
         ),
         label = "pulseClock",
     )
-    // 大电流时也不要「频闪」：约 0.10~0.28Hz（一轮 3.5~10s）
-    val pulseHz = 0.10f + 0.18f * e
-    val shimmerHz = 0.08f + 0.14f * e
+    // 外扩波约 0.18~0.42Hz（一轮 ~2.4–5.5s），比旧版更易察觉
+    val pulseHz = 0.18f + 0.24f * e
+    val shimmerHz = 0.10f + 0.16f * e
     val pulse = (clock * pulseHz) % 1f
     val shimmer = (clock * shimmerHz) % 1f
-    val glowBase = 0.08f + 0.12f * e
-    val glowAlpha = glowBase + 0.035f * (0.5f + 0.5f * sin(clock * PI.toFloat() * 2f * (0.12f + 0.10f * e)))
+    val glowBase = 0.14f + 0.18f * e
+    val glowAlpha = glowBase + 0.05f * (0.5f + 0.5f * sin(clock * PI.toFloat() * 2f * (0.14f + 0.12f * e)))
     return PulseMotion(pulse, glowAlpha, shimmer)
 }
-
-internal data class BubbleSeed(
-    val xFrac: Float,
-    val size: Float,
-    val speed: Float,
-    val phase: Float,
-    val sway: Float,
-)

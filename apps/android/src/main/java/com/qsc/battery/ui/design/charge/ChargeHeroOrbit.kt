@@ -70,12 +70,12 @@ internal fun ChargeHeroOrbit(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val ringR = (heroSize.toPx() - heroStroke.toPx()) / 2f
-                val glowA = motion?.breath ?: 0.10f
-                val glowR = ringR * (1.25f + 0.35f * energy)
+                val glowA = (motion?.breath ?: 0.12f).coerceAtLeast(0.12f) * (0.85f + 0.35f * energy)
+                val glowR = ringR * (1.28f + 0.32f * energy)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0f to progress.copy(alpha = glowA),
-                        0.6f to progress.copy(alpha = glowA * 0.4f),
+                        0f to progress.copy(alpha = glowA * 1.15f),
+                        0.55f to progress.copy(alpha = glowA * 0.45f),
                         1f to Color.Transparent,
                         center = c,
                         radius = glowR,
@@ -83,19 +83,14 @@ internal fun ChargeHeroOrbit(
                     radius = glowR,
                     center = c,
                 )
-                // 外圈软呼吸环：电流越大张得越开
+                // 外圈软呼吸环：电流越大张得越开（描边更易读）
                 if (motion != null) {
                     val pulseR = ringR * (1.06f + motion.breath * (0.10f + 0.16f * energy))
                     drawCircle(
-                        brush = Brush.radialGradient(
-                            0.85f to Color.Transparent,
-                            0.93f to progress.copy(alpha = 0.10f + 0.12f * energy),
-                            1f to Color.Transparent,
-                            center = c,
-                            radius = pulseR,
-                        ),
+                        color = progress.copy(alpha = 0.16f + 0.18f * energy),
                         radius = pulseR,
                         center = c,
+                        style = Stroke(width = 2.8f + 1.2f * energy),
                     )
                 }
             }

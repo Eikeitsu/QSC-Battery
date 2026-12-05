@@ -204,22 +204,52 @@ private fun BatteryBlocksCanvas(
     track: Color,
     modifier: Modifier = Modifier,
 ) {
+    val e = energy.coerceIn(0f, 1f)
     val infinite = rememberInfiniteTransition(label = "blocks")
     val pulse by infinite.animateFloat(
-        initialValue = 0.85f,
+        initialValue = 0.88f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween((900 - 400 * energy).toInt().coerceIn(400, 900), easing = FastOutSlowInEasing),
+            animation = tween((1400 - 500 * e).toInt().coerceIn(700, 1400), easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "blockPulse",
     )
+    // 充电：0→1 循环「注满」相位，电流越大越快
+    val chargeWave by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween((1600 - 800 * e).toInt().coerceIn(700, 1600), easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "blockChargeWave",
+    )
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
+        val lvl = level.coerceIn(0f, 1f)
+        val segments = 5
+        val lit = (lvl * segments).toInt().coerceIn(0, segments)
+        val partial = (lvl * segments) - lit
+        // 正在充的那一格：有部分进度用 lit；满格时顶格呼吸
+        val activeIdx = when {
+            !charging -> -1
+            lit >= segments -> segments - 1
+            partial > 0.02f -> lit
+            lit > 0 -> lit - 1
+            else -> 0
+        }
+        val waveEase = FastOutSlowInEasing.transform(chargeWave)
+
         if (horizontal) {
             val g = horizontalBatteryGeom()
-            drawHorizontalBatteryShell(g, ink, track, frameAlpha = if (charging) 0.72f + 0.28f * pulse else 0.88f)
+            drawHorizontalBatteryShell(
+                g,
+                ink,
+                track,
+                frameAlpha = if (charging) 0.70f + 0.30f * pulse else 0.88f,
+            )
             val clip = Path().apply {
                 addRoundRect(
                     RoundRect(
@@ -232,34 +262,65 @@ private fun BatteryBlocksCanvas(
                 )
             }
             clipPath(clip) {
-                val segments = 5
                 val gap = g.innerH * 0.08f
                 val segW = (g.innerW - gap * (segments - 1)) / segments
-                val lit = (level.coerceIn(0f, 1f) * segments).toInt().coerceIn(0, segments)
-                val partial = (level.coerceIn(0f, 1f) * segments) - lit
                 val segRx = (g.innerH * 0.18f).coerceAtMost(g.innerRx)
                 for (i in 0 until segments) {
                     val x = g.innerL + i * (segW + gap)
-                    val fill = when {
+                    val t = (i + 0.5f) / segments
+                    val slot = blockColor(t, accent).copy(alpha = 0.10f)
+                    drawRoundRect(
+                        color = slot,
+                        topLeft = Offset(x, g.innerT),
+                        size = Size(segW, g.innerH),
+                        cornerRadius = CornerRadius(segRx),
+                    )
+                    val targetFill = when {
                         i < lit -> 1f
                         i == lit -> partial
                         else -> 0f
                     }
+                    val isActive = charging && i == activeIdx
+                    val fill = when {
+                        isActive && i == lit -> {
+                            // 注满感：从约 12% 目标拉到目标（循环）
+                            val base = targetFill.coerceAtLeast(0.08f)
+                            (0.12f + 0.88f * waveEase) * base
+                        }
+                        isActive && lit >= segments -> 1f
+                        else -> targetFill
+                    }
                     if (fill <= 0.02f) continue
-                    val t = (i + 0.5f) / segments
+                    val highlight = isActive && waveEase > 0.55f
                     val col = blockColor(t, accent).copy(
-                        alpha = if (charging && i == lit.coerceAtMost(segments - 1)) {
-                            0.78f + 0.22f * pulse
-                        } else {
-                            0.96f
+                        alpha = when {
+                            highlight -> 0.82f + 0.18f * ((waveEase - 0.55f) / 0.45f)
+                            isActive -> 0.88f + 0.12f * pulse
+                            !charging && i == (lit - 1).coerceAtLeast(0) && lit > 0 ->
+                                0.90f + 0.10f * pulse
+                            else -> 0.96f
                         },
                     )
                     drawRoundRect(
                         color = col,
                         topLeft = Offset(x, g.innerT),
-                        size = Size(segW * fill.coerceAtLeast(0.12f), g.innerH),
+                        size = Size(segW * fill.coerceIn(0.08f, 1f), g.innerH),
                         cornerRadius = CornerRadius(segRx),
                     )
+                    if (highlight) {
+                        drawRoundRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.28f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                            topLeft = Offset(x, g.innerT),
+                            size = Size(segW * fill.coerceIn(0.08f, 1f), g.innerH),
+                            cornerRadius = CornerRadius(segRx),
+                        )
+                    }
                 }
             }
             if (charging) drawBatteryBolt(g, ink)
@@ -272,13 +333,13 @@ private fun BatteryBlocksCanvas(
             val bodyH = h - bodyTop - h * 0.02f
             val bodyRx = bodyW * 0.18f
             drawRoundRect(
-                color = ink.copy(alpha = 0.5f),
+                color = ink.copy(alpha = if (charging) 0.48f + 0.18f * pulse else 0.5f),
                 topLeft = Offset((w - bodyW * 0.4f) / 2f, 0f),
                 size = Size(bodyW * 0.4f, capH),
                 cornerRadius = CornerRadius(capH * 0.4f),
             )
             drawRoundRect(
-                color = ink.copy(alpha = 0.55f),
+                color = ink.copy(alpha = if (charging) 0.50f + 0.22f * pulse else 0.55f),
                 topLeft = Offset(bodyLeft, bodyTop),
                 size = Size(bodyW, bodyH),
                 cornerRadius = CornerRadius(bodyRx),
@@ -302,36 +363,65 @@ private fun BatteryBlocksCanvas(
                 )
             }
             clipPath(clip) {
-                val segments = 5
                 val gap = 5f
                 val segH = (innerH - gap * (segments - 1)) / segments
-                val lit = (level.coerceIn(0f, 1f) * segments).toInt().coerceIn(0, segments)
-                val partial = (level.coerceIn(0f, 1f) * segments) - lit
                 val segRx = (innerW * 0.08f).coerceAtMost(innerRx)
                 for (i in 0 until segments) {
                     val fromBottom = i
                     val y = innerT + innerH - (fromBottom + 1) * segH - fromBottom * gap
-                    val fill = when {
+                    val t = (fromBottom + 0.5f) / segments
+                    drawRoundRect(
+                        color = blockColor(t, accent).copy(alpha = 0.10f),
+                        topLeft = Offset(innerL, y),
+                        size = Size(innerW, segH),
+                        cornerRadius = CornerRadius(segRx),
+                    )
+                    val targetFill = when {
                         fromBottom < lit -> 1f
                         fromBottom == lit -> partial
                         else -> 0f
                     }
+                    val isActive = charging && fromBottom == activeIdx
+                    val fill = when {
+                        isActive && fromBottom == lit -> {
+                            val base = targetFill.coerceAtLeast(0.08f)
+                            (0.12f + 0.88f * waveEase) * base
+                        }
+                        isActive && lit >= segments -> 1f
+                        else -> targetFill
+                    }
                     if (fill <= 0.02f) continue
-                    val t = (fromBottom + 0.5f) / segments
+                    val highlight = isActive && waveEase > 0.55f
                     val col = blockColor(t, accent).copy(
-                        alpha = if (charging && fromBottom == lit.coerceAtMost(segments - 1)) {
-                            0.75f + 0.25f * pulse
-                        } else {
-                            0.95f
+                        alpha = when {
+                            highlight -> 0.82f + 0.18f * ((waveEase - 0.55f) / 0.45f)
+                            isActive -> 0.86f + 0.14f * pulse
+                            !charging && fromBottom == (lit - 1).coerceAtLeast(0) && lit > 0 ->
+                                0.90f + 0.10f * pulse
+                            else -> 0.95f
                         },
                     )
-                    val hSeg = segH * fill.coerceAtLeast(0.1f)
+                    val hSeg = segH * fill.coerceIn(0.08f, 1f)
                     drawRoundRect(
                         color = col,
                         topLeft = Offset(innerL, y + (segH - hSeg)),
                         size = Size(innerW, hSeg),
                         cornerRadius = CornerRadius(segRx),
                     )
+                    if (highlight) {
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.30f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                            topLeft = Offset(innerL, y + (segH - hSeg)),
+                            size = Size(innerW, hSeg),
+                            cornerRadius = CornerRadius(segRx),
+                        )
+                    }
                 }
             }
         }
@@ -469,16 +559,19 @@ private fun BatterySolidCanvas(
     track: Color,
     modifier: Modifier = Modifier,
 ) {
+    val e = energy.coerceIn(0f, 1f)
     val infinite = rememberInfiniteTransition(label = "solid")
+    // 对齐 WebUI batt-shine ~2.4s；电流大略加快
     val shimmer by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween((2400 - 900 * energy).toInt().coerceIn(1100, 2400), easing = LinearEasing),
+            animation = tween((2400 - 700 * e).toInt().coerceIn(1400, 2400), easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "solidShimmer",
     )
+    // 对齐 WebUI batt-pulse 壳体
     val pulse by infinite.animateFloat(
         initialValue = 0.88f,
         targetValue = 1f,
@@ -492,13 +585,18 @@ private fun BatterySolidCanvas(
         val w = size.width
         val h = size.height
         val lvl = level.coerceIn(0f, 1f)
+        val fillColor = when {
+            lvl <= 0.15f -> Color(0xFFEF4444)
+            lvl <= 0.30f -> Color(0xFFF59E0B)
+            else -> accent
+        }
         if (horizontal) {
             val g = horizontalBatteryGeom()
             drawHorizontalBatteryShell(
                 g,
                 ink,
                 track,
-                frameAlpha = if (charging) 0.72f + 0.28f * pulse else 0.9f,
+                frameAlpha = if (charging) 0.70f + 0.30f * pulse else 0.9f,
             )
             val clip = Path().apply {
                 addRoundRect(
@@ -514,12 +612,6 @@ private fun BatterySolidCanvas(
             clipPath(clip) {
                 val fillW = g.innerW * lvl
                 if (fillW > 1.5f) {
-                    // 低电量偏暖，对齐 WebUI ≤30% 警示色
-                    val fillColor = when {
-                        lvl <= 0.15f -> Color(0xFFEF4444)
-                        lvl <= 0.30f -> Color(0xFFF59E0B)
-                        else -> accent
-                    }
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(fillColor.copy(alpha = 0.82f), fillColor),
@@ -528,16 +620,24 @@ private fun BatterySolidCanvas(
                         size = Size(fillW, g.innerH),
                         cornerRadius = CornerRadius(g.tipRx),
                     )
+                    // 填充前沿高光描边（WebUI 层次）
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.22f),
+                        topLeft = Offset(g.innerL + fillW - 2.2f, g.innerT + 1.5f),
+                        size = Size(2.2f, (g.innerH - 3f).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius(1.1f),
+                    )
                     if (charging) {
-                        val band = g.innerH * 0.9f
-                        val sx = g.innerL - band + (g.innerW + band * 2f) * shimmer
+                        // 窄亮带扫过，峰值更接近 WebUI shine
+                        val band = (g.innerH * 0.55f).coerceIn(10f, g.innerW * 0.35f)
+                        val sx = g.innerL - band + (fillW + band * 2f) * shimmer
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.White.copy(alpha = 0.08f),
-                                    Color.White.copy(alpha = 0.32f),
-                                    Color.White.copy(alpha = 0.08f),
+                                    Color.White.copy(alpha = 0.06f),
+                                    Color.White.copy(alpha = 0.42f),
+                                    Color.White.copy(alpha = 0.06f),
                                     Color.Transparent,
                                 ),
                             ),
@@ -557,13 +657,13 @@ private fun BatterySolidCanvas(
             val bodyH = h - bodyTop - h * 0.02f
             val bodyRx = bodyW * 0.18f
             drawRoundRect(
-                color = ink.copy(alpha = if (charging) 0.5f + 0.2f * pulse else 0.55f),
+                color = ink.copy(alpha = if (charging) 0.48f + 0.22f * pulse else 0.55f),
                 topLeft = Offset((w - bodyW * 0.4f) / 2f, 0f),
                 size = Size(bodyW * 0.4f, capH),
                 cornerRadius = CornerRadius(capH * 0.4f),
             )
             drawRoundRect(
-                color = ink.copy(alpha = if (charging) 0.5f + 0.25f * pulse else 0.55f),
+                color = ink.copy(alpha = if (charging) 0.48f + 0.28f * pulse else 0.55f),
                 topLeft = Offset(bodyLeft, bodyTop),
                 size = Size(bodyW, bodyH),
                 cornerRadius = CornerRadius(bodyRx),
@@ -590,11 +690,6 @@ private fun BatterySolidCanvas(
                 val fillH = innerHMax * lvl
                 val innerT = bodyTop + pad + (innerHMax - fillH)
                 if (fillH > 1.5f) {
-                    val fillColor = when {
-                        lvl <= 0.15f -> Color(0xFFEF4444)
-                        lvl <= 0.30f -> Color(0xFFF59E0B)
-                        else -> accent
-                    }
                     drawRoundRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(fillColor.copy(alpha = 0.78f), fillColor),
@@ -603,14 +698,22 @@ private fun BatterySolidCanvas(
                         size = Size(innerW, fillH),
                         cornerRadius = CornerRadius(tipRx),
                     )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.20f),
+                        topLeft = Offset(innerL + 1.5f, innerT),
+                        size = Size((innerW - 3f).coerceAtLeast(1f), 2.2f),
+                        cornerRadius = CornerRadius(1.1f),
+                    )
                     if (charging) {
-                        val band = innerW * 0.35f
+                        val band = (innerW * 0.28f).coerceIn(12f, 36f)
                         val sy = innerT + fillH - (fillH + band) * shimmer
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.White.copy(alpha = 0.3f),
+                                    Color.White.copy(alpha = 0.12f),
+                                    Color.White.copy(alpha = 0.40f),
+                                    Color.White.copy(alpha = 0.12f),
                                     Color.Transparent,
                                 ),
                             ),
@@ -659,12 +762,13 @@ internal fun ChargeHeroRingNeon(
                 if (charging) {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            0f to accent.copy(alpha = 0.12f * breath * (0.5f + 0.5f * energy)),
+                            0f to accent.copy(alpha = 0.20f * breath * (0.55f + 0.45f * energy)),
+                            0.7f to accent.copy(alpha = 0.06f * breath),
                             1f to Color.Transparent,
                             center = c,
-                            radius = size.minDimension * 0.55f,
+                            radius = size.minDimension * 0.58f,
                         ),
-                        radius = size.minDimension * 0.55f,
+                        radius = size.minDimension * 0.58f,
                         center = c,
                     )
                 }
@@ -678,7 +782,7 @@ internal fun ChargeHeroRingNeon(
                     topLeft = topLeft,
                 )
                 drawArc(
-                    color = accent.copy(alpha = 0.55f + 0.45f * if (charging) breath else 1f),
+                    color = accent.copy(alpha = 0.62f + 0.38f * if (charging) breath else 1f),
                     startAngle = -90f,
                     sweepAngle = 360f * level,
                     useCenter = false,
@@ -686,6 +790,24 @@ internal fun ChargeHeroRingNeon(
                     size = arcSize,
                     topLeft = topLeft,
                 )
+                // 进度头光点，充电时更易察觉
+                if (charging && level > 0.02f) {
+                    val tipAng = (-90f + 360f * level) * (PI.toFloat() / 180f)
+                    val rr = (size.minDimension - stroke) / 2f
+                    val tip = Offset(c.x + cos(tipAng) * rr, c.y + sin(tipAng) * rr)
+                    val tipR = 3.0f + 1.8f * energy
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to Color.White.copy(alpha = 0.75f * breath),
+                            0.55f to accent.copy(alpha = 0.45f * breath),
+                            1f to Color.Transparent,
+                            center = tip,
+                            radius = tipR * 2.4f,
+                        ),
+                        radius = tipR * 2.4f,
+                        center = tip,
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = levelText, style = ChargeTheme.typography.display, color = ink)
@@ -914,14 +1036,14 @@ internal fun ChargeHeroRingConcentric(
                 val spin = if (charging) clock * (40f + 160f * energy) else 0f
                 for (i in 0..2) {
                     val r = baseR * (0.72f + i * 0.16f)
-                    val a = (0.55f - i * 0.14f) * (0.5f + 0.5f * level)
+                    val a = (0.68f - i * 0.14f) * (0.55f + 0.45f * level)
                     rotate(degrees = spin * (1f - i * 0.25f) * if (i % 2 == 0) 1f else -1f, pivot = c) {
                         drawArc(
                             color = accent.copy(alpha = a),
                             startAngle = -90f + i * 25f,
                             sweepAngle = 220f + level * 100f,
                             useCenter = false,
-                            style = Stroke(width = 2.4f + i * 0.6f, cap = StrokeCap.Round),
+                            style = Stroke(width = 2.6f + i * 0.7f, cap = StrokeCap.Round),
                             topLeft = Offset(c.x - r, c.y - r),
                             size = Size(r * 2f, r * 2f),
                         )
@@ -930,17 +1052,18 @@ internal fun ChargeHeroRingConcentric(
                 if (charging) {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            0f to accent.copy(alpha = 0.16f + 0.2f * energy),
+                            0f to accent.copy(alpha = 0.22f + 0.24f * energy),
+                            0.65f to accent.copy(alpha = 0.08f + 0.08f * energy),
                             1f to Color.Transparent,
                             center = c,
-                            radius = baseR * 0.9f,
+                            radius = baseR * 0.95f,
                         ),
-                        radius = baseR * 0.9f,
+                        radius = baseR * 0.95f,
                         center = c,
                     )
                 }
                 drawArc(
-                    color = accent,
+                    color = accent.copy(alpha = 0.92f),
                     startAngle = -90f,
                     sweepAngle = 360f * level,
                     useCenter = false,
@@ -948,6 +1071,17 @@ internal fun ChargeHeroRingConcentric(
                     topLeft = Offset(c.x - baseR * 0.62f, c.y - baseR * 0.62f),
                     size = Size(baseR * 1.24f, baseR * 1.24f),
                 )
+                // 最外环进度头：充电时略抬亮度
+                if (charging && level > 0.02f) {
+                    val tipAng = (-90f + 360f * level) * (PI.toFloat() / 180f)
+                    val tipR = baseR * 0.62f
+                    val tip = Offset(c.x + cos(tipAng) * tipR, c.y + sin(tipAng) * tipR)
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.55f + 0.25f * energy),
+                        radius = 2.6f + 1.4f * energy,
+                        center = tip,
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = levelText, style = ChargeTheme.typography.display, color = ink)
@@ -991,8 +1125,8 @@ internal fun ChargeHeroRingPlasma(
 
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0f to accent.copy(alpha = 0.14f + 0.18f * energy * if (charging) 1f else 0.4f),
-                        0.55f to accent.copy(alpha = 0.05f),
+                        0f to accent.copy(alpha = 0.20f + 0.22f * energy * if (charging) 1f else 0.4f),
+                        0.55f to accent.copy(alpha = 0.08f),
                         1f to Color.Transparent,
                         center = c,
                         radius = baseR * 1.15f,
@@ -1023,10 +1157,13 @@ internal fun ChargeHeroRingPlasma(
                     )
                 }
 
-                // 外层柔波 → 中层 → 内层实波
-                waveRing(phase * 0.75f, baseR * 1.06f, 0.22f, 6.5f)
-                waveRing(phase, baseR, 0.42f, 4.2f)
-                waveRing(phase * 1.2f + 0.9f, baseR * 0.94f, 0.7f, 2.6f)
+                // 外层柔波 → 中层 → 内层实波（略抬 alpha，充电时更易察觉）
+                val outerA = if (charging) 0.30f else 0.22f
+                val midA = if (charging) 0.52f else 0.42f
+                val innerA = if (charging) 0.82f else 0.70f
+                waveRing(phase * 0.75f, baseR * 1.06f, outerA, 6.5f)
+                waveRing(phase, baseR, midA, 4.2f)
+                waveRing(phase * 1.2f + 0.9f, baseR * 0.94f, innerA, 2.6f)
 
                 // 进度：沿波纹环扫过，加宽更明显
                 val progress = Path()
