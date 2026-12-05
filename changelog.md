@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2026.12.05
+
 - **禁止 USB/低速充电**：新增「禁止 USB/低速充电」（电量门槛默认 10%，只限 SDP 输入，不关 `usb/online`）；适用场景手机连接电脑传文件时不触发充电
 - **新机型适配（[#19](https://github.com/Eikeitsu/QSC-Battery/issues/19)）**：华硕 **ROG Phone 7（AI2205）**；内置候选补上 `asuslib/bypass_stop_charging`、`smartchg_stop_charging`
 - **修复智能插座通断电（[#11](https://github.com/Eikeitsu/QSC-Battery/issues/11)）**：停充后插座夜间断电、早间通电时，有的机型会一直当成「还插着」。现按适配器通断边沿识别断电/恢复（停充态结合 VBUS/MCA，不单信 online/UCSI）；通电后重新评估是否该充
