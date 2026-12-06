@@ -1,0 +1,15 @@
+{
+  "brand": "meizu",
+  "device": "meizu20Pro",
+  "model": "MEIZU_20_Pro",
+  "marketname": "MEIZU 20 Pro",
+  "last_seen": "2026-12-04T02:10:52Z",
+  "last_dedupe_key": "f8397862c5c7ee0fb6d05a9f00a19c46c052d9189e7f01192071ebef565722fd",
+  "preferred": null,
+  "active": {
+    "path": "/sys/devices/platform/main_touch.0/charge_enable_node",
+    "start": "1",
+    "stop": "0"
+  },
+  "sample_count": 1
+}

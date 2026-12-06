@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "kind": "device-report",
+  "dedupe_key": "f090b281e06aff94e3d3730c51934f665335c110b91c7f4cf042eeeb67a1d609",
+  "reported_at": "2026-12-03T18:42:59Z",
+  "module_version": "2026.12.02",
+  "identity": {
+    "marketname": "SM-N9860",
+    "model": "SM-N9860",
+    "device": "c2q",
+    "brand": "samsung",
+    "manufacturer": "samsung",
+    "release": "13",
+    "sdk": "33",
+    "display_id": "N9860ZCU6HWH9.AURORAROM.V25.0",
+    "incremental": "N9860ZCU6HWH9",
+    "fingerprint": "samsung/c2qzcx/c2q:13/TP1A.220624.014/N9860ZCU6HWH9:user/release-keys",
+    "fp_short": "b3cde2f9da78",
+    "board": "kona",
+    "platform": "kona",
+    "soc": "SM8250"
+  },
+  "candidates": []
+}
