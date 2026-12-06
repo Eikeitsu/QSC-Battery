@@ -107,10 +107,24 @@ qsc_service_lean_maintain_step() {
 	fi
 	[ "$_lean_maintain" = "1" ] || return 1
 
-	# lean 不跑 qsc_switch：必须在此拦截恢复电量，否则会卡停充到拔线
+	# lean 不跑 qsc_switch：温控 / App / 停充时段的恢复条件只有满轮能判；
+	# 配置刚改也要满轮按新阈值复评
+	if [ -f "$DATADIR/temp_switch" ] || [ -f "$DATADIR/app_stop_flag" ] ||
+		[ "${QSC_PS_STOP_SCHED:-0}" = "1" ] || [ "${QSC_PS_CONF_RELOADED:-0}" = "1" ]; then
+		rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
+		return 1
+	fi
+	# 电量恢复必须在此拦截，否则会卡停充到拔线；阈值纠正与 switch_prelude 一致
 	_lm_lvl="$(cat "${PSDIR:-/sys/class/power_supply}/battery/capacity" 2>/dev/null | tr -d ' \r\n')"
-	_lm_start="${QSCV_power_start:-}"
-	case "$_lm_start" in ""|*[!0-9]*) _lm_start=30 ;; esac
+	_lm_start="$(qsc_clamp_int "${QSCV_power_start:-}" 1 100 95)"
+	_lm_stop="${QSC_PS_STOP:-101}"
+	if [ "$_lm_stop" -le 100 ] 2>/dev/null && [ "$_lm_stop" -le "$_lm_start" ] 2>/dev/null; then
+		if [ "$_lm_stop" -gt 5 ] 2>/dev/null; then
+			_lm_start=$((_lm_stop - 5))
+		else
+			_lm_start=1
+		fi
+	fi
 	case "$_lm_lvl" in ""|*[!0-9]*) _lm_lvl="" ;; esac
 	if [ -n "$_lm_lvl" ] && [ "$_lm_lvl" -le "$_lm_start" ] 2>/dev/null; then
 		qsc_log info "停充维持：电量${_lm_lvl}≤恢复${_lm_start}，退出 lean 跑满轮"
@@ -147,6 +161,7 @@ qsc_service_lean_maintain_step() {
 	fi
 	QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
 	QSC_PS_LAST_PARK_SEC="$_m"
+	qsc_dbg "停充维持巡检：电量${_lm_lvl:-?} 恢复≤${_lm_start} 下次${_m}s"
 	qsc_runtime_trace "H1" "loop_lean_maintain" "$QSC_SERVICE_LOOP_COUNT:$_m"
 	qsc_ps_wait "$_m"
 	_wait_rc="$?"

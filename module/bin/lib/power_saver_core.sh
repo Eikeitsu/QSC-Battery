@@ -225,8 +225,10 @@ qsc_ps_load_conf() {
 		done <"$power"
 	fi
 
-	# 2) config.conf：仅阈值（watch 需要）+ 旧 shut_down 别名
+	# 2) config.conf：仅阈值（watch / lean 维持需要）+ 旧 shut_down 别名
 	QSCV_shut_down="${QSCV_shut_down:-0}"
+	QSCV_power_start=""
+	QSC_PS_STOP_SCHED=0
 	if [ -f "$conf" ]; then
 		while IFS= read -r line || [ -n "$line" ]; do
 			case "$line" in
@@ -238,6 +240,8 @@ qsc_ps_load_conf() {
 			v="${line#*=}"
 			case "$k" in
 				power_stop) QSC_PS_STOP="$v" ;;
+				power_start) QSCV_power_start="${v%"$QSC_CR"}" ;;
+				power_stop_schedule) QSC_PS_STOP_SCHED=1 ;;
 				temperature_switch) QSC_PS_TEMP_ON="$v" ;;
 				temperature_switch_stop) QSC_PS_TEMP_STOP="$v" ;;
 				shut_down) QSCV_shut_down="$v" ;;

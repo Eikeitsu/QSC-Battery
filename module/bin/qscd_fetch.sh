@@ -196,6 +196,17 @@ qscd_valid_version() {
 qscd_restart_service() {
 	[ "${QSCD_NO_RESTART:-0}" = "1" ] && return 0
 	pkill -f "$MODDIR/service.sh" 2>/dev/null
+	# TERM 要等旧服务的前台子进程（qscd wait/sleep）返回才生效；不等就拉新的会被单实例挡掉，
+	# 旧的随后退出 → 一个服务都不剩
+	_k=0
+	while pgrep -f "$MODDIR/service.sh" >/dev/null 2>&1 && [ "$_k" -lt 3 ]; do
+		sleep 1
+		_k=$((_k + 1))
+	done
+	pkill -9 -f "$MODDIR/service.sh" 2>/dev/null
+	# 旧服务的子进程（如 qscd watch）继承了 flock FD：删锁文件让新服务拿新 inode
+	rm -f "$DATADIR/service.lock" "$DATADIR/service_pid" 2>/dev/null
+	rm -rf "$DATADIR/service.lock.d" 2>/dev/null
 	[ -x "$MODDIR/service.sh" ] || return 0
 	(nohup "$MODDIR/service.sh" >/dev/null 2>&1 &) 2>/dev/null
 }
