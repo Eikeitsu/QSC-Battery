@@ -11,6 +11,18 @@ hot_update_start_verifier() {
 	_verify_txn="$QSC_HOT_TXN_DIR/$_verify_modid/state"
 	_verify_path="$QSC_HOT_VERIFY_SCRIPT"
 	[ -d "$_verify_old" ] && [ -f "$_verify_txn" ] || return 0
+	# 同一事务只留一个 verifier：重复调用（如管理器也执行了 hotinstall）会覆写正在执行的脚本，
+	# 且后提交的一方因事务已被清理而误报「事务提交失败」
+	_verify_pid="$(cat "$QSC_RUNTIME_DIAGNOSTICS_DIR/hot_update_verify.pid" 2>/dev/null | tr -d ' \r\n')"
+	case "$_verify_pid" in
+		""|*[!0-9]*) ;;
+		*)
+			if kill -0 "$_verify_pid" 2>/dev/null &&
+				grep -q "verify.sh" "/proc/$_verify_pid/cmdline" 2>/dev/null; then
+				return 0
+			fi
+			;;
+	esac
 	cat >"$_verify_path" <<'HOT_UPDATE_VERIFY'
 #!/system/bin/sh
 MODID="$1"
@@ -19,6 +31,8 @@ NEW="$3"
 TXN="$4"
 SELF="$0"
 LOG="/data/adb/qsc/runtime/diagnostics/hot_update.log"
+mkdir -p /data/adb/qsc/runtime/diagnostics 2>/dev/null
+echo "$$" >/data/adb/qsc/runtime/diagnostics/hot_update_verify.pid 2>/dev/null
 PAYLOAD="$(sed -n 's/^payload=//p' "$TXN" 2>/dev/null | head -n1)"
 hu_log() {
 	mkdir -p "/data/adb/qsc/runtime/diagnostics" 2>/dev/null
@@ -126,11 +140,20 @@ while [ "$_i" -lt 180 ]; do
 		rm -f "$OLD/data/service.lock" 2>/dev/null
 		rm -rf "$OLD/data/service.lock.d" 2>/dev/null
 		if [ -f "$OLD/service.sh" ]; then
-			hu_log "recover: 无 service 进程，清除锁并重拉 service.sh"
-			if command -v setsid >/dev/null 2>&1; then
-				setsid sh "$OLD/service.sh" </dev/null >/dev/null 2>&1 &
+			_err_prev="$(tail -c 300 "$OLD/data/service_start.err" 2>/dev/null | tr '\n' ' ')"
+			_bb=""
+			for _c in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox; do
+				[ -x "$_c" ] && { _bb="$_c"; break; }
+			done
+			hu_log "recover: 无 service 进程，清除锁并重拉 service.sh via=${_bb:-sh} 上次报错=${_err_prev:-无}"
+			# 与开机一致用 busybox ash；PATH 里的 sh 可能是 mksh
+			if [ -n "$_bb" ]; then
+				ASH_STANDALONE=1 "$_bb" setsid "$_bb" sh "$OLD/service.sh" \
+					</dev/null >/dev/null 2>"$OLD/data/service_start.err" &
+			elif command -v setsid >/dev/null 2>&1; then
+				setsid sh "$OLD/service.sh" </dev/null >/dev/null 2>"$OLD/data/service_start.err" &
 			else
-				nohup sh "$OLD/service.sh" </dev/null >/dev/null 2>&1 &
+				nohup sh "$OLD/service.sh" </dev/null >/dev/null 2>"$OLD/data/service_start.err" &
 			fi
 		fi
 	fi
@@ -165,7 +188,7 @@ if [ "$_verified" -ne 1 ]; then
 	_now="$(date +%s 2>/dev/null)"
 	_alive=0
 	hu_pid_alive "$_pid" && _alive=1
-	hu_log "verify_fail: pid=${_pid:-?} alive=$_alive loops=${_loops:-?} hb=${_hb:-?} now=${_now:-?} file_pid=$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n') procs=$(hu_stray_service_pids) restarted=$_restarted"
+	hu_log "verify_fail: pid=${_pid:-?} alive=$_alive loops=${_loops:-?} hb=${_hb:-?} now=${_now:-?} file_pid=$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n') procs=$(hu_stray_service_pids) restarted=$_restarted sh=$(readlink /proc/$$/exe 2>/dev/null) err=$(tail -c 300 "$OLD/data/service_start.err" 2>/dev/null | tr '\n' ' ')"
 	hu_fallback "服务接管校验失败"
 	exit 1
 fi

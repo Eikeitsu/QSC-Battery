@@ -108,14 +108,33 @@ elif [ -f "$MODDIR/bin/lib/hot_update_charge.sh" ]; then
 		qsc_hot_prestop_safeguard "$MODDIR" || true
 fi
 
+HU_LOG="/data/adb/qsc/runtime/diagnostics/hot_update.log"
+hu_note() {
+	mkdir -p "${HU_LOG%/*}" 2>/dev/null
+	echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$HU_LOG" 2>/dev/null
+}
+hu_note "hotinstall: pid=$$ ppid=$PPID sh=$(readlink /proc/$$/exe 2>/dev/null) dir=$MODDIR"
+
+# 与开机一致用管理器 busybox ash 跑服务；PATH 里的 sh 可能是 /system/bin/sh（mksh）
+qsc_hot_service_bb() {
+	for _bb in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox; do
+		[ -x "$_bb" ] && { echo "$_bb"; return 0; }
+	done
+	return 1
+}
 qsc_hot_start_service() {
 	[ -f "$MODDIR/service.sh" ] || return 1
+	_err="$MODDIR/data/service_start.err"
+	_bb="$(qsc_hot_service_bb)"
 	# 安装器结束时可能连带清理当前会话；让常驻服务先脱离该会话。
-	if command -v setsid >/dev/null 2>&1; then
-		setsid sh "$MODDIR/service.sh" </dev/null >/dev/null 2>&1 &
+	if [ -n "$_bb" ]; then
+		ASH_STANDALONE=1 "$_bb" setsid "$_bb" sh "$MODDIR/service.sh" </dev/null >/dev/null 2>"$_err" &
+	elif command -v setsid >/dev/null 2>&1; then
+		setsid sh "$MODDIR/service.sh" </dev/null >/dev/null 2>"$_err" &
 	else
-		nohup sh "$MODDIR/service.sh" </dev/null >/dev/null 2>&1 &
+		nohup sh "$MODDIR/service.sh" </dev/null >/dev/null 2>"$_err" &
 	fi
+	hu_note "hotinstall: 拉起 service pid=$! via=${_bb:-sh}"
 	return 0
 }
 qsc_hot_start_service || true

@@ -207,8 +207,16 @@ qscd_restart_service() {
 	# 旧服务的子进程（如 qscd watch）继承了 flock FD：删锁文件让新服务拿新 inode
 	rm -f "$DATADIR/service.lock" "$DATADIR/service_pid" 2>/dev/null
 	rm -rf "$DATADIR/service.lock.d" 2>/dev/null
-	[ -x "$MODDIR/service.sh" ] || return 0
-	(nohup "$MODDIR/service.sh" >/dev/null 2>&1 &) 2>/dev/null
+	[ -f "$MODDIR/service.sh" ] || return 0
+	# 与开机一致用管理器 busybox ash；直接执行会走 shebang 的 /system/bin/sh（mksh）
+	for _bb in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox; do
+		if [ -x "$_bb" ]; then
+			(ASH_STANDALONE=1 nohup "$_bb" setsid "$_bb" sh "$MODDIR/service.sh" \
+				</dev/null >/dev/null 2>&1 &) 2>/dev/null
+			return 0
+		fi
+	done
+	(nohup sh "$MODDIR/service.sh" </dev/null >/dev/null 2>&1 &) 2>/dev/null
 }
 
 # 装好后必须能过 probe，否则说明本机建不起 netlink 套接字，留着也没用

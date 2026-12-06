@@ -26,12 +26,13 @@ QSC_SERVICE_HAS_FLOCK=0
 qsc_service_try_singleton() {
 	local old
 	if command -v flock >/dev/null 2>&1; then
-		# FD 200 持锁至进程退出；非阻塞失败则已有实例
-		if ! exec 200>"$QSC_SERVICE_LOCK" 2>/dev/null; then
+		# FD 9 持锁至进程退出；非阻塞失败则已有实例。
+		# 只能用单位数 FD：/system/bin/sh（mksh）把 200> 当成命令 `exec 200`，找不到即整个 shell 退出
+		if ! exec 9>"$QSC_SERVICE_LOCK" 2>/dev/null; then
 			echo "qsc: cannot create service lock，exit" >&2
 			return 1
 		fi
-		if flock -n 200 2>/dev/null; then
+		if flock -n 9 2>/dev/null; then
 			QSC_SERVICE_HAS_FLOCK=1
 			return 0
 		fi
@@ -81,6 +82,8 @@ if ! qsc_service_write_boot_markers; then
 	mkdir -p "$DATADIR" 2>/dev/null
 	qsc_service_write_boot_markers || true
 fi
+# 热更新拉起时 stderr 接在 data/service_start.err 供诊断；过了启动期就不再写，避免常驻增长
+exec 2>/dev/null
 # 不再拉常驻 heartbeat 子进程；心跳只在 lean/满轮/开机由 qsc_service_heartbeat 节流写盘。
 qsc_service_exit() {
 	if [ "$(cat "$DATADIR/service_pid" 2>/dev/null | tr -d ' \r\n')" = "$$" ]; then
