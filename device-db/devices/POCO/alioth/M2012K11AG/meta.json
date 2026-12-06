@@ -1,0 +1,15 @@
+{
+  "brand": "POCO",
+  "device": "alioth",
+  "model": "M2012K11AG",
+  "marketname": "POCO F3",
+  "last_seen": "2026-12-04T16:29:27Z",
+  "last_dedupe_key": "9ac1251490f22114d9fca046b434b71ab6fe340a5910afb2a67e8c19698ab06f",
+  "preferred": null,
+  "active": {
+    "path": "/sys/class/power_supply/bq2597x-standalone/charging_enabled",
+    "start": "1",
+    "stop": "0"
+  },
+  "sample_count": 1
+}
