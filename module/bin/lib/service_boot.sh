@@ -95,7 +95,9 @@ qsc_service_exit() {
 		[ "$_lk" = "$$" ] && rm -rf "$QSC_SERVICE_LOCK_DIR" 2>/dev/null
 	fi
 }
-trap qsc_service_exit 0 1 2 3 15
+trap qsc_service_exit 0
+# 信号处理必须真正退出：只清理不 exit 会让 pkill 杀不掉旧服务，热更新新旧两份叠跑
+trap 'exit 143' 1 2 3 15
 # 清理极老版本残留的 heartbeat pid 文件（不再杀进程）
 rm -f "$DATADIR/service_heartbeat_pid" 2>/dev/null
 

@@ -76,6 +76,20 @@ do
 	pkill -f "$_pat" 2>/dev/null || true
 done
 sleep 1
+# 旧版 service 的 TERM trap 不退出：残留则强杀，否则新服务被单实例挡掉、verifier 误判
+_k=0
+while pgrep -f "$MODDIR/service.sh" >/dev/null 2>&1 && [ "$_k" -lt 3 ]; do
+	sleep 1
+	_k=$((_k + 1))
+done
+for _pat in \
+	"$MODDIR/service.sh" \
+	"$MODDIR/bin/qsc_switch.sh" \
+	"/data/adb/modules/QSC_Battery/service.sh" \
+	"/data/adb/modules/QSC_Battery/bin/qsc_switch.sh"
+do
+	pkill -9 -f "$_pat" 2>/dev/null || true
+done
 # pkill 后清单实例锁，避免新 service 秒退、verifier 读到空 pid/loops
 mkdir -p "$MODDIR/data" 2>/dev/null
 rm -f "$MODDIR/data/service.lock" \

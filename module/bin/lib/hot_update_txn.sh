@@ -97,19 +97,17 @@ hu_pid_alive() {
 	esac
 	kill -0 "$1" 2>/dev/null
 }
+# 只认新服务写入的 service_pid：pgrep 会命中没杀掉的旧进程，造成「存活」假象并跳过恢复
 hu_find_service_pid() {
 	_pid="$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n')"
 	if hu_pid_alive "$_pid"; then
 		echo "$_pid"
 		return 0
 	fi
-	# pid 文件空/过期时，回退找仍在跑的 service.sh（热更新后写盘失败常见）
-	_pid="$(pgrep -f "$OLD/service.sh" 2>/dev/null | head -n1 | tr -d ' \r\n')"
-	if hu_pid_alive "$_pid"; then
-		echo "$_pid"
-		return 0
-	fi
 	return 1
+}
+hu_stray_service_pids() {
+	pgrep -f "$OLD/service.sh" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//'
 }
 while [ "$_i" -lt 180 ]; do
 	_pid="$(hu_find_service_pid 2>/dev/null || true)"
@@ -118,6 +116,13 @@ while [ "$_i" -lt 180 ]; do
 	# 约 15s 仍无进程：主动再拉一次服务，避免 hotinstall 启动被 singleton/锁误伤
 	if [ "$_restarted" = "0" ] && [ "$_i" -ge 15 ] && ! hu_pid_alive "$_pid"; then
 		_restarted=1
+		_stray="$(hu_stray_service_pids)"
+		if [ -n "$_stray" ]; then
+			hu_log "recover: 无有效 service_pid，强杀残留 service 进程 $_stray"
+			pkill -9 -f "$OLD/service.sh" 2>/dev/null || true
+			pkill -9 -f "$OLD/bin/qsc_switch.sh" 2>/dev/null || true
+			sleep 1
+		fi
 		rm -f "$OLD/data/service.lock" 2>/dev/null
 		rm -rf "$OLD/data/service.lock.d" 2>/dev/null
 		if [ -f "$OLD/service.sh" ]; then
@@ -160,7 +165,7 @@ if [ "$_verified" -ne 1 ]; then
 	_now="$(date +%s 2>/dev/null)"
 	_alive=0
 	hu_pid_alive "$_pid" && _alive=1
-	hu_log "verify_fail: pid=${_pid:-?} alive=$_alive loops=${_loops:-?} hb=${_hb:-?} now=${_now:-?} file_pid=$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n')"
+	hu_log "verify_fail: pid=${_pid:-?} alive=$_alive loops=${_loops:-?} hb=${_hb:-?} now=${_now:-?} file_pid=$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n') procs=$(hu_stray_service_pids) restarted=$_restarted"
 	hu_fallback "服务接管校验失败"
 	exit 1
 fi
@@ -462,6 +467,18 @@ esac
 pkill -f "$OLD/service.sh" 2>/dev/null || true
 pkill -f "$OLD/bin/qsc_switch.sh" 2>/dev/null || true
 sleep 1
+# 旧版 service 的 TERM trap 不退出，且阻塞在 qscd wait/sleep 时信号会延后：短等后强杀
+_k=0
+while pgrep -f "$OLD/service.sh" >/dev/null 2>&1 && [ "$_k" -lt 3 ]; do
+	sleep 1
+	_k=$((_k + 1))
+done
+if pgrep -f "$OLD/service.sh" >/dev/null 2>&1; then
+	hu_log "stop: 旧 service 未响应 TERM，强杀 $(pgrep -f "$OLD/service.sh" 2>/dev/null | tr '\n' ' ')"
+	pkill -9 -f "$OLD/service.sh" 2>/dev/null || true
+	pkill -9 -f "$OLD/bin/qsc_switch.sh" 2>/dev/null || true
+	sleep 1
+fi
 # 服务已停：打 dirty + 清单实例锁/旧 pid，避免随后 hotinstall 拉起的服务秒退
 mkdir -p "$OLD/data" 2>/dev/null
 rm -f "$OLD/data/service.lock" \
