@@ -6,6 +6,7 @@ import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.PermStatus
 import com.qsc.battery.core.PermissionChecker
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.repo.RecommendedPreset
 import com.qsc.battery.xposed.XpRuntime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,8 @@ data class MoreUiState(
     val reportBusy: Boolean = false,
     /** 已测出的 preferred 路径；空表示还不能交适配 */
     val preferredPath: String = "",
+    /** 远程已审核推荐节点（仅 preferred 为空且已同意上报时拉取；应用需用户确认） */
+    val recommended: RecommendedPreset? = null,
 ) {
     val anyReportBusy: Boolean get() = adaptBusy || reportBusy
 }
@@ -64,6 +67,31 @@ class MoreViewModel(
                     reportConsent = consent,
                     preferredPath = preferred,
                 )
+            }
+        }
+        // 推荐节点单独后台拉取，不阻塞主状态刷新；未同意上报或已有 preferred 时不查询
+        viewModelScope.launch {
+            val consent = container.deviceReportRepository.isConsented()
+            val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
+            val rec = if (consent && preferred.isBlank()) {
+                container.deviceReportRepository.fetchRecommendedPreset()
+            } else {
+                null
+            }
+            _ui.update { it.copy(recommended = rec) }
+        }
+    }
+
+    fun applyRecommended(onResult: suspend (String) -> Unit) {
+        val rec = _ui.value.recommended ?: return
+        viewModelScope.launch {
+            val ok = container.deviceReportRepository.applyRecommendedPreset(rec)
+            if (ok) {
+                _ui.update { it.copy(recommended = null) }
+                onResult("已写入推荐节点，请用 Action 测开关确认能停充")
+                refreshMeta()
+            } else {
+                onResult("写入推荐节点失败")
             }
         }
     }

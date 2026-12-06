@@ -65,6 +65,7 @@ fun MoreScreen(
     var tileSheet by remember { mutableStateOf(false) }
     var consentDialog by remember { mutableStateOf(false) }
     var adaptConfirmDialog by remember { mutableStateOf(false) }
+    var recommendConfirmDialog by remember { mutableStateOf(false) }
     var bugReportDialog by remember { mutableStateOf(false) }
     var pendingReportKind by remember { mutableStateOf<String?>(null) }
 
@@ -168,6 +169,14 @@ fun MoreScreen(
                         }
                     },
                 )
+                ui.recommended?.let { rec ->
+                    ChargeDivider()
+                    ChargeListRow(
+                        title = "应用社区推荐节点",
+                        summary = "${rec.name}（已审核，${rec.sampleCount} 份样本）\n${rec.preferredSwitch}",
+                        onClick = { recommendConfirmDialog = true },
+                    )
+                }
                 ChargeDivider()
                 ChargeListRow(
                     title = if (ui.adaptBusy) "提交适配中…" else "提交本机适配",
@@ -262,6 +271,32 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    val recommended = ui.recommended
+    if (recommendConfirmDialog && recommended != null) {
+        AlertDialog(
+            onDismissRequest = { recommendConfirmDialog = false },
+            title = { Text("应用推荐节点？") },
+            text = {
+                Text(
+                    "将写入 preferred：\n${recommended.preferredSwitch}\n" +
+                        "开：${recommended.start}  关：${recommended.stop}\n\n" +
+                        "写入后仍请用 Action 测开关，确认本机真能停充。",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        recommendConfirmDialog = false
+                        vm.applyRecommended { snackbar.showSnackbar(it) }
+                    },
+                ) { Text("应用") }
+            },
+            dismissButton = {
+                TextButton(onClick = { recommendConfirmDialog = false }) { Text("取消") }
+            },
+        )
     }
 
     if (adaptConfirmDialog) {

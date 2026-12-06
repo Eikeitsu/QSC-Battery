@@ -29,9 +29,14 @@ device-db/
 # 含适配节点
 dedupe_key = sha256(device|model|fp_short|preferred_switch|start|stop)
 
-# 仅身份资料
+# 仅身份资料（开机自动上报，停充是否有效都会上报）
 dedupe_key = sha256(device|model|fp_short|identity)
+
+# 已验证生效节点的资料（停充有效后的补报）
+dedupe_key = sha256(device|model|fp_short|active|active_path|start|stop)
 ```
+
+- `fp_short`：`sha256(ro.build.fingerprint)` 前 12 位。每次 OTA 或补丁都会变，因此同一台设备的新 build 会产生新 key。
 
 同 `dedupe_key` 不得重复写入 `reports/`；可更新 `meta.json` 的 `last_seen`。
 
@@ -68,3 +73,20 @@ dedupe_key = sha256(device|model|fp_short|identity)
 响应含 `content_fnv` 内容指纹；HMAC 签名可后续用 Worker Secret 加挂。
 
 客户端流程（目标）：拉取 → 测开关确认 → 写入 `preferred_switch`；社区 JSON 粘贴仍保留作备份。
+
+## 预设生命周期（维护者）
+
+| 步骤       | 命令                                                                                             | 结果                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| 统计样本   | `node tooling/scripts/device-db-stats.mjs`                                                       | 只读汇总，不改文件                                                  |
+| 生成候选   | `node tooling/scripts/device-preset-build.mjs`                                                   | `device-db/presets/candidates.json`（draft，不下发）                |
+| 实测后升级 | `node tooling/scripts/device-preset-build.mjs --promote <id> --switch-test-ok`                   | 写入 `docs/public/device-presets.json`，`reviewed`，`revision` 递增 |
+| 废弃       | `node tooling/scripts/device-preset-build.mjs --deprecate <id> --replaced-by <新id>`             | `deprecated`，`revision` 递增；替代项须已 `reviewed`                |
+| 同步 KV    | `node tooling/scripts/device-preset-sync-kv.mjs`（dry-run）；加 `--apply` 与 `CF_*` 环境变量写入 | KV `preset:catalog`                                                 |
+
+规则：
+
+- **只有实测过开关的节点才能 `--switch-test-ok`**；候选来自 `active` 节点，可能是误命中（例如触摸屏节点名），必须人工核对。
+- `revision` 每次内容变更递增；客户端可据此判断是否更新。
+- 下发只返回 `reviewed`；`draft` / `deprecated` 不会出现在 `/v1/preset` 结果中。
+- 修改 `docs/public/device-presets.json` 后，`check-device-db.mjs`（CI）会校验必填字段、枚举与 id 唯一。

@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-06",
+  "note": "draft 候选，不下发；审核后用 --promote 写入 docs/public/device-presets.json",
+  "presets": [
+    {
+      "id": "auto.M2012K11AG.603e1444",
+      "name": "POCO POCO F3 充电节点（自动候选）",
+      "matches": ["M2012K11AG"],
+      "note": "自动生成：1 份样本，active=/sys/class/power_supply/bq2597x-standalone/charging_enabled",
+      "revision": 1,
+      "review_status": "draft",
+      "module_version_min": "2026.12.02",
+      "module_version_max": "2026.12.02",
+      "sample_count": 1,
+      "profile": {
+        "preferred_switch": "/sys/class/power_supply/bq2597x-standalone/charging_enabled",
+        "preferred_start": "1",
+        "preferred_stop": "0",
+        "reassert": "0"
+      }
+    },
+    {
+      "id": "auto.MEIZU_20_Pro.f348eff7",
+      "name": "meizu MEIZU 20 Pro 充电节点（自动候选）",
+      "matches": ["MEIZU 20 Pro"],
+      "note": "自动生成：1 份样本，active=/sys/devices/platform/main_touch.0/charge_enable_node",
+      "revision": 1,
+      "review_status": "draft",
+      "module_version_min": "2026.12.02",
+      "module_version_max": "2026.12.02",
+      "sample_count": 1,
+      "profile": {
+        "preferred_switch": "/sys/devices/platform/main_touch.0/charge_enable_node",
+        "preferred_start": "1",
+        "preferred_stop": "0",
+        "reassert": "0"
+      }
+    },
+    {
+      "id": "auto.V2314A.f3efb414",
+      "name": "vivo V2314A 充电节点（自动候选）",
+      "matches": ["V2314A"],
+      "note": "自动生成：1 份样本，active=/sys/rsc/system_heap/charge/charge_enable",
+      "revision": 1,
+      "review_status": "draft",
+      "module_version_min": "2026.12.02",
+      "module_version_max": "2026.12.02",
+      "sample_count": 1,
+      "profile": {
+        "preferred_switch": "/sys/rsc/system_heap/charge/charge_enable",
+        "preferred_start": "1",
+        "preferred_stop": "0",
+        "reassert": "0"
+      }
+    }
+  ]
+}

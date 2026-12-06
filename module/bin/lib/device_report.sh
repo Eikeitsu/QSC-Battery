@@ -112,6 +112,10 @@ qsc_device_report_dedupe_key() {
 	stop="$(qsc_profile_get preferred_stop 2>/dev/null)"
 	if [ "$kind" = "device-adapt" ] && [ -n "$path" ]; then
 		_raw="${device}|${model}|${fp_short}|${path}|${start}|${stop}"
+	elif [ "$kind" != "device-adapt" ] && qsc_device_report_read_active 2>/dev/null &&
+		[ -n "$QSC_REPORT_ACTIVE_PATH" ]; then
+		# 有生效节点（停充已验证）：身份 + 生效节点各自一条，与开机仅身份的上报不冲突
+		_raw="${device}|${model}|${fp_short}|active|${QSC_REPORT_ACTIVE_PATH}|${QSC_REPORT_ACTIVE_START}|${QSC_REPORT_ACTIVE_STOP}"
 	else
 		_raw="${device}|${model}|${fp_short}|identity"
 	fi
@@ -437,6 +441,7 @@ EOF
 }
 
 # 已同意且本 versionCode 未成功上报 → 尝试一次（调用方应放后台；失败静默）
+# 机型资料（身份）不依赖停充是否有效，始终按 versionCode 上报；停充有效时另由 maybe_stop_ok / maybe_after_test 补报生效节点
 qsc_device_report_maybe_auto() {
 	local ver sent_ver
 	qsc_device_report_consented || return 0

@@ -4,6 +4,18 @@ import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** 远程已审核预设（GET /v1/preset 返回的 reviewed 项）；仅用于展示与用户确认后写入 */
+data class RecommendedPreset(
+    val id: String,
+    val name: String,
+    val preferredSwitch: String,
+    val start: String,
+    val stop: String,
+    val reassert: String,
+    val sampleCount: Int,
+)
 
 class DeviceReportRepository(
     private val root: RootBridge,
@@ -32,6 +44,72 @@ class DeviceReportRepository(
             "mkdir -p '${ModulePaths.DATADIR}' 2>/dev/null; " +
                 "echo $v > '${ModulePaths.DATADIR}/device_report_consent'",
         ).ok
+    }
+
+    /**
+     * 拉取本机型的远程推荐节点（仅 reviewed）。只做 GET，不上传任何资料。
+     * 调用方应仅在用户已同意上报时调用（与隐私开关一致）。
+     */
+    suspend fun fetchRecommendedPreset(): RecommendedPreset? = withContext(Dispatchers.IO) {
+        val script = "m=\$(getprop ro.product.model | tr -cd 'A-Za-z0-9._-'); " +
+            "d=\$(getprop ro.product.device | tr -cd 'A-Za-z0-9._-'); " +
+            "for b in $PRESET_BASES; do " +
+            "out=\$(curl -fsS --max-time 10 \"\$b/v1/preset?model=\$m&device=\$d\" 2>/dev/null) || " +
+            "out=\$(wget -qO- -T 10 \"\$b/v1/preset?model=\$m&device=\$d\" 2>/dev/null); " +
+            "[ -n \"\$out\" ] && { printf '%s' \"\$out\"; exit 0; }; " +
+            "done"
+        val body = root.exec(script, FETCH_TIMEOUT_MS).out.trim()
+        if (body.isEmpty()) return@withContext null
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return@withContext null
+        if (!json.optBoolean("ok", false)) return@withContext null
+        val arr = json.optJSONArray("presets") ?: return@withContext null
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            if (p.optString("review_status") != "reviewed") continue
+            val prof = p.optJSONObject("profile") ?: continue
+            val preset = RecommendedPreset(
+                id = p.optString("id"),
+                name = p.optString("name"),
+                preferredSwitch = prof.optString("preferred_switch"),
+                start = prof.optString("preferred_start"),
+                stop = prof.optString("preferred_stop"),
+                reassert = prof.optString("reassert", "0"),
+                sampleCount = p.optInt("sample_count", 0),
+            )
+            if (isSafePreset(preset)) return@withContext preset
+        }
+        null
+    }
+
+    /** 用户确认后写入 device.profile（与 WebUI applyDeviceProfileExport 同一字段） */
+    suspend fun applyRecommendedPreset(p: RecommendedPreset): Boolean = withContext(Dispatchers.IO) {
+        if (!isSafePreset(p)) return@withContext false
+        val f = ModulePaths.DEVICE_PROFILE
+        val cmds = mutableListOf(
+            "mkdir -p '${ModulePaths.DATADIR}' 2>/dev/null",
+            "[ -f '$f' ] || echo '# QSC device.profile' > '$f'",
+        )
+        val kv = listOf(
+            "preferred_switch" to p.preferredSwitch,
+            "preferred_start" to p.start,
+            "preferred_stop" to p.stop,
+            "reassert" to p.reassert,
+        )
+        for ((k, v) in kv) {
+            val sv = v.replace("'", "")
+            cmds += "tmp=\"$f.set.\$\$\"; " +
+                "awk -v k='$k' -v v='$sv' 'BEGIN{done=0} { if(!done && index(\$0,k\"=\")==1){ print k\"=\"v; done=1 } else print } " +
+                "END{ if(!done) print k\"=\"v }' '$f' > \"\$tmp\" && mv -f \"\$tmp\" '$f'"
+        }
+        root.exec(cmds.joinToString("; ")).ok
+    }
+
+    private fun isSafePreset(p: RecommendedPreset): Boolean {
+        val path = p.preferredSwitch
+        val pathOk = (path.startsWith("/sys/") || path.startsWith("/proc/")) &&
+            !path.contains("..") && PATH_RE.matches(path)
+        val nodeOk = NODE_RE.matches(p.start) && NODE_RE.matches(p.stop)
+        return pathOk && nodeOk && (p.reassert == "0" || p.reassert == "1")
     }
 
     private fun shellPrelude(): String = "MODDIR='${ModulePaths.MODDIR}'; . \"\$MODDIR/bin/common.sh\" || exit 1; "
@@ -139,5 +217,12 @@ class DeviceReportRepository(
 
         /** 组包 + curl/wget 上传（shell 内另有 connect/max-time） */
         private const val NETWORK_TIMEOUT_MS = 60_000L
+
+        /** 预设查询只读，超时更短；与模块 device_report.sh 的域名优先级一致 */
+        private const val FETCH_TIMEOUT_MS = 35_000L
+        private const val PRESET_BASES =
+            "https://qsc.angelxyj.dpdns.org https://qsc.angelxyj.ds5.net https://qsc-device-db.xuxiaomo.workers.dev"
+        private val PATH_RE = Regex("^[A-Za-z0-9._/:+-]+$")
+        private val NODE_RE = Regex("^[A-Za-z0-9_]{1,16}$")
     }
 }
