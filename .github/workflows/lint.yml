@@ -40,7 +40,23 @@ jobs:
 
       - name: Commitlint (PR range)
         if: github.event_name == 'pull_request'
-        run: npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # bot 分支（如 bot/device-db-inbox）追加提交 / 重跑旧事件时，事件里的 sha 可能不在本地对象库
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" 2>/dev/null || true
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null \
+            && git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            npx commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+          elif git rev-parse -q --verify HEAD^2 >/dev/null; then
+            echo "::warning::PR sha 范围不可用，改用 origin/${BASE_REF}..HEAD^2"
+            npx commitlint --from "origin/${BASE_REF}" --to "$(git rev-parse HEAD^2)" --verbose
+          else
+            echo "::warning::PR sha 范围不可用，仅检查最近一条提交"
+            npx commitlint --last --verbose
+          fi
 
   shell:
     name: Shell (lint / ash tests / contracts)

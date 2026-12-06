@@ -67,11 +67,12 @@ curl -sS "https://qsc.angelxyj.dpdns.org/v1/queue" \
 
 ## Cloudflare 控制台关联本仓库
 
-| 项                  | 值                                   |
-| ------------------- | ------------------------------------ |
-| Root directory      | `tooling/device-db-worker`           |
-| Deploy command      | `npx wrangler deploy`                |
-| Build watch paths   | `tooling/device-db-worker/*`         |
-| Variables / Secrets | `GITHUB_TOKEN`、`FLUSH_SECRET`       |
-| KV                  | 绑定名为 `QUEUE`                     |
-| Triggers → Cron     | `0 0 * * 1`（与 wrangler.toml 一致） |
+| 项                  | 值                                           |
+| ------------------- | -------------------------------------------- |
+| Root directory      | `tooling/device-db-worker`                   |
+| Deploy command      | `npx wrangler deploy`                        |
+| 非生产分支构建      | 关闭（仅 `main` 触发 `npx wrangler deploy`） |
+| Build watch paths   | `tooling/device-db-worker/*`                 |
+| Variables / Secrets | `GITHUB_TOKEN`、`FLUSH_SECRET`               |
+| KV                  | 绑定名为 `QUEUE`                             |
+| Triggers → Cron     | `0 0 * * 1`（与 wrangler.toml 一致）         |
