@@ -1,5 +1,222 @@
 {
   "version": 1,
-  "updated_at": "2026-12-01",
-  "entries": []
+  "updated_at": "2026-12-06",
+  "entries": [
+    {
+      "dedupe_key": "601fc4b07d780272be7fdaded7aeec8fee47dbde2f001db315affd5ef188d1d4",
+      "kind": "device-report",
+      "brand": "Redmi",
+      "device": "warsaw",
+      "model": "M332BF",
+      "path": "devices/Redmi/warsaw/M332BF/reports/2026-12-02_4ac50e875368_765744a8.json",
+      "updated_at": "2026-12-02T05:35:41Z"
+    },
+    {
+      "dedupe_key": "53a1d51ebf7c6d27d52a4e6d792aea238dfeca709b541bc46b9adeb76a2af3d5",
+      "kind": "device-report",
+      "brand": "OnePlus",
+      "device": "OP5D0DL1",
+      "model": "PJZ110",
+      "path": "devices/OnePlus/OP5D0DL1/PJZ110/reports/2026-12-02_3716edc248ab_67a528b0.json",
+      "updated_at": "2026-12-02T08:03:59Z"
+    },
+    {
+      "dedupe_key": "5faab03223672126010bfddb48145613dd4629db351825d388d767949b20f1e8",
+      "kind": "device-report",
+      "brand": "OnePlus",
+      "device": "OP5929L1",
+      "model": "PJD110",
+      "path": "devices/OnePlus/OP5929L1/PJD110/reports/2026-12-02_aecdeca60579_87abb947.json",
+      "updated_at": "2026-12-02T10:06:29Z"
+    },
+    {
+      "dedupe_key": "d6ec5d35867dcad50d23d98349dc79b1de5baaa64a0d0465a3e4d2f8356bf700",
+      "kind": "device-report",
+      "brand": "meizu",
+      "device": "meizu20",
+      "model": "MEIZU_20",
+      "path": "devices/meizu/meizu20/MEIZU_20/reports/2026-12-02_4f3dadf41f65_7861dc9f.json",
+      "updated_at": "2026-12-02T11:28:45Z"
+    },
+    {
+      "dedupe_key": "5bcead262027d463a683a5833c41c44939ad320b6e690879497b57859d4cf2b3",
+      "kind": "device-report",
+      "brand": "Redmi",
+      "device": "vermeer",
+      "model": "23113RKC6C",
+      "path": "devices/Redmi/vermeer/23113RKC6C/reports/2026-12-04_2eef69d2dad1_3bdf0d95.json",
+      "updated_at": "2026-12-04T12:04:16Z"
+    },
+    {
+      "dedupe_key": "c1867c1c6a1a8b34c23dbf5f7794c972b0d618415e3edb658d1f794f7d1764c6",
+      "kind": "device-report",
+      "brand": "OPPO",
+      "device": "OP5DC1L1",
+      "model": "PKH110",
+      "path": "devices/OPPO/OP5DC1L1/PKH110/reports/2026-12-02_29a853c1376a_40f44ff2.json",
+      "updated_at": "2026-12-02T18:54:51Z"
+    },
+    {
+      "dedupe_key": "ccfbb33bce6024274a747e60d015dcb3413c9a3a85a4c55fa4cb7aad9696c54f",
+      "kind": "device-report",
+      "brand": "Redmi",
+      "device": "songyuan",
+      "model": "M098FE",
+      "path": "devices/Redmi/songyuan/M098FE/reports/2026-12-03_17ef1230426b_9f2f4255.json",
+      "updated_at": "2026-12-03T01:55:41Z"
+    },
+    {
+      "dedupe_key": "9ddb5ddb6e347c41947766b0854bb7772de1a3639fbacb1155be2da52890a9af",
+      "kind": "device-report",
+      "brand": "Xiaomi",
+      "device": "haotian",
+      "model": "2410DPN6CC",
+      "path": "devices/Xiaomi/haotian/2410DPN6CC/reports/2026-12-03_13cec6d4d717_1cb480d4.json",
+      "updated_at": "2026-12-03T02:09:40Z"
+    },
+    {
+      "dedupe_key": "e65d6232aa9afc11aec2e09ddba94e07546fe559b81379eec49ebc26228b3c7a",
+      "kind": "device-report",
+      "brand": "Xiaomi",
+      "device": "cas",
+      "model": "M2007J1SC",
+      "path": "devices/Xiaomi/cas/M2007J1SC/reports/2026-12-04_06fa6432fd47_eff81f35.json",
+      "updated_at": "2026-12-04T02:58:14Z"
+    },
+    {
+      "dedupe_key": "991e3864624b20fc62fa08ddf001c93ed416154e454ec0e3ec28622fe4399186",
+      "kind": "device-report",
+      "brand": "Xiaomi",
+      "device": "unicorn",
+      "model": "2206122SC",
+      "path": "devices/Xiaomi/unicorn/2206122SC/reports/2026-12-03_fb5439530cdf_52d4b525.json",
+      "updated_at": "2026-12-03T03:47:10Z"
+    },
+    {
+      "dedupe_key": "8f711a7f0a947f760ffa455808a5b9aeed8ee863b467f054a907a13277ec8558",
+      "kind": "device-report",
+      "brand": "Xiaomi",
+      "device": "fuxi",
+      "model": "2211133C",
+      "path": "devices/Xiaomi/fuxi/2211133C/reports/2026-12-03_fcf3cc75333f_233e5bbc.json",
+      "updated_at": "2026-12-03T06:25:00Z"
+    },
+    {
+      "dedupe_key": "312adad228b56cfe527e75fa6e5cca16e3dfd4bbc2b4e4070d413d59fcf4e14b",
+      "kind": "device-report",
+      "brand": "Redmi",
+      "device": "miro",
+      "model": "24122RKC7C",
+      "path": "devices/Redmi/miro/24122RKC7C/reports/2026-12-03_d9aa03a87381_75d67352.json",
+      "updated_at": "2026-12-03T07:46:10Z"
+    },
+    {
+      "dedupe_key": "38e17e76c01eacdc10f8a3ef96779693940d288e3153c97e1c1ab5ed185d6780",
+      "kind": "device-report",
+      "brand": "Redmi",
+      "device": "diting",
+      "model": "22081212C",
+      "path": "devices/Redmi/diting/22081212C/reports/2026-12-03_6bca0ad64967_79abbb56.json",
+      "updated_at": "2026-12-03T08:38:18Z"
+    },
+    {
+      "dedupe_key": "330a354a9bb284040cf8c7cdf1fbc4fad9dc72af2e2f3df9c34a57afea42bdd5",
+      "kind": "device-report",
+      "brand": "vivo",
+      "device": "PD2314",
+      "model": "V2314A",
+      "path": "devices/vivo/PD2314/V2314A/reports/2026-12-03_415e250892b3_da79169d.json",
+      "updated_at": "2026-12-03T11:21:16Z"
+    },
+    {
+      "dedupe_key": "51208fe018a450980eda3b02415a8c2b1a7e4d012c4371d0d24f577b4297bc77",
+      "kind": "device-report",
+      "brand": "Redmi",
+      "device": "cannon",
+      "model": "M2007J22C",
+      "path": "devices/Redmi/cannon/M2007J22C/reports/2026-12-05_ab9c866a5665_742440dc.json",
+      "updated_at": "2026-12-05T01:23:25Z"
+    },
+    {
+      "dedupe_key": "f090b281e06aff94e3d3730c51934f665335c110b91c7f4cf042eeeb67a1d609",
+      "kind": "device-report",
+      "brand": "samsung",
+      "device": "c2q",
+      "model": "SM-N9860",
+      "path": "devices/samsung/c2q/SM-N9860/reports/2026-12-03_b3cde2f9da78_3cc2540f.json",
+      "updated_at": "2026-12-03T18:42:59Z"
+    },
+    {
+      "dedupe_key": "f57e555f3bd067be89bb727393f9a1e0d17c8722a16a753b9a492a0d48c0b70b",
+      "kind": "device-report",
+      "brand": "vivo",
+      "device": "PD2244",
+      "model": "V2244A",
+      "path": "devices/vivo/PD2244/V2244A/reports/2026-12-03_579c6b777fbb_21a50c38.json",
+      "updated_at": "2026-12-03T21:43:33Z"
+    },
+    {
+      "dedupe_key": "b3884684248d1e972cbeb5efbab8de54b2bb482d2a7005a789f80e11b9ac9223",
+      "kind": "device-report",
+      "brand": "Xiaomi",
+      "device": "popsicle",
+      "model": "2509FPN0BC",
+      "path": "devices/Xiaomi/popsicle/2509FPN0BC/reports/2026-12-04_f51903112ddd_b71c6097.json",
+      "updated_at": "2026-12-04T00:31:09Z"
+    },
+    {
+      "dedupe_key": "f8397862c5c7ee0fb6d05a9f00a19c46c052d9189e7f01192071ebef565722fd",
+      "kind": "device-report",
+      "brand": "meizu",
+      "device": "meizu20Pro",
+      "model": "MEIZU_20_Pro",
+      "path": "devices/meizu/meizu20Pro/MEIZU_20_Pro/reports/2026-12-04_dd323b1b22f6_079c30f8.json",
+      "updated_at": "2026-12-04T02:10:52Z"
+    },
+    {
+      "dedupe_key": "13280b1d2e4671a5b0f1d116bdbd116591e85c3084f794835dd516c1a6cdeb44",
+      "kind": "device-report",
+      "brand": "OnePlus",
+      "device": "OP615EL1",
+      "model": "OPD2413",
+      "path": "devices/OnePlus/OP615EL1/OPD2413/reports/2026-12-04_7d94d83d62d0_ac558e34.json",
+      "updated_at": "2026-12-04T13:06:50Z"
+    },
+    {
+      "dedupe_key": "9ac1251490f22114d9fca046b434b71ab6fe340a5910afb2a67e8c19698ab06f",
+      "kind": "device-report",
+      "brand": "POCO",
+      "device": "alioth",
+      "model": "M2012K11AG",
+      "path": "devices/POCO/alioth/M2012K11AG/reports/2026-12-04_fcf0e2f21f0b_2cc75bbc.json",
+      "updated_at": "2026-12-04T16:29:27Z"
+    },
+    {
+      "dedupe_key": "105355b54c872baf788eda2cc40a7e221e8ac58e16727e55ccba089a05556adb",
+      "kind": "device-report",
+      "brand": "Xiaomi",
+      "device": "shennong",
+      "model": "23116PN5BC",
+      "path": "devices/Xiaomi/shennong/23116PN5BC/reports/2026-12-05_19e0b2a98a28_508d87ad.json",
+      "updated_at": "2026-12-05T12:35:26Z"
+    },
+    {
+      "dedupe_key": "cbd679b116a76625d5034eec1e3e3310aaacda3be6b917d8c34ef1a4b58cbf3a",
+      "kind": "device-report",
+      "brand": "Redmi",
+      "device": "xaga",
+      "model": "22041216C",
+      "path": "devices/Redmi/xaga/22041216C/reports/2026-12-05_ebaa26749b13_a0bb0d9a.json",
+      "updated_at": "2026-12-05T13:39:30Z"
+    },
+    {
+      "dedupe_key": "8f64c3c8ffa3ec87051b0b014949b6eca1f929fd9f6c065fd6d2378877708907",
+      "kind": "device-report",
+      "brand": "Xiaomi",
+      "device": "dada",
+      "model": "24129PN74C",
+      "path": "devices/Xiaomi/dada/24129PN74C/reports/2026-12-05_da45f0a997e6_fc0884e8.json",
+      "updated_at": "2026-12-05T14:24:21Z"
+    }
+  ]
 }

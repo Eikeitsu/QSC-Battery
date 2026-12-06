@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "kind": "device-report",
+  "dedupe_key": "f8397862c5c7ee0fb6d05a9f00a19c46c052d9189e7f01192071ebef565722fd",
+  "reported_at": "2026-12-04T02:10:52Z",
+  "module_version": "2026.12.02",
+  "identity": {
+    "marketname": "MEIZU 20 Pro",
+    "model": "MEIZU 20 Pro",
+    "device": "meizu20Pro",
+    "brand": "meizu",
+    "manufacturer": "meizu",
+    "release": "13",
+    "sdk": "33",
+    "display_id": "Flyme 10.0.2.0A",
+    "incremental": "1673212739",
+    "fingerprint": "meizu/meizu_20Pro_CN/meizu20Pro:13/TKQ1.221114.001/1673212739:user/release-keys",
+    "fp_short": "dd323b1b22f6",
+    "board": "kalama",
+    "platform": "kalama",
+    "soc": "SM8550"
+  },
+  "active": {
+    "path": "/sys/devices/platform/main_touch.0/charge_enable_node",
+    "start": "1",
+    "stop": "0"
+  },
+  "candidates": [
+    "/proc/driver/charger_limit,start=100,stop=1",
+    "/proc/driver/charger_limit_enable,start=0,stop=1",
+    "/proc/mtk_battery_cmd/current_cmd,start=0_0,stop=0_1",
+    "/proc/mtk_battery_cmd/en_power_path,start=1,stop=0",
+    "/sys/class/asuslib/charger_limit_en,start=0,stop=1",
+    "/sys/class/asuslib/charging_suspend_en,start=0,stop=1",
+    "/sys/class/hw_power/charger/charge_data/enable_charger,start=1,stop=0",
+    "/sys/class/oplus_chg/battery/mmi_charging_enable,start=1,stop=0",
+    "/sys/class/power_supply/ac/device/power_supply/usb/power_switch,start=1,stop=0",
+    "/sys/class/power_supply/battery/ChargerEnable,start=1,stop=0",
+    "/sys/class/power_supply/battery/batt_charging_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/batt_slate_mode,start=0,stop=1",
+    "/sys/class/power_supply/battery/battery_charging_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/battery_input_suspend,start=0,stop=1",
+    "/sys/class/power_supply/battery/charge_behaviour,start=auto,stop=inhibit-charge",
+    "/sys/class/power_supply/battery/charge_charger_state,start=1,stop=0",
+    "/sys/class/power_supply/battery/charge_control_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/charge_control_end_threshold,start=0,stop=pct",
+    "/sys/class/power_supply/battery/charge_disable,start=0,stop=1",
+    "/sys/class/power_supply/battery/charge_enabled,start=1,stop=0"
+  ]
+}

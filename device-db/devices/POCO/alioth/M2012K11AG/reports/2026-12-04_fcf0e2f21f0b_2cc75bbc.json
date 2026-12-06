@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "kind": "device-report",
+  "dedupe_key": "9ac1251490f22114d9fca046b434b71ab6fe340a5910afb2a67e8c19698ab06f",
+  "reported_at": "2026-12-04T16:29:27Z",
+  "module_version": "2026.12.02",
+  "identity": {
+    "marketname": "POCO F3",
+    "model": "M2012K11AG",
+    "device": "alioth",
+    "brand": "POCO",
+    "manufacturer": "Xiaomi",
+    "release": "13",
+    "sdk": "33",
+    "display_id": "TKQ1.221114.001 release-keys",
+    "incremental": "V816.0.10.0.TKHCNXM",
+    "fingerprint": "Redmi/alioth/alioth:13/TKQ1.221114.001/V816.0.10.0.TKHCNXM:user/release-keys",
+    "fp_short": "fcf0e2f21f0b",
+    "board": "alioth",
+    "platform": "kona",
+    "soc": "SM8250"
+  },
+  "active": {
+    "path": "/sys/class/power_supply/bq2597x-standalone/charging_enabled",
+    "start": "1",
+    "stop": "0"
+  },
+  "candidates": [
+    "/proc/driver/charger_limit,start=100,stop=1",
+    "/proc/driver/charger_limit_enable,start=0,stop=1",
+    "/proc/mtk_battery_cmd/current_cmd,start=0_0,stop=0_1",
+    "/proc/mtk_battery_cmd/en_power_path,start=1,stop=0",
+    "/sys/class/asuslib/charger_limit_en,start=0,stop=1",
+    "/sys/class/asuslib/charging_suspend_en,start=0,stop=1",
+    "/sys/class/hw_power/charger/charge_data/enable_charger,start=1,stop=0",
+    "/sys/class/power_supply/ac/device/power_supply/usb/power_switch,start=1,stop=0",
+    "/sys/class/power_supply/battery/ChargerEnable,start=1,stop=0",
+    "/sys/class/power_supply/battery/batt_charging_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/batt_slate_mode,start=0,stop=1",
+    "/sys/class/power_supply/battery/battery_charging_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/battery_input_suspend,start=0,stop=1",
+    "/sys/class/power_supply/battery/charge_charger_state,start=1,stop=0",
+    "/sys/class/power_supply/battery/charge_control_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/charge_disable,start=0,stop=1",
+    "/sys/class/power_supply/battery/charge_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/charging_enabled,start=1,stop=0",
+    "/sys/class/power_supply/battery/connect_disable,start=0,stop=1",
+    "/sys/class/power_supply/battery/device/Charging_Enable,start=1,stop=0"
+  ]
+}

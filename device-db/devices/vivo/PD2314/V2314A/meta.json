@@ -1,0 +1,15 @@
+{
+  "brand": "vivo",
+  "device": "PD2314",
+  "model": "V2314A",
+  "marketname": "V2314A",
+  "last_seen": "2026-12-03T11:21:16Z",
+  "last_dedupe_key": "330a354a9bb284040cf8c7cdf1fbc4fad9dc72af2e2f3df9c34a57afea42bdd5",
+  "preferred": null,
+  "active": {
+    "path": "/sys/rsc/system_heap/charge/charge_enable",
+    "start": "1",
+    "stop": "0"
+  },
+  "sample_count": 1
+}
