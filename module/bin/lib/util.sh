@@ -177,15 +177,19 @@ qsc_conf_scan() {
 
 # 避免个别 sysfs 读阻塞拖死主循环
 qsc_safe_cat() {
-	cat "$1" > "$DATADIR/.safe_tmp" 2>/dev/null &
-	local _pid=$!
-	local _i
+	# 临时文件按「进程号+节点名」区分：服务循环/测开关/快照会并发读不同节点，
+	# 共用一个文件会互相覆盖（实测 status 被读成 battery_snapshot_at 的时间戳）。
+	local _tmp="$DATADIR/.safe_tmp.$$.${1##*/}"
+	local _pid _i
+	cat "$1" > "$_tmp" 2>/dev/null &
+	_pid=$!
 	for _i in 1 2; do
 		if [ ! -d "/proc/$_pid" ]; then break; fi
 		sleep 1
 	done
 	kill $_pid 2>/dev/null
-	cat "$DATADIR/.safe_tmp" 2>/dev/null
+	cat "$_tmp" 2>/dev/null
+	rm -f "$_tmp" 2>/dev/null
 }
 
 # dumpsys/sysfs 温度统一到摄氏度整数

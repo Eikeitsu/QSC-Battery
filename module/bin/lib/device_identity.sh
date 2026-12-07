@@ -107,6 +107,36 @@ qsc_device_rom_label() {
 	if [ -n "$v" ]; then printf 'ColorOS %s' "$v"; return 0; fi
 	v="$(qsc_prop ro.build.version.opporom | sed 's/^V//')"
 	if [ -n "$v" ]; then printf 'ColorOS %s' "$v"; return 0; fi
+	# Samsung One UI：ro.build.version.oneui = 主*10000+次*100+补丁（70000=7.0，60101=6.1.1）；
+	# 无该属性的旧机型用 ro.build.version.sep - 90000（KnoxPatch / oneCompleter 同款解法）
+	v="$(qsc_prop ro.build.version.oneui)"
+	if [ -z "$v" ]; then
+		disp="$(qsc_prop ro.build.version.sep)"
+		case "$disp" in
+			""|*[!0-9]*) ;;
+			*) [ "$disp" -gt 90000 ] 2>/dev/null && v=$((disp - 90000)) ;;
+		esac
+	fi
+	case "$v" in
+		""|*[!0-9]*) ;;
+		*)
+			if [ "$v" -ge 10000 ] 2>/dev/null; then
+				disp="$((v / 10000)).$((v % 10000 / 100))"
+				[ $((v % 100)) -ne 0 ] && disp="$disp.$((v % 100))"
+				printf 'One UI %s' "$disp"
+				return 0
+			fi
+			;;
+	esac
+	# 荣耀 MagicOS：ro.build.version.magic 形如 MagicOS_9.0.0（荣耀 X9b 实测）；旧 MagicUI 为纯版本号
+	v="$(qsc_prop ro.build.version.magic)"
+	if [ -n "$v" ]; then
+		case "$v" in
+			MagicOS_*) printf 'MagicOS %s' "${v#MagicOS_}" ;;
+			*) printf 'MagicUI %s' "$v" ;;
+		esac
+		return 0
+	fi
 	# RedMagicOS：display.id 形如 RedMagicOS9.0.13（issue #25 NX729J 实测）
 	disp="$(qsc_prop ro.build.display.id)"
 	case "$disp" in

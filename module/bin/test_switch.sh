@@ -228,7 +228,8 @@ while IFS= read -r entry; do
 	idx=$((idx + 1))
 	qsc_parse_entry "$entry"
 	echo ""
-	echo "[$idx/$cand_n] $ENTRY_PATH"
+	# 路径也写进日志：上报摘录里否则只剩 start/stop，分不清是哪个候选
+	echo "[$idx/$cand_n] $ENTRY_PATH" | tee -a "$OUT"
 	echo "  start=$ENTRY_START stop=$ENTRY_STOP" | tee -a "$OUT"
 
 	before_st="$(qsc_batt_status)"
