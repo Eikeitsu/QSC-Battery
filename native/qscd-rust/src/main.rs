@@ -50,7 +50,8 @@ use plugged::plugged;
 use watch::{parse_watch_args, watch};
 
 /// 支持的扩展子命令；features 子命令原样打印
-const FEATURES: &str = "watch pkgs selftest plugged diagnose wake-file maintain-stable";
+const FEATURES: &str =
+    "watch pkgs selftest plugged diagnose wake-file maintain-stable maintain-resume maintain-resume-temp";
 
 /// 判断包名列表里有没有包在跑主进程。
 /// 匹配规则是「cmdline 首字段与包名完全相等」：Android 应用主进程的 cmdline
@@ -254,7 +255,7 @@ fn main() -> ExitCode {
             eprintln!(
                 "usage: qscd wait-event <max_secs> [floor_secs]\n       \
                  qscd watch --max N [--floor N] [--stop N] [--near N] [--temp-stop N]\n       \
-                 qscd watch --maintain --marker F --active-switch F --datadir D ...\n       \
+                 qscd watch --maintain --marker F --active-switch F --datadir D [--resume N] ...\n       \
                  qscd pkgs <list_file> [--proc-root DIR]\n       \
                  qscd plugged | qscd diagnose | qscd probe | qscd features\n       \
                  qscd selftest [--sysfs-root DIR]"
@@ -583,6 +584,135 @@ mod tests {
         assert!(!th.is_maintain_stable());
         assert_eq!(th.wake_reason(true), Some("unstable"));
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn parse_watch_args_reads_resume_and_drops_out_of_range() {
+        let args: Vec<String> = ["--maintain", "--resume", "40"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (_, _, th) = parse_watch_args(&args);
+        assert_eq!(th.resume, Some(40));
+        for bad in ["0", "101", "x"] {
+            let args: Vec<String> = ["--maintain", "--resume", bad]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            assert_eq!(parse_watch_args(&args).2.resume, None);
+        }
+    }
+
+    #[test]
+    fn maintain_wakes_only_when_level_crosses_resume() {
+        let root = fake_sysfs(&[
+            ("battery/capacity", "40"),
+            ("battery/temp", "300"),
+            ("battery/status", "Not charging"),
+            ("battery/current_now", "50000"),
+            ("usb/online", "1"),
+            ("battery/mmi_charging_enable", "0"),
+        ]);
+        let marker = root.join("power_switch");
+        let active = root.join("active_switch");
+        std::fs::write(&marker, "1\n").unwrap();
+        std::fs::write(
+            &active,
+            "/sys/class/power_supply/battery/mmi_charging_enable,start=1,stop=0\n",
+        )
+        .unwrap();
+        let th = Thresholds {
+            maintain: true,
+            marker: marker.to_string_lossy().to_string(),
+            active_switch: active.to_string_lossy().to_string(),
+            root: root.to_string_lossy().to_string(),
+            near: 3,
+            resume: Some(40),
+            ..Default::default()
+        };
+        assert!(th.is_maintain_stable());
+        // 41 → 40：跌破恢复值，叫醒
+        assert_eq!(th.wake_reason_since(true, Some(41), None), Some("resume_level"));
+        // 起始已 ≤ 恢复值（其它原因停充）：稳态噪声照旧吞掉，不得每事件叫醒
+        assert!(th.wake_reason_since(true, Some(40), None).is_none());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn parse_watch_args_reads_resume_temp_and_drops_out_of_range() {
+        let args: Vec<String> = ["--maintain", "--resume-temp", "50"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(parse_watch_args(&args).2.resume_temp, Some(50));
+        for bad in ["0", "101", "x"] {
+            let args: Vec<String> = ["--maintain", "--resume-temp", bad]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            assert_eq!(parse_watch_args(&args).2.resume_temp, None);
+        }
+    }
+
+    #[test]
+    fn maintain_wakes_only_when_temp_crosses_resume_temp() {
+        // 当前 49°C，恢复点 50°C
+        let root = fake_sysfs(&[
+            ("battery/capacity", "70"),
+            ("battery/temp", "490"),
+            ("battery/status", "Not charging"),
+            ("battery/current_now", "50000"),
+            ("usb/online", "1"),
+            ("battery/mmi_charging_enable", "0"),
+        ]);
+        let marker = root.join("power_switch");
+        let active = root.join("active_switch");
+        std::fs::write(&marker, "1\n").unwrap();
+        std::fs::write(
+            &active,
+            "/sys/class/power_supply/battery/mmi_charging_enable,start=1,stop=0\n",
+        )
+        .unwrap();
+        let th = Thresholds {
+            maintain: true,
+            marker: marker.to_string_lossy().to_string(),
+            active_switch: active.to_string_lossy().to_string(),
+            root: root.to_string_lossy().to_string(),
+            near: 3,
+            resume_temp: Some(50),
+            ..Default::default()
+        };
+        assert!(th.is_maintain_stable());
+        // 52 → 49：由高降到恢复点以下，叫醒
+        assert_eq!(th.wake_reason_since(true, Some(70), Some(52)), Some("resume_temp"));
+        // 起始已 ≤ 恢复点（如电量门闩仍在）：不因温度噪声反复叫醒
+        assert!(th.wake_reason_since(true, Some(70), Some(49)).is_none());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn near_level_is_not_repeated_for_same_level_events() {
+        // 停充 80%、接近窗口 3%：78% 已在窗口内
+        let root = fake_sysfs(&[
+            ("battery/capacity", "78"),
+            ("battery/temp", "300"),
+            ("battery/status", "Charging"),
+            ("battery/current_now", "1500000"),
+            ("usb/online", "1"),
+        ]);
+        let th = th_for(&root, Some(80), None);
+        // 电量未变（仅电流/温度噪声）：吞掉
+        assert!(th.wake_reason_since(true, Some(78), None).is_none());
+        // 电量刚从 77 变到 78：叫醒一次
+        assert_eq!(th.wake_reason_since(true, Some(77), None), Some("near_level"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn screen_wake_file_is_recognized_by_name() {
+        assert!(crate::wake::is_screen_wake("/data/system/qsc_xp_screen"));
+        assert!(!crate::wake::is_screen_wake("/data/system/qsc_xp_plug"));
+        assert!(!crate::wake::is_screen_wake("/data/system/qsc_xp_viewer"));
     }
 
     #[test]

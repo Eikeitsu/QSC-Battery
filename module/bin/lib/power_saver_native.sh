@@ -106,7 +106,9 @@ qsc_ps_native_exec() {
 	local secs="$1" limit marker rc pid killer
 	shift
 	case "$secs" in ""|*[!0-9]*) secs=30 ;; esac
-	limit=$((secs + 5))
+	# 只兜真挂死：深睡唤醒后 qscd 超时收尾读节点可能慢数秒，余量过小会把
+	# 正常超时误杀成 rc=124，并误报「事件等待器不可用」
+	limit=$((secs + 60))
 	marker="$DATADIR/.qsc_exec_done.$$"
 	rm -f "$marker" 2>/dev/null
 	# 子进程跑 qscd（可阻塞数十～数百秒）。禁止用 sleep 1 轮询：那会把
@@ -238,13 +240,31 @@ qsc_ps_native_wait() {
 			# Rust：插电停充维持 — 稳态噪声不叫醒；超时写 .qscd_maintain_stable
 			# 未插电即使有 power_switch（拔线迟滞）也不走 maintain
 			# C 版无此 feature，走下方仅 temp-stop 999 / wait-event
+			_resume_args=""
+			if qsc_native_has maintain-resume && qsc_ps_resume_points; then
+				[ -n "$QSC_PS_RESUME" ] && _resume_args="--resume $QSC_PS_RESUME"
+				if [ -n "$QSC_PS_RESUME_TEMP" ] && qsc_native_has maintain-resume-temp; then
+					_resume_args="$_resume_args --resume-temp $QSC_PS_RESUME_TEMP"
+				fi
+			fi
+			# 巡检拉长后，亮灭屏边沿要及时补上息屏持锁；它不会强制满轮（见 qscd screen_only）
+			if qsc_native_has maintain-resume && qsc_native_has wake-file && [ -d /data/system ]; then
+				case " $wake_args " in
+					*qsc_xp_screen*) ;;
+					*)
+						type qsc_xp_ensure_bus >/dev/null 2>&1 &&
+							qsc_xp_ensure_bus /data/system/qsc_xp_screen || true
+						wake_args="$wake_args --wake-file /data/system/qsc_xp_screen"
+						;;
+				esac
+			fi
 			# shellcheck disable=SC2086
 			qsc_ps_native_exec "$secs" "$BINDIR/qscd" watch --max "$secs" --floor "$floor" \
 				--temp-stop 999 --maintain \
 				--marker "$DATADIR/power_switch" \
 				--active-switch "$DATADIR/active_switch" \
 				--datadir "$DATADIR" \
-				$wake_args > /dev/null 2>"$error_file"
+				$_resume_args $wake_args > /dev/null 2>"$error_file"
 			rc="$?"
 		else
 			# 未插电 DeepPark：
@@ -361,6 +381,8 @@ qsc_ps_native_wait() {
 
 qsc_ps_mark_native_failure() {
 	local rc="$1" now="${QSC_PS_NOW:-0}" reason="${QSC_PS_NATIVE_ERROR:-wait_failed}" wall
+	# qscd 失效后稳态标记不再可信（它不会再被改写）：清掉，下一轮退出 lean 走满轮
+	rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 	wall="$(date +%F_%T 2>/dev/null)"
 	case "$now" in ""|*[!0-9]*) now=0 ;; esac
 	case "$reason" in ""|*[!a-zA-Z0-9_-]*) reason=wait_failed ;;

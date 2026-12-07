@@ -169,6 +169,10 @@ while [ "$_i" -lt 180 ]; do
 						_verified=1
 						;;
 					*)
+						# 旧版服务写的是开机单调秒（远小于 epoch）：改按 /proc/uptime 比
+						if [ "$_hb" -lt 1000000000 ] 2>/dev/null; then
+							_now="$(cut -d. -f1 /proc/uptime 2>/dev/null)"
+						fi
 						[ "$_now" -ge "$_hb" ] 2>/dev/null &&
 							[ "$((_now - _hb))" -le 15000 ] 2>/dev/null &&
 							_verified=1
@@ -580,9 +584,9 @@ rm -f "$OLD/customize.sh" "$OLD/QSC-Battery.apk" 2>/dev/null || true
 # 保留 update/modules_update 直到新 service 的 PID、心跳和主循环均确认稳定。
 if [ -f "$OLD/$SCRIPT" ]; then
 	if command -v setsid >/dev/null 2>&1; then
-		setsid sh "$OLD/$SCRIPT" </dev/null >/dev/null 2>&1 &
+		QSC_HOT_FROM_WORKER=1 setsid sh "$OLD/$SCRIPT" </dev/null >/dev/null 2>&1 &
 	else
-		nohup sh "$OLD/$SCRIPT" </dev/null >/dev/null 2>&1 &
+		QSC_HOT_FROM_WORKER=1 nohup sh "$OLD/$SCRIPT" </dev/null >/dev/null 2>&1 &
 	fi
 	hu_log "ok: 已启动 $SCRIPT（立即生效，pid $!）"
 else

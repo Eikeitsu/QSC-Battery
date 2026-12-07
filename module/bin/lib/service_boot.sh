@@ -599,7 +599,8 @@ qsc_service_heartbeat() {
 		printf '%s\n' "$QSC_SERVICE_LOOP_COUNT" >"$DATADIR/service_loop_count" 2>/dev/null
 	fi
 	if [ "$hb_due" = "1" ]; then
-		printf '%s\n' "$now" >"$DATADIR/service_heartbeat" 2>/dev/null
+		# now 是开机单调秒（节流用）；文件给 verifier / description_worker 按 epoch 比较
+		printf '%s\n' "$(date +%s 2>/dev/null || echo "$now")" >"$DATADIR/service_heartbeat" 2>/dev/null
 		QSC_PS_HB_WRITES=$((${QSC_PS_HB_WRITES:-0} + 1))
 		printf 'timestamp=%s\nloops=%s\nfull_rounds=%s\nnative_wakes=%s\nwake_reason=%s\nheartbeat_writes=%s\nlast_park_sec=%s\n' \
 			"$now" "$QSC_SERVICE_LOOP_COUNT" "$QSC_SERVICE_FULL_ROUNDS" \

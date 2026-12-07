@@ -210,8 +210,9 @@ qsc_ps_policy_scene() {
 # 停充维持有效间隔：息屏/夜间/深睡可拉长；MCA 也拉但更短（仍要防 OEM 改回）
 # 结果写入 QSC_PS_MAINTAIN_EFF
 # 停充维持有效间隔。可选参数 lean：叠加 lean 稳态下限（原 service_loop_lean 内抬限）
+# 第二参数 resume：调用方会把恢复电量交给 qscd（maintain-resume），巡检只剩兜底
 qsc_ps_maintain_secs() {
-	local base="${QSC_PS_MAINTAIN:-30}" _mca=0 lean="${1:-}"
+	local base="${QSC_PS_MAINTAIN:-30}" _mca=0 lean="${1:-}" resume="${2:-}"
 	base="$(qsc_clamp_int "$base" 3 600 30)"
 	QSC_PS_MAINTAIN_EFF="$base"
 
@@ -260,6 +261,20 @@ qsc_ps_maintain_secs() {
 			[ "$QSC_PS_MAINTAIN_EFF" -lt 60 ] 2>/dev/null && QSC_PS_MAINTAIN_EFF=60
 		else
 			[ "$QSC_PS_MAINTAIN_EFF" -lt 90 ] 2>/dev/null && QSC_PS_MAINTAIN_EFF=90
+		fi
+	fi
+	# 拉长前的值：qscd 失效时兜底睡眠用它，不能沿用拉长后的 1800s
+	QSC_PS_MAINTAIN_BASE_EFF="$QSC_PS_MAINTAIN_EFF"
+	# 恢复电量/温度与节点被改回而复充，都由 qscd 即时叫醒；MCA 仍需定期重申 handle_state。
+	# qscd 当前不可用时不拉长
+	if [ "$lean" = "lean" ] && [ "$resume" = "resume" ] && [ "$_mca" != "1" ] &&
+		type qsc_native_has >/dev/null 2>&1 && qsc_native_has maintain-resume &&
+		type qsc_ps_native_ready >/dev/null 2>&1 && qsc_ps_native_ready; then
+		if [ "${QSC_PS_DEEP:-0}" = "1" ] || [ "${QSC_PS_NIGHT:-0}" = "1" ] ||
+			[ "${QSC_PS_SCREEN_OFF:-0}" = "1" ]; then
+			[ "$QSC_PS_MAINTAIN_EFF" -lt 1800 ] 2>/dev/null && QSC_PS_MAINTAIN_EFF=1800
+		else
+			[ "$QSC_PS_MAINTAIN_EFF" -lt 600 ] 2>/dev/null && QSC_PS_MAINTAIN_EFF=600
 		fi
 	fi
 	return 0

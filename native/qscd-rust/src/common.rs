@@ -205,7 +205,7 @@ pub(crate) fn wait_event_with_wake(max_secs: u64, floor_secs: u64, wake_files: &
             return EXIT_OK;
         }
         match poll_uevent_or_wake(&sock, wake.as_ref(), &mut buf, left) {
-            Ok(WakeSource::File) | Ok(WakeSource::Power) => {
+            Ok(WakeSource::File { .. }) | Ok(WakeSource::Power) => {
                 if sock.drain_event_burst(&mut buf).is_err() {
                     eprintln!("qscd: reason=event_drain");
                     return EXIT_UNUSABLE;

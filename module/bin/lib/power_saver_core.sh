@@ -74,6 +74,7 @@ qsc_ps_log_native_wake() {
 		# 稳态超时本就是计划内巡检，勿写成「被叫醒」以免排障误读
 		maintain_stable) human="维持稳态，按计划巡检" ;;
 		maintain_need) human="维持需复评" ;;
+		resume_level) human="电量跌到恢复值，开始复评" ;;
 		*) human="被叫醒（原因：$wake）" ;;
 	esac
 	msg="${mode}: ${human}"
@@ -333,6 +334,117 @@ qsc_ps_load_conf() {
 qsc_conf_notify_reload() {
 	mkdir -p "$DATADIR" 2>/dev/null || true
 	: >"$DATADIR/conf_reload_req" 2>/dev/null || true
+}
+
+# 停充恢复阈值，口径与 switch_prelude.sh 一致（纠正后的值）。
+# 输出：QSC_PS_BATT_START 电量恢复；QSC_PS_TEMP_START 温度恢复（°C）
+qsc_ps_resume_thresholds() {
+	local s t_stop
+	s="$(qsc_clamp_int "${QSCV_power_start:-}" 1 100 95)"
+	if [ "${QSC_PS_STOP:-101}" -le 100 ] 2>/dev/null &&
+		[ "$QSC_PS_STOP" -le "$s" ] 2>/dev/null; then
+		if [ "$QSC_PS_STOP" -gt 5 ]; then
+			s=$((QSC_PS_STOP - 5))
+		else
+			s=1
+		fi
+	fi
+	QSC_PS_BATT_START="$s"
+	s="$(qsc_clamp_int "${QSCV_temperature_switch_start:-}" 25 70 50)"
+	t_stop="$(qsc_clamp_int "${QSC_PS_TEMP_STOP:-60}" 25 70 60)"
+	if [ "$t_stop" -le "$s" ] 2>/dev/null; then
+		if [ "$t_stop" -gt 30 ]; then
+			s=$((t_stop - 5))
+		else
+			s=25
+		fi
+	fi
+	QSC_PS_TEMP_START="$s"
+}
+
+# 交给 qscd 的恢复点：QSC_PS_RESUME（电量）、QSC_PS_RESUME_TEMP（温度），空=不交给 qscd。
+# 温控停充且无电量门闩时，电量只取低电量紧急线（与 switch_apply 的 emergency 规则一致）。
+# App 停充无法由 qscd 判断，返回 1，留给满轮。
+qsc_ps_resume_points() {
+	QSC_PS_RESUME=""
+	QSC_PS_RESUME_TEMP=""
+	[ -f "$DATADIR/app_stop_flag" ] && return 1
+	qsc_ps_resume_thresholds
+	if [ "${QSC_PS_STOP:-101}" -le 100 ] 2>/dev/null &&
+		{ [ -f "$DATADIR/battery_switch" ] || [ ! -f "$DATADIR/temp_switch" ]; }; then
+		QSC_PS_RESUME="$QSC_PS_BATT_START"
+	elif [ -f "$DATADIR/temp_switch" ]; then
+		QSC_PS_RESUME="${QSC_EMERGENCY_LEVEL:-20}"
+	fi
+	if [ -f "$DATADIR/temp_switch" ]; then
+		QSC_PS_RESUME_TEMP="$QSC_PS_TEMP_START"
+	fi
+	return 0
+}
+
+# 满轮（switch_apply）此刻是否会恢复充电。与 switch_apply 的 temp_ready / battery_ready 同口径。
+# 返回 0 = 应退出 lean 跑满轮；1 = 继续维持 lean
+qsc_ps_resume_ready() {
+	local lvl temp
+	[ -f "$DATADIR/app_stop_flag" ] && return 1
+	lvl="$(cat "${PSDIR:-/sys/class/power_supply}/battery/capacity" 2>/dev/null | tr -d ' \r\n')"
+	case "$lvl" in ""|*[!0-9]*) return 1 ;; esac
+	qsc_ps_resume_thresholds
+	if [ -f "$DATADIR/temp_switch" ] && [ "$lvl" -gt "${QSC_EMERGENCY_LEVEL:-20}" ]; then
+		temp=""
+		qsc_read_node "${PSDIR:-/sys/class/power_supply}/battery/temp" && temp="$QSC_NODE_VAL"
+		if [ -z "$temp" ]; then
+			qsc_read_node "${PSDIR:-/sys/class/power_supply}/bms/temp" && temp="$QSC_NODE_VAL"
+		fi
+		if [ -n "$temp" ]; then
+			temp="$(qsc_normalize_temperature "$temp" 2>/dev/null)" || temp=""
+		fi
+		case "$temp" in ""|*[!0-9]*) return 1 ;; esac
+		[ "$temp" -le "$QSC_PS_TEMP_START" ] 2>/dev/null || return 1
+	fi
+	if [ "${QSC_PS_STOP:-101}" -le 100 ] 2>/dev/null &&
+		{ [ -f "$DATADIR/battery_switch" ] || [ ! -f "$DATADIR/temp_switch" ]; } &&
+		[ "$QSC_PS_STOP" -gt "$QSC_PS_BATT_START" ] 2>/dev/null &&
+		[ "$lvl" -gt "$QSC_PS_BATT_START" ] 2>/dev/null &&
+		qsc_power_stop_schedule_active; then
+		return 1
+	fi
+	return 0
+}
+
+# 停充时段：当前命中的时段还剩多少秒结束（多段命中取最早结束）。写 QSC_PS_SCHED_LEFT；
+# 未命中或无配置返回 1。时段结束后电量门闩解除，必须在此之前醒来交满轮恢复
+qsc_ps_schedule_secs_left() {
+	local line range start end now_m s_m e_m left best=""
+	QSC_PS_SCHED_LEFT=""
+	[ -f "${CONF:-/nonexistent}" ] || return 1
+	now_m="$(qsc_hm_to_min "$(date +%H:%M 2>/dev/null)")" || return 1
+	while IFS= read -r line || [ -n "$line" ]; do
+		range="$(printf '%s' "$line" | sed 's/^power_stop_schedule=//;s/^\[//;s/\]$//' | tr -d ' \r\n')"
+		case "$range" in
+			*-*-*) continue ;;
+			*-*) ;;
+			*) continue ;;
+		esac
+		start="${range%%-*}"
+		end="${range#*-}"
+		s_m="$(qsc_hm_to_min "$start")" || continue
+		e_m="$(qsc_hm_to_min "$end")" || continue
+		if [ "$s_m" -le "$e_m" ]; then
+			[ "$now_m" -ge "$s_m" ] && [ "$now_m" -lt "$e_m" ] || continue
+		else
+			{ [ "$now_m" -ge "$s_m" ] || [ "$now_m" -lt "$e_m" ]; } || continue
+		fi
+		left=$(( ((e_m - now_m + 1440) % 1440) * 60 ))
+		if [ -z "$best" ] || [ "$left" -lt "$best" ]; then
+			best="$left"
+		fi
+	done <<EOF
+$(grep '^power_stop_schedule=' "${CONF:-/nonexistent}" 2>/dev/null)
+EOF
+	[ -n "$best" ] || return 1
+	QSC_PS_SCHED_LEFT="$best"
+	return 0
 }
 
 # 单调秒（/proc/uptime 整数部分），避免快路径每轮 fork 一次 date

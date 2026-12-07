@@ -28,6 +28,10 @@ pub(crate) struct Thresholds {
     pub(crate) active_switch: String,
     /// 写 .qscd_maintain_stable 的目录
     pub(crate) datadir: String,
+    /// maintain 恢复充电电量（%）：电量由高于它跌到 ≤ 它时叫醒 shell
+    pub(crate) resume: Option<i64>,
+    /// maintain 恢复充电温度（°C）：温度由高于它降到 ≤ 它时叫醒 shell
+    pub(crate) resume_temp: Option<i64>,
 }
 
 impl Thresholds {
@@ -133,6 +137,22 @@ impl Thresholds {
         Self::charge_looks_stopped(&self.root, snap.status.as_deref())
     }
 
+    /// 超时收尾：仍稳态则允许 shell 继续 lean。
+    /// 恢复条件不在这里判：「满轮是否会恢复」由 shell 按 switch_apply 同口径判定。
+    /// 这里若按阈值判，温度卡住、电量已低于恢复值时会反复退出 lean，满轮空转。
+    fn finish_maintain(&self) {
+        let stable = self.is_maintain_stable();
+        self.write_maintain_stable(stable);
+        eprintln!(
+            "qscd: wake={}",
+            if stable {
+                "maintain_stable"
+            } else {
+                "maintain_need"
+            }
+        );
+    }
+
     pub(crate) fn write_maintain_stable(&self, stable: bool) {
         if self.datadir.is_empty() {
             return;
@@ -142,8 +162,28 @@ impl Thresholds {
         let _ = std::fs::write(path, if stable { "1\n" } else { "0\n" });
     }
 
-    /// 命中 power_supply 事件且应叫醒 shell 时的原因；否则 None 表示继续等
+    fn resume_reached(&self, level: Option<i64>) -> bool {
+        matches!((self.resume, level), (Some(r), Some(l)) if l <= r)
+    }
+
+    fn temp_resume_hit(&self, temp: Option<i64>) -> bool {
+        matches!((self.resume_temp, temp), (Some(r), Some(t)) if t <= r)
+    }
+
+    #[cfg(test)]
     pub(crate) fn wake_reason(&self, plugged_at_start: bool) -> Option<&'static str> {
+        self.wake_reason_since(plugged_at_start, None, None)
+    }
+
+    /// 命中 power_supply 事件且应叫醒 shell 时的原因；否则 None 表示继续等。
+    /// 恢复电量/温度只在「由高跌破」时叫醒：起始就已低于恢复值（其它原因停充）时
+    /// 若按电平叫醒，每个噪声事件都会把 shell 拉起来跑满轮。
+    pub(crate) fn wake_reason_since(
+        &self,
+        plugged_at_start: bool,
+        level_at_start: Option<i64>,
+        temp_at_start: Option<i64>,
+    ) -> Option<&'static str> {
         if self.maintain {
             if self.marker.is_empty() || !Path::new(&self.marker).is_file() {
                 return Some("no_marker");
@@ -151,6 +191,12 @@ impl Thresholds {
             let snapshot = BatterySnapshot::read(&self.root);
             if snapshot.plugged != plugged_at_start {
                 return Some("plug_changed");
+            }
+            if self.resume_reached(snapshot.level) && !self.resume_reached(level_at_start) {
+                return Some("resume_level");
+            }
+            if self.temp_resume_hit(snapshot.temp) && !self.temp_resume_hit(temp_at_start) {
+                return Some("resume_temp");
             }
             if !self.is_maintain_stable() {
                 return Some("unstable");
@@ -168,7 +214,8 @@ impl Thresholds {
         // 电量/温度阈值仅在「当前判为插电」时叫醒，避免未插电 DeepPark 被高电量误醒
         if snapshot.plugged {
             if let (Some(stop), Some(level)) = (self.stop, snapshot.level) {
-                if level >= stop - self.near {
+                // 同一电量的重复事件（电流/温度噪声）不重复叫醒；电量真正变化才算
+                if level >= stop - self.near && snapshot.level != level_at_start {
                     return Some("near_level");
                 }
             }
@@ -223,6 +270,16 @@ pub(crate) fn parse_watch_args(args: &[String]) -> (u64, u64, Thresholds) {
             "--marker" => th.marker = val.unwrap_or("").trim().to_string(),
             "--active-switch" => th.active_switch = val.unwrap_or("").trim().to_string(),
             "--datadir" => th.datadir = val.unwrap_or("").trim().to_string(),
+            "--resume" => {
+                th.resume = val
+                    .and_then(|v| v.trim().parse::<i64>().ok())
+                    .filter(|r| (1..=100).contains(r))
+            }
+            "--resume-temp" => {
+                th.resume_temp = val
+                    .and_then(|v| v.trim().parse::<i64>().ok())
+                    .filter(|r| (1..=100).contains(r))
+            }
             _ => {
                 i += 1;
                 continue;
@@ -245,16 +302,7 @@ pub(crate) fn watch(max_secs: u64, floor_secs: u64, th: &Thresholds) -> u8 {
     let remaining = max_secs.saturating_sub(floor_secs);
     if remaining == 0 {
         if th.maintain {
-            let stable = th.is_maintain_stable();
-            th.write_maintain_stable(stable);
-            eprintln!(
-                "qscd: wake={}",
-                if stable {
-                    "maintain_stable"
-                } else {
-                    "maintain_need"
-                }
-            );
+            th.finish_maintain();
         }
         return EXIT_OK;
     }
@@ -263,36 +311,29 @@ pub(crate) fn watch(max_secs: u64, floor_secs: u64, th: &Thresholds) -> u8 {
         return EXIT_UNUSABLE;
     };
     let wake = WakeWatch::open(&th.wake_files);
-    let plugged_at_start = BatterySnapshot::read(&th.root).plugged;
+    let start = BatterySnapshot::read(&th.root);
     let deadline = Instant::now() + Duration::from_secs(remaining);
     let mut buf = [0u8; RECV_BUF];
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left < RECV_MIN_TIMEOUT {
             if th.maintain {
-                let stable = th.is_maintain_stable();
-                th.write_maintain_stable(stable);
-                eprintln!(
-                    "qscd: wake={}",
-                    if stable {
-                        "maintain_stable"
-                    } else {
-                        "maintain_need"
-                    }
-                );
+                th.finish_maintain();
             }
             return EXIT_OK;
         }
         match poll_uevent_or_wake(&sock, wake.as_ref(), &mut buf, left) {
-            Ok(WakeSource::File) => {
-                if th.maintain {
+            Ok(WakeSource::File { screen_only }) => {
+                // 仅亮灭屏边沿：维持稳态不变，shell 下一步只重算屏幕相关的锁与间隔
+                if th.maintain && !screen_only {
                     th.write_maintain_stable(false);
                 }
                 eprintln!("qscd: wake=file");
                 return EXIT_OK;
             }
             Ok(WakeSource::Power) => {
-                if let Some(reason) = th.wake_reason(plugged_at_start) {
+                let reason = th.wake_reason_since(start.plugged, start.level, start.temp);
+                if let Some(reason) = reason {
                     if sock.drain_event_burst(&mut buf).is_err() {
                         eprintln!("qscd: reason=event_drain");
                         return EXIT_UNUSABLE;

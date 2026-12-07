@@ -7,13 +7,23 @@ use std::time::Duration;
 
 use crate::common::{UeventSocket, RECV_MIN_TIMEOUT};
 
+/// 亮灭屏旁路文件名。停充维持中它只需让 shell 重新读一次屏幕状态，不必作废稳态
+const SCREEN_WAKE_FILE: &str = "qsc_xp_screen";
+
+/// 是否为亮灭屏旁路文件（按文件名判断）
+pub(crate) fn is_screen_wake(path: &str) -> bool {
+    Path::new(path).file_name().and_then(|s| s.to_str()) == Some(SCREEN_WAKE_FILE)
+}
+
 pub(crate) struct WakeWatch {
     fd: libc::c_int,
+    /// inotify watch descriptor → 被监视的文件路径
+    watched: Vec<(libc::c_int, String)>,
 }
 
 impl WakeWatch {
-    pub(crate) fn open(paths: &[String]) -> Option<Self> {
-        if paths.is_empty() {
+    pub(crate) fn open(files: &[String]) -> Option<Self> {
+        if files.is_empty() {
             return None;
         }
         // SAFETY: inotify_init1 无指针参数
@@ -21,22 +31,24 @@ impl WakeWatch {
         if fd < 0 {
             return None;
         }
-        let watch = Self { fd };
-        let mut any = false;
-        for path in paths {
-            if watch.add_path(path) {
-                any = true;
+        let mut watch = Self {
+            fd,
+            watched: Vec::new(),
+        };
+        for path in files {
+            if let Some(wd) = watch.add_path(path) {
+                watch.watched.push((wd, path.clone()));
             }
         }
-        if !any {
+        if watch.watched.is_empty() {
             return None;
         }
         Some(watch)
     }
 
-    fn add_path(&self, path: &str) -> bool {
+    fn add_path(&self, path: &str) -> Option<libc::c_int> {
         let p = Path::new(path);
-        // 文件可能尚不存在：监视父目录的 create/moved_to，或先 touch 失败则放弃该路径
+        // 文件可能尚不存在：先 touch 创建，失败则放弃该路径
         if let Some(parent) = p.parent() {
             if !parent.as_os_str().is_empty() && !p.exists() {
                 let _ = std::fs::OpenOptions::new()
@@ -45,9 +57,7 @@ impl WakeWatch {
                     .open(p);
             }
         }
-        let Ok(c) = CString::new(path.as_bytes()) else {
-            return false;
-        };
+        let c = CString::new(path.as_bytes()).ok()?;
         let mask = libc::IN_MODIFY
             | libc::IN_ATTRIB
             | libc::IN_CLOSE_WRITE
@@ -57,11 +67,23 @@ impl WakeWatch {
             | libc::IN_MOVE_SELF;
         // SAFETY: c 在调用期间有效
         let wd = unsafe { libc::inotify_add_watch(self.fd, c.as_ptr(), mask) };
-        wd >= 0
+        if wd >= 0 {
+            Some(wd)
+        } else {
+            None
+        }
     }
 
-    fn drain(&self) {
+    fn is_screen_wd(&self, wd: libc::c_int) -> bool {
+        self.watched.iter().any(|(w, p)| *w == wd && is_screen_wake(p))
+    }
+
+    /// 读走全部 inotify 事件。返回值：本次触发的文件全部是亮灭屏文件。
+    /// 无事件或混有其它文件时返回 false（调用方按原逻辑处理）
+    fn drain_screen_only(&self) -> bool {
         let mut buf = [0u8; 4096];
+        let mut any = false;
+        let mut only_screen = true;
         loop {
             // SAFETY: buf 有效
             let n =
@@ -69,7 +91,21 @@ impl WakeWatch {
             if n <= 0 {
                 break;
             }
+            let n = n as usize;
+            let mut off = 0usize;
+            // struct inotify_event { int wd; u32 mask; u32 cookie; u32 len; char name[]; }
+            while off + 16 <= n {
+                let hdr = &buf[off..off + 16];
+                let wd = i32::from_ne_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]);
+                let len = u32::from_ne_bytes([hdr[12], hdr[13], hdr[14], hdr[15]]) as usize;
+                any = true;
+                if !self.is_screen_wd(wd) {
+                    only_screen = false;
+                }
+                off += 16 + len;
+            }
         }
+        any && only_screen
     }
 }
 
@@ -82,13 +118,13 @@ impl Drop for WakeWatch {
 
 /// 同时等 netlink 与可选 inotify。返回：
 /// - Ok(WakeSource::Power) 命中供电事件（调用方再做阈值过滤）
-/// - Ok(WakeSource::File) 命中旁路文件
+/// - Ok(WakeSource::File { screen_only }) 命中旁路文件；screen_only 表示只来自亮灭屏文件
 /// - Ok(WakeSource::Timeout) 本轮超时
 /// - Err 套接字不可用
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum WakeSource {
     Power,
-    File,
+    File { screen_only: bool },
     Timeout,
 }
 
@@ -128,11 +164,12 @@ pub(crate) fn poll_uevent_or_wake(
             Err(err)
         };
     }
-    if wake.is_some() && fds[1].revents != 0 {
-        if let Some(w) = wake {
-            w.drain();
+    if let Some(w) = wake {
+        if fds[1].revents != 0 {
+            return Ok(WakeSource::File {
+                screen_only: w.drain_screen_only(),
+            });
         }
-        return Ok(WakeSource::File);
     }
     if fds[0].revents != 0 {
         match sock.recv_nonblock(buf)? {

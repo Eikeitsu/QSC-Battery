@@ -3,6 +3,28 @@
 PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 MODDIR="${0%/*}"
 
+HU_LOG="/data/adb/qsc/runtime/diagnostics/hot_update.log"
+hu_note() {
+	mkdir -p "${HU_LOG%/*}" 2>/dev/null
+	echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$HU_LOG" 2>/dev/null
+}
+hu_note "hotinstall: pid=$$ ppid=$PPID sh=$(readlink /proc/$$/exe 2>/dev/null) dir=$MODDIR"
+
+# 收尾作业（worker）在跑时由它独占：管理器（如 KernelSU）按 MODULE_HOT_RUN_SCRIPT
+# 自行执行本脚本时，worker 可能正在停服/覆盖文件，此时拉服务会跑在半更新目录上
+if [ "${QSC_HOT_FROM_WORKER:-0}" != "1" ]; then
+	_wk_pid="$(cat /data/adb/qsc/hot_update/lock/pid 2>/dev/null | tr -d ' \r\n')"
+	case "$_wk_pid" in
+		""|*[!0-9]*) ;;
+		*)
+			if kill -0 "$_wk_pid" 2>/dev/null; then
+				hu_note "hotinstall: 收尾作业 pid=$_wk_pid 进行中，交给它拉起服务，本次退出"
+				exit 0
+			fi
+			;;
+	esac
+fi
+
 qsc_hot_mark_transaction_apply() {
 	local txn="/data/adb/qsc/hot_update/transactions/QSC_Battery/state"
 	[ -f "$txn" ] || return 0
@@ -107,13 +129,6 @@ elif [ -f "$MODDIR/bin/lib/hot_update_charge.sh" ]; then
 	type qsc_hot_prestop_safeguard >/dev/null 2>&1 &&
 		qsc_hot_prestop_safeguard "$MODDIR" || true
 fi
-
-HU_LOG="/data/adb/qsc/runtime/diagnostics/hot_update.log"
-hu_note() {
-	mkdir -p "${HU_LOG%/*}" 2>/dev/null
-	echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$HU_LOG" 2>/dev/null
-}
-hu_note "hotinstall: pid=$$ ppid=$PPID sh=$(readlink /proc/$$/exe 2>/dev/null) dir=$MODDIR"
 
 # 与开机一致用管理器 busybox ash 跑服务；PATH 里的 sh 可能是 /system/bin/sh（mksh）
 qsc_hot_service_bb() {
