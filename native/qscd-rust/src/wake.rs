@@ -75,7 +75,9 @@ impl WakeWatch {
     }
 
     fn is_screen_wd(&self, wd: libc::c_int) -> bool {
-        self.watched.iter().any(|(w, p)| *w == wd && is_screen_wake(p))
+        self.watched
+            .iter()
+            .any(|(w, p)| *w == wd && is_screen_wake(p))
     }
 
     /// 读走全部 inotify 事件。返回值：本次触发的文件全部是亮灭屏文件。

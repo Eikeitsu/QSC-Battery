@@ -632,7 +632,10 @@ mod tests {
         };
         assert!(th.is_maintain_stable());
         // 41 → 40：跌破恢复值，叫醒
-        assert_eq!(th.wake_reason_since(true, Some(41), None), Some("resume_level"));
+        assert_eq!(
+            th.wake_reason_since(true, Some(41), None),
+            Some("resume_level")
+        );
         // 起始已 ≤ 恢复值（其它原因停充）：稳态噪声照旧吞掉，不得每事件叫醒
         assert!(th.wake_reason_since(true, Some(40), None).is_none());
         std::fs::remove_dir_all(&root).ok();
@@ -684,7 +687,10 @@ mod tests {
         };
         assert!(th.is_maintain_stable());
         // 52 → 49：由高降到恢复点以下，叫醒
-        assert_eq!(th.wake_reason_since(true, Some(70), Some(52)), Some("resume_temp"));
+        assert_eq!(
+            th.wake_reason_since(true, Some(70), Some(52)),
+            Some("resume_temp")
+        );
         // 起始已 ≤ 恢复点（如电量门闩仍在）：不因温度噪声反复叫醒
         assert!(th.wake_reason_since(true, Some(70), Some(49)).is_none());
         std::fs::remove_dir_all(&root).ok();
@@ -704,7 +710,10 @@ mod tests {
         // 电量未变（仅电流/温度噪声）：吞掉
         assert!(th.wake_reason_since(true, Some(78), None).is_none());
         // 电量刚从 77 变到 78：叫醒一次
-        assert_eq!(th.wake_reason_since(true, Some(77), None), Some("near_level"));
+        assert_eq!(
+            th.wake_reason_since(true, Some(77), None),
+            Some("near_level")
+        );
         std::fs::remove_dir_all(&root).ok();
     }
 
