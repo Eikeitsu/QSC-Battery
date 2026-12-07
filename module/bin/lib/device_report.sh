@@ -151,7 +151,7 @@ qsc_device_report_read_active() {
 
 qsc_device_report_build_json() {
 	local kind="${1:-device-report}"
-	local dedupe market model device brand manu release sdk display incr fp fps board plat soc
+	local dedupe market model device brand manu release sdk display incr fp fps rom board plat soc
 	local pref_path pref_start pref_stop pref_re path_json=""
 	local act_path="" act_start="" act_stop=""
 	type qsc_device_identity_print_kv >/dev/null 2>&1 || return 1
@@ -167,6 +167,7 @@ qsc_device_report_build_json() {
 	incr="$(qsc_prop ro.build.version.incremental)"
 	fp="$(qsc_prop ro.build.fingerprint)"
 	fps="$(qsc_device_fp_short)"
+	rom="$(qsc_device_rom_label)"
 	board="$(qsc_prop ro.product.board)"
 	plat="$(qsc_prop ro.board.platform)"
 	soc="$(qsc_prop ro.soc.model)"
@@ -232,6 +233,7 @@ qsc_device_report_build_json() {
 	printf '"incremental":"%s",' "$(qsc_json_escape "$incr")"
 	printf '"fingerprint":"%s",' "$(qsc_json_escape "$fp")"
 	printf '"fp_short":"%s",' "$(qsc_json_escape "$fps")"
+	printf '"rom":"%s",' "$(qsc_json_escape "$rom")"
 	printf '"board":"%s",' "$(qsc_json_escape "$board")"
 	printf '"platform":"%s",' "$(qsc_json_escape "$plat")"
 	printf '"soc":"%s"' "$(qsc_json_escape "$soc")"

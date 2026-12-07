@@ -49,7 +49,7 @@ dedupe_key = sha256(device|model|fp_short|active|active_path|start|stop)
 
 | kind            | 通道                                                                                                                              |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `device-adapt`  | Worker **即时 Issue**；同 device/model 已有则 409                                                                                 |
+| `device-adapt`  | Worker **即时 Issue**；同机型已有**未关闭**的 issue 则追加评论（评论标注 ROM / build / fp），否则新开 Issue。ROM 不参与合并判断   |
 | `device-report` | Worker **KV 队列** → 满 **25** 条 / **每周一** Cron / 手动 `POST /v1/flush` → **草稿 PR**（分支 `bot/device-db-inbox`）合入本目录 |
 
 默认 URL 优先级：

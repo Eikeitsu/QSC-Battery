@@ -88,3 +88,50 @@ qsc_device_fp_short() {
 	fi
 	printf '%s' "$fp" | tr -c 'A-Za-z0-9' '' | cut -c1-12
 }
+
+# ROM 名 + 版本（仅用于展示与人工区分，不参与 dedupe_key）；按常见系统属性推断，取不到则为空
+qsc_device_rom_label() {
+	local v disp
+	v="$(qsc_prop ro.mi.os.version.name | sed 's/^OS//')"
+	if [ -n "$v" ]; then printf 'HyperOS %s' "$v"; return 0; fi
+	v="$(qsc_prop ro.mi.os.version.incremental | sed 's/^OS//')"
+	if [ -n "$v" ]; then printf 'HyperOS %s' "$v"; return 0; fi
+	v="$(qsc_prop ro.miui.ui.version.name)"
+	if [ -n "$v" ]; then printf 'MIUI %s' "$v"; return 0; fi
+	# vivo / iQOO：ro.vivo.os.name 在 OriginOS 上也可能是 Funtouch，显示名以 display.id 为准
+	v="$(qsc_prop ro.vivo.os.build.display.id)"
+	if [ -n "$v" ]; then printf '%s' "$v"; return 0; fi
+	v="$(qsc_prop ro.oxygen.version)"
+	if [ -n "$v" ]; then printf 'OxygenOS %s' "$v"; return 0; fi
+	v="$(qsc_prop ro.build.version.oplusrom | sed 's/^V//')"
+	if [ -n "$v" ]; then printf 'ColorOS %s' "$v"; return 0; fi
+	v="$(qsc_prop ro.build.version.opporom | sed 's/^V//')"
+	if [ -n "$v" ]; then printf 'ColorOS %s' "$v"; return 0; fi
+	# RedMagicOS：display.id 形如 RedMagicOS9.0.13（issue #25 NX729J 实测）
+	disp="$(qsc_prop ro.build.display.id)"
+	case "$disp" in
+		RedMagicOS*)
+			printf '%s' "$disp"
+			return 0
+			;;
+		*ZUI_*)
+			# ZUI：display.id 含 ZUI_14.0.697；ro.external.version.code 为完整版本
+			v="$(qsc_prop ro.external.version.code)"
+			[ -z "$v" ] && v="$(qsc_prop ro.com.zui.version)"
+			if [ -n "$v" ]; then printf 'ZUI %s' "$v"; else printf 'ZUI'; fi
+			return 0
+			;;
+	esac
+	v="$(qsc_prop ro.build.nubia.rom.name)"
+	if [ -n "$v" ]; then
+		printf '%s' "$v"
+		disp="$(qsc_prop ro.build.nubia.rom.code)"
+		[ -n "$disp" ] && printf ' %s' "$disp"
+		return 0
+	fi
+	v="$(qsc_prop ro.build.version.emui)"
+	if [ -n "$v" ]; then printf 'EMUI %s' "$v"; return 0; fi
+	v="$(qsc_prop ro.lineage.version)"
+	if [ -n "$v" ]; then printf 'LineageOS %s' "$v"; return 0; fi
+	return 0
+}

@@ -50,6 +50,7 @@ export function issueMarkdown(body) {
     `| 品牌 | ${id.brand || id.manufacturer || "—"} |`,
     `| SoC / platform | ${id.soc || "—"} / ${id.platform || id.board || "—"} |`,
     `| 系统 | Android ${id.release || "?"} · SDK ${id.sdk || "?"} · \`${id.incremental || id.display_id || ""}\` |`,
+    `| ROM | ${id.rom || "未识别"} |`,
     "",
     "## 停充节点",
     "",
@@ -147,6 +148,7 @@ export function commentMarkdown(body) {
     "",
     `**时间**：${body.reported_at || "—"}`,
     `**市场名**：${id.marketname || "—"} · \`${id.device || "?"}\` / \`${id.model || "?"}\``,
+    `**ROM**：${id.rom || "未识别"} · build \`${id.incremental || id.display_id || "?"}\` · fp \`${id.fp_short || "?"}\``,
   ];
   if (pref.path) {
     lines.push(

@@ -28,6 +28,10 @@
         "incremental": { "type": "string" },
         "fingerprint": { "type": "string" },
         "fp_short": { "type": "string" },
+        "rom": {
+          "type": "string",
+          "description": "ROM 名+版本（展示用，不参与 dedupe_key）"
+        },
         "board": { "type": "string" },
         "platform": { "type": "string" },
         "soc": { "type": "string" }
