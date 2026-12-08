@@ -2,14 +2,15 @@
 /**
  * Format / check Python under tooling/scripts with ruff when available.
  * Prefers `python -m ruff`, then `ruff` on PATH.
- * CI: REQUIRE_RUFF=1 fails if ruff missing.
+ * REQUIRE_RUFF=1 fails if ruff missing（lint.yml tooling job 显式设置）。
+ * 勿用泛化的 CI=true：sync 等任务也会设 CI，但未必安装 ruff。
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const fix = process.argv.includes("--fix");
-const requireRuff = process.env.CI === "true" || process.env.REQUIRE_RUFF === "1";
+const requireRuff = process.env.REQUIRE_RUFF === "1";
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;

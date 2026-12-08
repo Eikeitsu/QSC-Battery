@@ -2,7 +2,7 @@
 /**
  * Spotless / ktlint for apps/android（*.kt / *.gradle.kts）。
  * --fix → spotlessApply；否则 spotlessCheck。
- * 本机无 JDK / gradlew 失败时跳过；CI / REQUIRE_KOTLIN_LINT=1 则失败。
+ * 本机无 JDK / gradlew 失败时跳过；REQUIRE_KOTLIN_LINT=1 则失败。
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -10,8 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const fix = process.argv.includes("--fix");
-const requireKotlin =
-  process.env.CI === "true" || process.env.REQUIRE_KOTLIN_LINT === "1";
+const requireKotlin = process.env.REQUIRE_KOTLIN_LINT === "1";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const android = join(root, "apps", "android");

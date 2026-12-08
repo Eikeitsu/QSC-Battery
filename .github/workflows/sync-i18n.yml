@@ -58,4 +58,5 @@ jobs:
             exit 0
           fi
           git commit -m "chore(i18n): sync published language packs from i18n/"
-          git push
+          # Bot 回写不跑 husky 全量 check；lint 由独立 workflow 门禁
+          HUSKY=0 git push

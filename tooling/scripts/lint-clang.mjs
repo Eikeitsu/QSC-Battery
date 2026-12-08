@@ -7,8 +7,8 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const fix = process.argv.includes("--fix");
-const requireClang =
-  process.env.CI === "true" || process.env.REQUIRE_CLANG_FORMAT === "1";
+// 仅 REQUIRE_* 硬失败；勿绑 CI=true（husky / sync 等也会设 CI）
+const requireClang = process.env.REQUIRE_CLANG_FORMAT === "1";
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;

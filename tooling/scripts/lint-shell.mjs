@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const requireShell = process.env.CI === "true" || process.env.REQUIRE_SHELLCHECK === "1";
+const requireShell = process.env.REQUIRE_SHELLCHECK === "1";
 
 function whichShellcheck() {
   const cmd = process.platform === "win32" ? "where" : "which";

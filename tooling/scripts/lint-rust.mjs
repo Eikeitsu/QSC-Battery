@@ -2,14 +2,14 @@
 /**
  * Rust fmt / clippy for native/qscd-rust.
  * --fix → cargo fmt；否则 cargo fmt --check + clippy -D warnings
- * 本机无 cargo 时跳过；CI / REQUIRE_RUST_LINT=1 则失败。
+ * 本机无 cargo 时跳过；REQUIRE_RUST_LINT=1 则失败。
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 const fix = process.argv.includes("--fix");
-const requireRust = process.env.CI === "true" || process.env.REQUIRE_RUST_LINT === "1";
+const requireRust = process.env.REQUIRE_RUST_LINT === "1";
 const crateDir = join("native", "qscd-rust");
 
 if (!existsSync(join(crateDir, "Cargo.toml"))) {
