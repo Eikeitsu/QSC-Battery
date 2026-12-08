@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
 import kotlinx.coroutines.Dispatchers
@@ -66,31 +67,49 @@ fun StartupUpdatePrompt(
         }
     }
 
+    val body = buildString {
+        append(t("android.updates.startup.body_intro"))
+        append('\n')
+        if (r.moduleHasUpdate) {
+            val local = r.moduleLocal?.version?.ifBlank { null } ?: "--"
+            val remote = r.moduleRemote?.version?.ifBlank { null } ?: "--"
+            append(
+                t(
+                    "android.updates.startup.line_module",
+                    mapOf("local" to local, "remote" to remote),
+                ),
+            )
+            append('\n')
+        }
+        if (r.appHasUpdate) {
+            val remote = r.appRemote?.version?.ifBlank { null } ?: "--"
+            append(
+                t(
+                    "android.updates.startup.line_app",
+                    mapOf("local" to r.appLocalVersion, "remote" to remote),
+                ),
+            )
+            append('\n')
+        }
+        if (r.daemonHasUpdate) {
+            val local = r.daemonLocalVersion?.ifBlank { null } ?: "--"
+            val remote = r.daemonRemote?.version?.ifBlank { null } ?: "--"
+            append(
+                t(
+                    "android.updates.startup.line_daemon",
+                    mapOf("local" to local, "remote" to remote),
+                ),
+            )
+            append('\n')
+        }
+        append('\n')
+        append(t("android.updates.startup.body_footer"))
+    }.trimEnd()
+
     AlertDialog(
         onDismissRequest = { snoozeAndClose() },
-        title = { Text("发现正式版更新") },
-        text = {
-            Text(
-                buildString {
-                    append("当前通道检测仅限正式版：\n")
-                    if (r.moduleHasUpdate) {
-                        val local = r.moduleLocal?.version?.ifBlank { null } ?: "--"
-                        val remote = r.moduleRemote?.version?.ifBlank { null } ?: "--"
-                        append("· 模块 $local → $remote\n")
-                    }
-                    if (r.appHasUpdate) {
-                        val remote = r.appRemote?.version?.ifBlank { null } ?: "--"
-                        append("· APP ${r.appLocalVersion} → $remote\n")
-                    }
-                    if (r.daemonHasUpdate) {
-                        val local = r.daemonLocalVersion?.ifBlank { null } ?: "--"
-                        val remote = r.daemonRemote?.version?.ifBlank { null } ?: "--"
-                        append("· 守护 $local → $remote\n")
-                    }
-                    append("\n可前往「我的 → 更新」安装。")
-                }.trimEnd(),
-            )
-        },
+        title = { Text(t("android.updates.startup.title")) },
+        text = { Text(body) },
         confirmButton = {
             TextButton(
                 onClick = {
@@ -98,10 +117,12 @@ fun StartupUpdatePrompt(
                     container.updatesSession.setChannel(UpdateChannel.Stable)
                     onGoUpdates()
                 },
-            ) { Text("去更新") }
+            ) { Text(t("android.updates.startup.go")) }
         },
         dismissButton = {
-            TextButton(onClick = { snoozeAndClose() }) { Text("稍后") }
+            TextButton(onClick = { snoozeAndClose() }) {
+                Text(t("android.updates.startup.later"))
+            }
         },
     )
 }

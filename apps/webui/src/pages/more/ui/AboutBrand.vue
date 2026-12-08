@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useI18n } from "@/shared/i18n";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import { APP, ThemeMode, ThemePack } from "@/shared";
 import { useAppStore, useTheme } from "@/stores";
 
+const { t } = useI18n();
 const store = useAppStore();
 const theme = useTheme();
 const base = import.meta.env.BASE_URL;
@@ -16,7 +18,7 @@ const brandMark = computed(() =>
 </script>
 
 <template>
-  <SectionHead title="关于" />
+  <SectionHead :title="t('webui.more.about.title')" />
 
   <template v-if="theme.themePack === ThemePack.Md3">
     <section class="md3-tonal about-md3">
@@ -24,7 +26,7 @@ const brandMark = computed(() =>
       <div class="name">{{ APP.name }}</div>
       <div class="sub">{{ APP.id }} · {{ store.status.version }}</div>
       <p class="about-note-inline">
-        基于 top大佬 QSC 定量停充，补充 WebUI 与可选电流控制。
+        {{ t("webui.more.about.blurb") }}
       </p>
     </section>
   </template>
@@ -39,8 +41,7 @@ const brandMark = computed(() =>
       </div>
     </section>
     <p class="about-note">
-      本模块基于 <b>top大佬</b> 的 QSC 定量停充，补充了 WebUI
-      与可选电流控制，感谢原作者开源贡献。
+      {{ t("webui.more.about.thanks") }}
     </p>
   </template>
 
@@ -54,8 +55,7 @@ const brandMark = computed(() =>
       </div>
     </section>
     <p class="about-note">
-      本模块基于 <b>top大佬</b> 的 QSC 定量停充，补充了 WebUI
-      与可选电流控制，感谢原作者开源贡献。
+      {{ t("webui.more.about.thanks") }}
     </p>
   </template>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { computed, watch } from "vue";
 import { showToast } from "vant";
 import ChipGroup from "@/shared/ui/ChipGroup.vue";
@@ -11,6 +12,7 @@ import { POWER_START_PRESETS, POWER_STOP_PRESETS } from "@/shared";
 import { useConfigFormContext } from "@/composables";
 import ConfigBlock from "./ConfigBlock.vue";
 
+const { t } = useI18n();
 const { store, setPower, onSwitch, savePowerStopSchedule } = useConfigFormContext();
 
 const stopIsFull = computed(() => String(store.settings.power_stop) === "100");
@@ -19,19 +21,19 @@ const chargeFullOn = computed(
 );
 
 const modeChipOptions = [
-  { id: "auto", l: "自动" },
-  { id: "current", l: "电流" },
-  { id: "time", l: "时间" },
+  { id: "auto", l: t("webui.common.auto") },
+  { id: "current", l: t("webui.home.metric.current") },
+  { id: "time", l: t("webui.common.time") },
 ];
 
 const modeHint = computed(() => {
   switch (store.settings.charge_full_mode) {
     case "time":
-      return "进入 100% 后再等约 10 分钟再停（时长仅能改配置文件 charge_full_wait_sec）";
+      return t("webui.config.power.full_mode_time");
     case "current":
-      return "电流持续偏低（约 |I|<100mA 连续若干轮）后再停";
+      return t("webui.config.power.full_mode_current");
     default:
-      return "电流或时间任一满足即停（时间约 10 分钟）";
+      return t("webui.config.power.full_mode_auto");
   }
 });
 
@@ -40,13 +42,13 @@ async function setPowerStop(id: string | number) {
   if (String(id) !== "100" && store.settings.charge_full === "1") {
     store.settings.charge_full = "0";
     await store.saveSettings();
-    showToast("停止电量不是 100%，已关闭充满再停");
+    showToast(t("webui.config.power.full_disabled"));
   }
 }
 
 async function onChargeFull(on: boolean) {
   if (on && !stopIsFull.value) {
-    showToast("充满再停仅在停止电量为 100% 时可用");
+    showToast(t("webui.config.power.full_requires_100"));
     return;
   }
   await onSwitch("charge_full", on);
@@ -68,24 +70,27 @@ watch(stopIsFull, async (ok) => {
 </script>
 
 <template>
-  <SectionHead title="充电保护 · 电量" hint="到达阈值后停止充电，掉到恢复值再继续" />
+  <SectionHead
+    :title="t('webui.config.power.title')"
+    :hint="t('webui.config.power.hint')"
+  />
   <ThemedCard>
-    <ConfigBlock :label="`停止电量 · ${store.powerPlan}`">
+    <ConfigBlock :label="t('webui.config.power.stop_plan', { plan: store.powerPlan })">
       <PresetValue
         :options="POWER_STOP_PRESETS"
         :model-value="store.settings.power_stop"
-        label="停止电量 %"
-        placeholder="1–100，110=关闭"
+        :label="t('webui.config.power.stop_percent')"
+        :placeholder="t('webui.config.power.stop_placeholder')"
         :min-display="1"
         :max-display="110"
         @update:model-value="setPowerStop"
       />
-      <div class="block-label">恢复电量</div>
+      <div class="block-label">{{ t("webui.config.power.resume") }}</div>
       <PresetValue
         :options="POWER_START_PRESETS"
         :model-value="store.settings.power_start"
-        label="恢复电量 %"
-        placeholder="须小于停止电量"
+        :label="t('webui.config.power.resume_percent')"
+        :placeholder="t('webui.config.power.resume_placeholder')"
         :min-display="1"
         :max-display="100"
         @update:model-value="(id) => setPower('power_start', id)"
@@ -93,29 +98,31 @@ watch(stopIsFull, async (ok) => {
       <van-field
         v-model="store.settings.power_stop_time"
         type="digit"
-        label="延时秒数"
+        :label="t('webui.config.power.delay_seconds')"
         placeholder="1–120"
         input-align="right"
         :disabled="chargeFullOn"
         @change="store.saveSettings()"
       />
-      <p v-if="chargeFullOn" class="field-hint">充满再停开启时延时停充不生效</p>
+      <p v-if="chargeFullOn" class="field-hint">
+        {{ t("webui.config.power.delay_disabled") }}
+      </p>
     </ConfigBlock>
-    <ConfigBlock label="停充时段（可选）">
-      <p class="field-hint">留空全天生效；填写后仅在时段内按电量停充</p>
+    <ConfigBlock :label="t('webui.config.power.schedule')">
+      <p class="field-hint">{{ t("webui.config.power.schedule_hint") }}</p>
       <ScheduleEditor
         v-model="store.powerStopSchedule"
-        add-title="添加停充时段"
-        edit-title="编辑停充时段"
+        :add-title="t('webui.config.power.schedule_add')"
+        :edit-title="t('webui.config.power.schedule_edit')"
         @change="savePowerStopSchedule"
       />
     </ConfigBlock>
     <SwitchCell
-      title="充满再停"
+      :title="t('webui.config.power.full_stop')"
       :label="
         stopIsFull
-          ? '仅停止电量=100% 时可用：到 100% 后等涓流再停'
-          : '需先把停止电量设为 100% 才能开启'
+          ? t('webui.config.power.full_hint_enabled')
+          : t('webui.config.power.full_hint_disabled')
       "
       :model-value="chargeFullOn"
       :disabled="!stopIsFull"
@@ -123,7 +130,7 @@ watch(stopIsFull, async (ok) => {
     />
     <template v-if="chargeFullOn">
       <div class="trickle-block">
-        <div class="trickle-title">涓流模式</div>
+        <div class="trickle-title">{{ t("webui.config.power.trickle_mode") }}</div>
         <p class="field-hint">{{ modeHint }}</p>
         <ChipGroup
           :options="modeChipOptions"

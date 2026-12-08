@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 withDefaults(
   defineProps<{
     variant?: "default" | "md3" | "miuix";
@@ -7,13 +8,21 @@ withDefaults(
     variant: "default",
   },
 );
+
+const { t } = useI18n();
 </script>
 
 <template>
   <section class="home-tips" :class="`home-tips--${variant}`">
-    <p><b>过夜</b>：停止 80–90%，恢复间隔 5–10%。</p>
-    <p v-if="variant !== 'miuix'"><b>游戏 / 导航</b>：开启温控，高温自动停充。</p>
-    <p v-else>游戏导航请开温控，高温自动停充。</p>
+    <p>
+      <b>{{ t("webui.home.tips.overnight_title") }}</b
+      >{{ t("webui.home.tips.overnight_body") }}
+    </p>
+    <p v-if="variant !== 'miuix'">
+      <b>{{ t("webui.home.tips.games_title") }}</b
+      >{{ t("webui.home.tips.games_body") }}
+    </p>
+    <p v-else>{{ t("webui.home.tips.games_compact") }}</p>
   </section>
 </template>
 

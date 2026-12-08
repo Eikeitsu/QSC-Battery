@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeTheme
 
 @Composable
@@ -37,7 +38,7 @@ internal fun HomeConfigProfileCard(
 ) {
     val shape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
     val accent = ChargeTheme.colors.accent
-    val title = activeName?.takeIf { it.isNotBlank() } ?: "未选择"
+    val title = activeName?.takeIf { it.isNotBlank() } ?: t("android.home.profile.none")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -72,7 +73,7 @@ internal fun HomeConfigProfileCard(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "配置档",
+                text = t("android.home.profile.title"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
             )
@@ -84,7 +85,7 @@ internal fun HomeConfigProfileCard(
             )
         }
         Text(
-            text = "切换",
+            text = t("android.home.profile.switch"),
             style = ChargeTheme.typography.label,
             color = accent,
             fontWeight = FontWeight.SemiBold,
@@ -121,20 +122,20 @@ internal fun HomeConfigProfileSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "切换配置档",
+                text = t("android.home.profile.sheet_title"),
                 style = ChargeTheme.typography.title,
                 color = ChargeTheme.colors.ink,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "应用后写入当前模块配置；可在「我的 → 配置档」管理",
+                text = t("android.home.profile.sheet_hint"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
             )
             Spacer(modifier = Modifier.size(4.dp))
             if (names.isEmpty()) {
                 Text(
-                    text = "还没有配置档。先到「我的 → 配置档」保存一份。",
+                    text = t("android.home.profile.empty"),
                     style = ChargeTheme.typography.body,
                     color = ChargeTheme.colors.muted,
                     modifier = Modifier.padding(vertical = 12.dp),
@@ -176,7 +177,7 @@ internal fun HomeConfigProfileSheet(
                         )
                         if (selected) {
                             Text(
-                                text = "当前",
+                                text = t("android.home.profile.current"),
                                 style = ChargeTheme.typography.label,
                                 color = ChargeTheme.colors.accent,
                                 fontWeight = FontWeight.SemiBold,

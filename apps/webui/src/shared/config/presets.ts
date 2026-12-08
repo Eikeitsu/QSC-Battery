@@ -7,7 +7,7 @@ export const POWER_STOP_PRESETS: ChipOption[] = [
   { id: "90", l: "90%" },
   { id: "95", l: "95%" },
   { id: "100", l: "100%" },
-  { id: "110", l: "关闭" },
+  { id: "110", l: "webui.common.close" },
 ];
 
 export const POWER_START_PRESETS: ChipOption[] = [
@@ -39,11 +39,11 @@ export const LEVEL_PRESETS: ChipOption[] = [
   { id: "90", l: "90%" },
   { id: "95", l: "95%" },
   { id: "97", l: "97%" },
-  { id: "110", l: "关闭" },
+  { id: "110", l: "webui.common.close" },
 ];
 
 export const BYPASS_TEMP_PRESETS: ChipOption[] = [
-  { id: "110", l: "关闭" },
+  { id: "110", l: "webui.common.close" },
   { id: "38", l: "38°" },
   { id: "40", l: "40°" },
   { id: "42", l: "42°" },
@@ -68,14 +68,14 @@ export const ONE_LIMIT_CURRENT_PRESETS: ChipOption[] = [
 ];
 
 export const BYPASS_MODE_PRESETS: ChipOption[] = [
-  { id: BypassMode.Sim, l: "模拟写电流" },
-  { id: BypassMode.Auto, l: "自动节点" },
-  { id: BypassMode.Oplus, l: "一加系统" },
+  { id: BypassMode.Sim, l: "webui.preset.bypass.sim" },
+  { id: BypassMode.Auto, l: "webui.preset.bypass.auto" },
+  { id: BypassMode.Oplus, l: "webui.preset.bypass.oplus" },
 ];
 
 /** id 为空表示不过滤（全部） */
 export const LOG_LEVEL_PRESETS: ChipOption[] = [
-  { id: "", l: "全部" },
+  { id: "", l: "webui.common.all" },
   { id: LogLevel.Info, l: "Info" },
   { id: LogLevel.Warn, l: "Warn" },
   { id: LogLevel.Error, l: "Error" },

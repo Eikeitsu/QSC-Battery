@@ -6,11 +6,20 @@
 # 改阈值 / 软开关 → WebUI。
 
 MODDIR=${0%/*}
+[ -f "$MODDIR/bin/lib/i18n.sh" ] && . "$MODDIR/bin/lib/i18n.sh"
 
-echo "======== 充电控制 · Action ========"
+if type qsc_t >/dev/null 2>&1; then
+	qsc_t action.banner
+else
+	echo "======== Charge control · Action ========"
+fi
 
 if [ ! -f "$MODDIR/bin/common.sh" ]; then
-	echo "[错误] 缺少 bin/common.sh，请重新安装模块"
+	if type qsc_t >/dev/null 2>&1; then
+		qsc_t action.error_common_missing
+	else
+		echo "[Error] bin/common.sh is missing; reinstall the module"
+	fi
 	exit 1
 fi
 
@@ -18,15 +27,15 @@ fi
 mkdir -p "$DATADIR" 2>/dev/null
 
 if [ ! -f "$LIBDIR/keys.sh" ]; then
-	echo "[错误] 缺少 bin/lib/keys.sh"
+	qsc_t action.error_keys_missing
 	exit 1
 fi
 # shellcheck disable=SC1090
 . "$LIBDIR/keys.sh"
 
-echo "音量上：刷新状态"
-echo "音量下：诊断 / 测开关"
-echo "5 秒内未按键 → 自动刷新状态"
+qsc_t action.prompt_up
+qsc_t action.prompt_down
+qsc_t action.prompt_timeout_refresh
 
 qsc_volume_choice 5
 _vol_rc=$?
@@ -66,7 +75,7 @@ qsc_action_is_plugged() {
 }
 
 qsc_action_refresh() {
-	echo "-------- 状态 --------"
+	qsc_t action.header_status
 
 	chmod 0755 "$BINDIR"/*.sh 2>/dev/null
 	[ -d "$BINDIR/lib" ] && chmod 0755 "$BINDIR/lib"/*.sh 2>/dev/null
@@ -78,16 +87,16 @@ qsc_action_refresh() {
 	fi
 
 	_ver=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2-)
-	[ -n "$_ver" ] && echo "版本: $_ver"
+	[ -n "$_ver" ] && qsc_t action.version "version=$_ver"
 
 	if [ ! -f "$BINDIR/qsc_switch.sh" ]; then
-		echo "模块: 核心脚本缺失"
+		qsc_t action.module_script_missing
 	elif [ -f "$MODDIR/disable" ]; then
-		echo "模块: 管理器已禁用"
+		qsc_t action.module_disabled
 	elif [ -f "$MODULE_OFF_FLAG" ]; then
-		echo "模块: 软关闭"
+		qsc_t action.module_soft_off
 	else
-		echo "模块: 开启"
+		qsc_t action.module_enabled
 	fi
 
 	_cap=""
@@ -126,17 +135,17 @@ qsc_action_refresh() {
 	_curr=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null | tr -d ' \r\n')
 
 	_live=""
-	[ -n "$_cap" ] && _live="电量 ${_cap}%"
+	[ -n "$_cap" ] && _live="$(qsc_t status.inner.battery) ${_cap}%"
 	[ -n "$_temp_c" ] && _live="${_live}${_live:+ · }${_temp_c}°C"
 	[ -n "$_batt_st" ] && _live="${_live}${_live:+ · }${_batt_st}"
-	[ -n "$_live" ] && echo "电池: $_live"
+	[ -n "$_live" ] && qsc_t action.battery "battery=$_live"
 	if qsc_action_is_plugged; then
-		echo "供电: 已连接"
+		qsc_t action.power_connected
 	fi
 	if [ -n "$_curr" ]; then
 		case "$_curr" in
 			*[!0-9-]*) ;;
-			*) echo "电流: $((_curr / 1000)) mA" ;;
+			*) qsc_t action.current "current=$((_curr / 1000))" ;;
 		esac
 	fi
 
@@ -144,19 +153,23 @@ qsc_action_refresh() {
 
 	if [ -f "$DATADIR/power_switch" ]; then
 		_why=""
-		[ -f "$DATADIR/battery_switch" ] && _why="电量"
+		[ -f "$DATADIR/battery_switch" ] && _why="$(qsc_t status.inner.battery)"
 		if [ -f "$DATADIR/temp_switch" ]; then
-			[ -n "$_why" ] && _why="${_why}+温度" || _why="温度"
+			[ -n "$_why" ] && _why="${_why}+$(qsc_t status.inner.temperature)" || _why="$(qsc_t status.inner.temperature)"
 		fi
-		[ -n "$_why" ] && echo "停充态: 是（$_why）" || echo "停充态: 是"
+		if [ -n "$_why" ]; then
+			qsc_t action.stop_state_yes_reason "reason=$_why"
+		else
+			qsc_t action.stop_state_yes
+		fi
 	elif [ -f "$MODULE_OFF_FLAG" ] || [ -f "$MODDIR/disable" ]; then
-		echo "停充态: —"
+		qsc_t action.stop_state_na
 	else
-		echo "停充态: 否"
+		qsc_t action.stop_state_no
 	fi
-	[ -f "$DATADIR/no_node_logged" ] && echo "警告: 曾无可用停充节点"
-	[ -f "$DATADIR/stop_fail_hint" ] && echo "提示: 停充可能未真正生效，请插电测开关"
-	[ -f "$MODDIR/webroot/index.html" ] || echo "WebUI: 未安装"
+	[ -f "$DATADIR/no_node_logged" ] && qsc_t action.warning_no_node
+	[ -f "$DATADIR/stop_fail_hint" ] && qsc_t action.warning_stop_maybe_failed
+	[ -f "$MODDIR/webroot/index.html" ] || qsc_t action.webui_missing
 
 	_conf_get() {
 		local v
@@ -173,28 +186,36 @@ qsc_action_refresh() {
 		_tsr=$(_conf_get temperature_switch_start)
 		_cm=$(_conf_get compatibility_mode)
 		_wl=$(_conf_get stop_hold_wakelock)
-		echo "停充/复充: ${_ps:-?}% / ${_pt:-?}%"
+		qsc_t action.stop_resume "stop=${_ps:-?}" "resume=${_pt:-?}"
 		if [ "$_ts" = "1" ]; then
-			echo "温度停充: ${_tst:-?}°C → ${_tsr:-?}°C"
+			qsc_t action.temp_stop "stop=${_tst:-?}" "resume=${_tsr:-?}"
 		fi
-		[ "$_cm" = "1" ] && echo "兼容模式: 开"
-		[ -n "$_wl" ] && echo "停充持锁: $_wl"
+		[ "$_cm" = "1" ] && qsc_t action.compatibility_on
+		[ -n "$_wl" ] && qsc_t action.wakelock "mode=$_wl"
 	else
-		echo "配置文件缺失"
+		qsc_t action.config_missing
 	fi
 
 	if [ -f "$CURRENT_CONF" ]; then
 		_cc=$(qsc_jsonc_get "$CURRENT_CONF" current_control 2>/dev/null)
-		[ "$_cc" = "1" ] && echo "电流控制: 开" || echo "电流控制: 关"
+		if [ "$_cc" = "1" ]; then
+			qsc_t action.current_control_on
+		else
+			qsc_t action.current_control_off
+		fi
 	fi
 
 	if [ -f "$DEVICE_PROFILE" ]; then
 		_mca=$(qsc_profile_get mca 2>/dev/null)
 		_pref=$(qsc_profile_get preferred_switch 2>/dev/null)
 		[ -n "$_mca" ] && echo "MCA: $_mca"
-		[ -n "$_pref" ] && echo "优选开关: .../${_pref##*/}" || echo "优选开关: 未实测"
+		if [ -n "$_pref" ]; then
+			qsc_t action.preferred_switch "switch=${_pref##*/}"
+		else
+			qsc_t action.preferred_switch_untested
+		fi
 	else
-		echo "机型档案: 尚未生成"
+		qsc_t action.profile_missing
 	fi
 
 	battery_level="$_cap"
@@ -203,75 +224,81 @@ qsc_action_refresh() {
 	command -v qsc_refresh_module_description >/dev/null 2>&1 && \
 		qsc_refresh_module_description >/dev/null 2>&1
 
-	echo "-------- 说明 --------"
-	echo "日志: $LOG_FILE"
-	echo "诊断: sh $BINDIR/diagnose.sh"
-	[ -f "$BINDIR/xp_bus_check.sh" ] && echo "XP 总线自检: sh $BINDIR/xp_bus_check.sh"
-	[ -f "$BINDIR/test_switch.sh" ] && echo "完整测开关: sh $BINDIR/test_switch.sh"
-	[ -f "$BINDIR/detect_device.sh" ] && echo "重新探测: sh $BINDIR/detect_device.sh"
-	echo "升级后闪充/无效：可删 data/list_switch 与 device.profile 后重启"
-	echo "日常设置 / 软开关 → WebUI"
+	qsc_t action.header_info
+	qsc_t action.help_log "log_file=$LOG_FILE"
+	qsc_t action.help_diagnose "diagnose_script=$BINDIR/diagnose.sh"
+	[ -f "$BINDIR/xp_bus_check.sh" ] && qsc_t action.help_xp_bus "xp_bus_script=$BINDIR/xp_bus_check.sh"
+	[ -f "$BINDIR/test_switch.sh" ] && qsc_t action.help_full_test "test_script=$BINDIR/test_switch.sh"
+	[ -f "$BINDIR/detect_device.sh" ] && qsc_t action.help_redetect "detect_script=$BINDIR/detect_device.sh"
+	qsc_t action.help_upgrade
+	qsc_t action.help_daily
 }
 
 qsc_action_diagnose() {
-	echo "-------- 功能诊断 --------"
+	qsc_t action.header_diagnose
 	if [ ! -f "$BINDIR/diagnose.sh" ]; then
-		echo "缺少 diagnose.sh"
+		qsc_t action.diagnose_missing
 		return 1
 	fi
 	chmod 0755 "$BINDIR/diagnose.sh" 2>/dev/null
-	echo "正在生成报告 → /sdcard/qsc_diagnose.txt"
+	qsc_t action.diagnose_generating
 	_mca_rt=$(cat /sys/devices/platform/soc/soc:mca_business_charger/real_type 2>/dev/null | tr -d ' \r\n')
 	_mca_pm=$(cat /sys/devices/platform/soc/soc:mca_business_charger/power_max 2>/dev/null | tr -d ' \r\n')
-	echo "参考: status=$(cat /sys/class/power_supply/battery/status 2>/dev/null | tr -d ' \r\n') present=$(cat /sys/class/power_supply/usb/present 2>/dev/null | tr -d ' \r\n') online=$(cat /sys/class/power_supply/usb/online 2>/dev/null | tr -d ' \r\n') type=$(cat /sys/class/power_supply/usb/real_type 2>/dev/null | tr -d ' \r\n') mca_rt=${_mca_rt:-?} power_max=${_mca_pm:-?}"
+	qsc_t action.reference \
+		"status=$(cat /sys/class/power_supply/battery/status 2>/dev/null | tr -d ' \r\n')" \
+		"present=$(cat /sys/class/power_supply/usb/present 2>/dev/null | tr -d ' \r\n')" \
+		"online=$(cat /sys/class/power_supply/usb/online 2>/dev/null | tr -d ' \r\n')" \
+		"type=$(cat /sys/class/power_supply/usb/real_type 2>/dev/null | tr -d ' \r\n')" \
+		"mca_type=${_mca_rt:-?}" "power_max=${_mca_pm:-?}"
 	sh "$BINDIR/diagnose.sh"
 	_diag_rc=$?
 	if [ "$_diag_rc" -eq 0 ] 2>/dev/null; then
-		echo "诊断完成: /sdcard/qsc_diagnose.txt（可发给维护者做机型适配）"
+		qsc_t action.diagnose_done
 	fi
 	return "$_diag_rc"
 }
 
 qsc_action_test_switch() {
-	echo "-------- 停充开关实测 --------"
+	qsc_t action.header_switch_test
 	if ! qsc_action_is_plugged; then
-		echo "未检测到充电器（无 online/VBUS/类型/大电流），无法测开关"
-		echo "请插电后再 Action → 音量下 → 音量下"
+		qsc_t action.switch_test_not_plugged
+		qsc_t action.switch_test_plug_hint
 		return 1
 	fi
 	if [ ! -f "$BINDIR/test_switch.sh" ]; then
-		echo "缺少 test_switch.sh"
+		qsc_t action.switch_test_missing
 		return 1
 	fi
 	chmod 0755 "$BINDIR/test_switch.sh" 2>/dev/null
 	# Action 快速模式后台跑，避免管理器超时杀进程
-	echo "已插电：后台快速测开关（最多约 12 条）…"
-	echo "状态: $DATADIR/switch_test_status · 日志: $DATADIR/switch_test.log"
-	echo "完整测试: sh $BINDIR/test_switch.sh 或 WebUI「完整测开关」"
+	qsc_t action.switch_test_fast
+	qsc_t action.switch_test_paths "status_file=$DATADIR/switch_test_status" "log_file=$DATADIR/switch_test.log"
+	qsc_t action.full_test "test_script=$BINDIR/test_switch.sh"
 	QSC_TEST_MAX=12 sh "$BINDIR/test_switch_bg.sh"
 	sleep 1
-	[ -f "$DATADIR/switch_test_status" ] && echo "当前: $(cat "$DATADIR/switch_test_status" 2>/dev/null)"
+	[ -f "$DATADIR/switch_test_status" ] && qsc_t action.switch_test_current \
+		"status=$(cat "$DATADIR/switch_test_status" 2>/dev/null)"
 	return 0
 }
 
 # 音量下二级：上=诊断，下=测开关；超时默认诊断（只读）
 qsc_action_tools_menu() {
-	echo "-------- 诊断 / 测开关 --------"
-	echo "音量上：诊断报告（插电/未插电均可）"
-	echo "音量下：测开关（须插电）"
-	echo "5 秒内未按键 → 诊断报告"
+	qsc_t action.header_tools
+	qsc_t action.tools_up
+	qsc_t action.tools_down
+	qsc_t action.tools_timeout
 	qsc_volume_choice 5
 	case $? in
 		1)
-			echo "→ 测开关"
+			qsc_t action.selected_switch_test
 			qsc_action_test_switch
 			;;
 		0)
-			echo "→ 诊断报告"
+			qsc_t action.selected_diagnose
 			qsc_action_diagnose
 			;;
 		*)
-			echo "→ 超时，自动诊断"
+			qsc_t action.timeout_diagnose
 			qsc_action_diagnose
 			;;
 	esac
@@ -279,17 +306,17 @@ qsc_action_tools_menu() {
 
 case "$_vol_rc" in
 	1)
-		echo "→ 诊断 / 测开关"
+		qsc_t action.selected_tools
 		qsc_action_tools_menu
 		;;
 	0)
-		echo "→ 刷新状态"
+		qsc_t action.selected_refresh
 		qsc_action_refresh
 		;;
 	*)
-		echo "→ 超时，自动刷新状态"
+		qsc_t action.timeout_refresh
 		qsc_action_refresh
 		;;
 esac
 
-echo "======== 结束 ========"
+qsc_t action.end

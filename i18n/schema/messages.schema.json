@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qsc-battery.local/i18n/schema/messages.schema.json",
+  "title": "QSC-Battery locale messages",
+  "description": "A non-empty flat map of message keys to non-empty localized strings.",
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "type": "string",
+    "minLength": 1
+  },
+  "additionalProperties": {
+    "type": "string",
+    "minLength": 1
+  }
+}

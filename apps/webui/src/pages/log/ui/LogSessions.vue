@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useI18n } from "@/shared/i18n";
 import type { LogSession } from "@/shared";
 import LogLines from "./LogLines.vue";
 
@@ -7,6 +8,8 @@ const props = defineProps<{
   sessions: LogSession[];
   filtered?: boolean;
 }>();
+
+const { t } = useI18n();
 
 const openIds = ref<Set<string>>(new Set());
 
@@ -45,8 +48,8 @@ function toneClass(s: LogSession): string {
 /** 首项状态标签用会话色；事件标签用次级样式 */
 function badgeClass(label: string, index: number): string {
   if (index === 0) return "sess-badge primary";
-  if (label === "有错误") return "sess-badge tag-err";
-  if (label === "有警告") return "sess-badge tag-warn";
+  if (label === t("webui.log.badge_error")) return "sess-badge tag-err";
+  if (label === t("webui.log.badge_warn")) return "sess-badge tag-warn";
   return "sess-badge tag";
 }
 </script>
@@ -84,7 +87,7 @@ function badgeClass(label: string, index: number): string {
     </article>
   </div>
   <p v-else class="log-empty">
-    {{ filtered ? "没有该等级的日志" : "暂无日志（触发功能后才会写入）" }}
+    {{ filtered ? t("webui.log.empty_filtered") : t("webui.log.empty_hint") }}
   </p>
 </template>
 

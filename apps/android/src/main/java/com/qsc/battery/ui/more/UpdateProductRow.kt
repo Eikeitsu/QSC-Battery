@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateCheckResult
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
@@ -33,26 +34,29 @@ internal fun openUpdateChangelog(context: Context, url: String) {
     }
 }
 
+@Composable
 internal fun updateModuleChip(r: UpdateCheckResult): UpdateChipSpec = when {
-    r.moduleRemote == null -> UpdateChipSpec("无数据", ChargeChipTone.Warn)
-    r.moduleLocal == null -> UpdateChipSpec("未安装", ChargeChipTone.Update)
-    r.moduleHasUpdate -> UpdateChipSpec("可更新", ChargeChipTone.Update)
-    r.moduleCanSwitch -> UpdateChipSpec("可切换", ChargeChipTone.Update)
-    else -> UpdateChipSpec("最新", ChargeChipTone.Ok)
+    r.moduleRemote == null -> UpdateChipSpec(t("android.updates.chip.no_data"), ChargeChipTone.Warn)
+    r.moduleLocal == null -> UpdateChipSpec(t("android.common.not_installed"), ChargeChipTone.Update)
+    r.moduleHasUpdate -> UpdateChipSpec(t("android.updates.chip.updatable"), ChargeChipTone.Update)
+    r.moduleCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Update)
+    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Ok)
 }
 
+@Composable
 internal fun updateAppChip(r: UpdateCheckResult): UpdateChipSpec = when {
-    r.appRemote == null -> UpdateChipSpec("无数据", ChargeChipTone.Warn)
-    r.appHasUpdate -> UpdateChipSpec("可更新", ChargeChipTone.Update)
-    r.appCanSwitch -> UpdateChipSpec("可切换", ChargeChipTone.Update)
-    else -> UpdateChipSpec("最新", ChargeChipTone.Ok)
+    r.appRemote == null -> UpdateChipSpec(t("android.updates.chip.no_data"), ChargeChipTone.Warn)
+    r.appHasUpdate -> UpdateChipSpec(t("android.updates.chip.updatable"), ChargeChipTone.Update)
+    r.appCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Update)
+    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Ok)
 }
 
+@Composable
 internal fun updateDaemonChip(r: UpdateCheckResult): UpdateChipSpec = when {
-    r.daemonRemote == null -> UpdateChipSpec("无数据", ChargeChipTone.Warn)
-    r.daemonHasUpdate -> UpdateChipSpec("可更新", ChargeChipTone.Update)
-    r.daemonCanSwitch -> UpdateChipSpec("可切换", ChargeChipTone.Update)
-    else -> UpdateChipSpec("最新", ChargeChipTone.Ok)
+    r.daemonRemote == null -> UpdateChipSpec(t("android.updates.chip.no_data"), ChargeChipTone.Warn)
+    r.daemonHasUpdate -> UpdateChipSpec(t("android.updates.chip.updatable"), ChargeChipTone.Update)
+    r.daemonCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Update)
+    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Ok)
 }
 
 internal fun updateVersionLine(local: String, remote: String): String {
@@ -129,7 +133,7 @@ internal fun UpdateProductRow(
             )
             if (!changelog.isNullOrBlank()) {
                 Text(
-                    text = "说明",
+                    text = t("android.updates.changelog"),
                     style = ChargeTheme.typography.caption,
                     color = ChargeTheme.colors.accent,
                     fontWeight = FontWeight.Medium,

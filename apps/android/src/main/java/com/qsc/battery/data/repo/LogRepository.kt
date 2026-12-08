@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
+import com.qsc.battery.data.i18n.I18nMessages
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.data.model.LogLine
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,10 @@ import java.util.zip.ZipOutputStream
 class LogRepository(
     private val context: Context,
     private val root: RootBridge,
+    private val messages: () -> I18nMessages = { I18nMessages.Empty },
 ) {
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        messages().t(key, replacements)
     private val eventRe =
         Regex("""^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+\[EVENT\]\s+([A-Z_]+)\s+(\d+|--)%\s+(\d+|--|-?\d+)°C\s*(.*)$""")
 
@@ -97,9 +101,9 @@ class LogRepository(
             """.trimIndent(),
         ).out.trim()
         val tip = if (probe.isBlank()) {
-            "暂无 XP 写入。启用 LSPosed、勾选系统框架(system) 后重启；成功会出现 ok loaded / hooked / alive。"
+            t("android.log.xp.empty")
         } else {
-            "暂无 XP 文本行（$probe）。若 alive=1 仍无行，请再重启一次；武装边沿会写 ok wake。"
+            t("android.log.xp.empty_probe", mapOf("probe" to probe))
         }
         return listOf(LogLine(raw = tip, level = "warn"))
     }
@@ -150,7 +154,9 @@ class LogRepository(
      */
     suspend fun exportLogsZip(): Result<File> = withContext(Dispatchers.IO) {
         if (!root.isRootAvailable()) {
-            return@withContext Result.failure(IllegalStateException("需要 Root"))
+            return@withContext Result.failure(
+                IllegalStateException(t("android.log.export.root_required")),
+            )
         }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val staging = File(context.cacheDir, "qsc_log_export").apply {
@@ -191,7 +197,9 @@ class LogRepository(
         val copied = root.exec(copyCmd)
         if (!copied.ok && staging.listFiles().isNullOrEmpty()) {
             return@withContext Result.failure(
-                IllegalStateException(copied.err.ifBlank { "收集日志失败" }),
+                IllegalStateException(
+                    copied.err.ifBlank { t("android.log.export.collect_failed") },
+                ),
             )
         }
 
@@ -239,7 +247,9 @@ class LogRepository(
         }
         staging.deleteRecursively()
         if (!out.exists() || out.length() == 0L) {
-            return@withContext Result.failure(IllegalStateException("打包失败"))
+            return@withContext Result.failure(
+                IllegalStateException(t("android.log.export.pack_failed")),
+            )
         }
         Result.success(out)
     }
@@ -256,11 +266,11 @@ class LogRepository(
             putExtra(Intent.EXTRA_SUBJECT, file.name)
             putExtra(
                 Intent.EXTRA_TEXT,
-                "QSC-Battery 排障日志 ${file.name}（含 log / 事件 / XP / 配置摘要）",
+                t("android.log.export.share_text", mapOf("name" to file.name)),
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(send, "导出日志").apply {
+        val chooser = Intent.createChooser(send, t("android.log.export.chooser")).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)

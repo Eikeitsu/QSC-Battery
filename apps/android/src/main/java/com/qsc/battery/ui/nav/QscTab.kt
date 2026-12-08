@@ -1,8 +1,8 @@
 package com.qsc.battery.ui.nav
 
-enum class QscTab(val route: String, val label: String) {
-    Home("home", "首页"),
-    Config("config", "策略"),
-    Log("log", "动态"),
-    More("more", "我的"),
+enum class QscTab(val route: String, val labelKey: String) {
+    Home("home", "android.nav.home"),
+    Config("config", "android.nav.config"),
+    Log("log", "android.nav.log"),
+    More("more", "android.nav.more"),
 }

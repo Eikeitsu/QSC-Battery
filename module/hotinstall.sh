@@ -74,15 +74,17 @@ if [ -f "$MODDIR/bin/lib/hot_update.sh" ]; then
 		else
 			rm -f "$MODDIR/update" 2>/dev/null
 		fi
-		qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
-			"外部恢复目录迁移失败，已保留旧副本"
+		qsc_write_module_description "$(qsc_t status.hot_update_fallback_major)" \
+			"$(qsc_t status.hot_update_fallback_inner)" \
+			"$(qsc_t status.outer.hot_update_migration_failed)"
 		exit 0
 	fi
 fi
 qsc_hot_mark_transaction_apply
 if type qsc_write_module_description >/dev/null 2>&1; then
-	qsc_write_module_description "♻️已热更新" "正在重启服务" \
-		"无需重启；稍后自动显示实时充电状态"
+	qsc_write_module_description "$(qsc_t status.hot_update_applied_major)" \
+		"$(qsc_t status.hot_update_applied_inner)" \
+		"$(qsc_t status.hot_update_applied_outer)"
 fi
 mkdir -p "$MODDIR/data" 2>/dev/null
 rm -f "$MODDIR/data/hot_update_fallback_reboot" 2>/dev/null
@@ -185,12 +187,14 @@ if type hot_update_start_verifier >/dev/null 2>&1; then
 		touch "$MODDIR/data/hot_update_fallback_reboot" 2>/dev/null
 		if [ -f /data/adb/modules_update/QSC_Battery/module.prop ]; then
 			touch "$MODDIR/update" 2>/dev/null
-			qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
-				"接管校验器启动失败，已保留标准更新流程"
+			qsc_write_module_description "$(qsc_t status.hot_update_fallback_major)" \
+				"$(qsc_t status.hot_update_fallback_inner)" \
+				"$(qsc_t status.outer.hot_update_verifier_failed)"
 		else
 			rm -f "$MODDIR/update" 2>/dev/null
-			qsc_write_module_description "⚠️热更新未完成" "请重新安装模块" \
-				"接管校验器启动失败，且没有可重启安装的更新包"
+			qsc_write_module_description "$(qsc_t status.hot_update_fallback_major)" \
+				"$(qsc_t status.inner.reinstall_module)" \
+				"$(qsc_t status.outer.hot_update_no_package)"
 		fi
 	fi
 fi

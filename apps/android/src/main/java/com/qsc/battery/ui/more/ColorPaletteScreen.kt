@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeSection
@@ -34,16 +35,17 @@ import com.qsc.battery.ui.theme.PaletteStyleName
 import com.qsc.battery.ui.theme.ThemeSettings
 import kotlinx.coroutines.launch
 
+@Composable
 private fun paletteStyleLabel(style: PaletteStyleName): String = when (style) {
-    PaletteStyleName.TonalSpot -> "色调点缀"
-    PaletteStyleName.Neutral -> "中性"
-    PaletteStyleName.Vibrant -> "鲜艳"
-    PaletteStyleName.Expressive -> "表现力"
-    PaletteStyleName.Rainbow -> "彩虹"
-    PaletteStyleName.FruitSalad -> "果色"
-    PaletteStyleName.Monochrome -> "单色"
-    PaletteStyleName.Fidelity -> "保真"
-    PaletteStyleName.Content -> "内容"
+    PaletteStyleName.TonalSpot -> t("android.appearance.palette.style.tonal_spot")
+    PaletteStyleName.Neutral -> t("android.appearance.palette.style.neutral")
+    PaletteStyleName.Vibrant -> t("android.appearance.palette.style.vibrant")
+    PaletteStyleName.Expressive -> t("android.appearance.palette.style.expressive")
+    PaletteStyleName.Rainbow -> t("android.appearance.palette.style.rainbow")
+    PaletteStyleName.FruitSalad -> t("android.appearance.palette.style.fruit_salad")
+    PaletteStyleName.Monochrome -> t("android.appearance.palette.style.monochrome")
+    PaletteStyleName.Fidelity -> t("android.appearance.palette.style.fidelity")
+    PaletteStyleName.Content -> t("android.appearance.palette.style.content")
 }
 
 @Composable
@@ -59,9 +61,10 @@ fun ColorPaletteScreen(
         0xFF0B6E4F, 0xFF12B886, 0xFF006A6A, 0xFF1B6EF3, 0xFF8B5000,
         0xFFB3261E, 0xFF006E1C, 0xFF6750A4, 0xFF7A5900, 0xFF006877,
     )
+    val selectedLabel = t("android.common.selected")
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = "调色板", onBack = onBack)
+        ChargeTopBar(title = t("android.appearance.palette"), onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -73,7 +76,7 @@ fun ColorPaletteScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
-            ChargeSection(title = "种子色") {
+            ChargeSection(title = t("android.appearance.palette.seed")) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(56.dp),
                     contentPadding = PaddingValues(12.dp),
@@ -103,13 +106,13 @@ fun ColorPaletteScreen(
                 }
             }
 
-            ChargeSection(title = "配色风格") {
+            ChargeSection(title = t("android.appearance.palette.style_section")) {
                 PaletteStyleName.entries.forEachIndexed { index, style ->
                     if (index > 0) ChargeDivider()
                     ChargeListRow(
                         title = paletteStyleLabel(style),
                         summary = style.wire,
-                        value = if (settings.paletteStyle == style) "已选" else null,
+                        value = if (settings.paletteStyle == style) selectedLabel else null,
                         onClick = {
                             scope.launch { container.settingsRepository.setPaletteStyle(style) }
                         },
@@ -117,12 +120,12 @@ fun ColorPaletteScreen(
                 }
             }
 
-            ChargeSection(title = "色规") {
+            ChargeSection(title = t("android.appearance.palette.spec_section")) {
                 listOf("SPEC_2021" to "2021", "SPEC_2025" to "2025").forEachIndexed { index, (spec, label) ->
                     if (index > 0) ChargeDivider()
                     ChargeListRow(
                         title = label,
-                        value = if (settings.colorSpec == spec) "已选" else null,
+                        value = if (settings.colorSpec == spec) selectedLabel else null,
                         onClick = {
                             scope.launch { container.settingsRepository.setColorSpec(spec) }
                         },

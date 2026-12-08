@@ -4,6 +4,7 @@ import { useAppShell } from "./composables/useAppShell";
 import AppTopbar from "./ui/AppTopbar.vue";
 import AppDock from "./ui/AppDock.vue";
 import { useAppStore } from "@/stores";
+import { useI18n } from "@/shared/i18n";
 
 const {
   shellClass,
@@ -18,6 +19,7 @@ const {
   onRefreshHome,
 } = useAppShell();
 const store = useAppStore();
+const { t } = useI18n();
 </script>
 
 <template>
@@ -36,7 +38,9 @@ const store = useAppStore();
         role="status"
       >
         <span class="app-main-loading__bar" aria-hidden="true"></span>
-        <span>{{ routeLoading ? "正在打开页面…" : "正在读取设备信息…" }}</span>
+        <span>{{
+          routeLoading ? t("webui.common.opening_page") : t("webui.common.reading_device")
+        }}</span>
       </div>
       <div class="route-content">
         <Suspense timeout="0">

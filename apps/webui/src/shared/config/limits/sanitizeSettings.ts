@@ -208,6 +208,13 @@ export function sanitizeSettings(input: Settings): SanitizeResult<Settings> {
   if (next.description_enable !== String(input.description_enable || BinaryFlag.On))
     mark(true);
 
+  {
+    const locale = String(next.ui_locale || "system").trim();
+    next.ui_locale =
+      locale === "zh-CN" || locale === "en-US" || locale === "system" ? locale : "system";
+    if (next.ui_locale !== String(input.ui_locale || "system")) mark(true);
+  }
+
   next.power_saver = next.power_saver === BinaryFlag.Off ? BinaryFlag.Off : BinaryFlag.On;
   if (next.power_saver !== String(input.power_saver || BinaryFlag.On)) mark(true);
   {

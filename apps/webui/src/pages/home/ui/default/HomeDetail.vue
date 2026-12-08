@@ -1,29 +1,32 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import { useAppStore } from "@/stores";
 
 const store = useAppStore();
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <SectionHead title="运行详情" />
+  <SectionHead :title="t('webui.home.details.title')" />
   <section class="card">
     <div class="mini-grid">
       <div class="mini">
         <div class="mv">{{ store.status.chargeLabel }}</div>
-        <div class="ml">充电状态</div>
+        <div class="ml">{{ t("webui.home.metric.charge_status") }}</div>
       </div>
       <div class="mini">
         <div class="mv">{{ store.status.voltage }}</div>
-        <div class="ml">电压 V</div>
+        <div class="ml">{{ t("webui.home.metric.voltage_v") }}</div>
       </div>
       <div class="mini">
         <div class="mv">{{ store.status.currentMa }}</div>
-        <div class="ml">电流 mA</div>
+        <div class="ml">{{ t("webui.home.metric.current_ma") }}</div>
       </div>
       <div class="mini">
         <div class="mv">{{ store.status.version }}</div>
-        <div class="ml">版本</div>
+        <div class="ml">{{ t("webui.home.metric.version") }}</div>
       </div>
     </div>
   </section>

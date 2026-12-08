@@ -122,12 +122,12 @@ hot_update_try() {
 	fi
 
 	if [ ! -d "$_old" ] || [ -f "$_old/remove" ]; then
-		ui_print "- 首次安装：请重启后生效"
+		ui_print "$(qsc_ti hot_update.first_install_reboot)"
 		return 1
 	fi
 
 	if [ -f "$_old/disable" ]; then
-		ui_print "- 模块当前为禁用状态：请重启（或启用后）再生效"
+		ui_print "$(qsc_ti hot_update.module_disabled_reboot)"
 		return 1
 	fi
 
@@ -135,12 +135,12 @@ hot_update_try() {
 	_new_version="$(hot_update_versioncode "$_new/module.prop")"
 	case "$_old_version:$_new_version" in
 		*[!0-9:]*|*:|:*)
-			ui_print "- 模块版本号无效：保留标准重启更新"
+			ui_print "$(qsc_ti hot_update.invalid_version)"
 			return 1
 			;;
 	esac
 	if [ "$_new_version" -le "$_old_version" ] 2>/dev/null; then
-		ui_print "- 目标版本未高于当前版本：保留标准重启更新"
+		ui_print "$(qsc_ti hot_update.target_not_newer)"
 		return 1
 	fi
 
@@ -151,15 +151,15 @@ hot_update_try() {
 		*)
 			if [ "$_old_version" -lt "$_hot_cut" ] 2>/dev/null &&
 				[ "$_new_version" -ge "$_hot_cut" ] 2>/dev/null; then
-				ui_print "- 本次升级需完整更新并重启（热更新切断线 versionCode=$_hot_cut）"
-				ui_print "- 已保留配置；重启后更高版本之间仍可热更新"
+				ui_print "$(qsc_ti hot_update.cutover_reboot "version_code=$_hot_cut")"
+				ui_print "$(qsc_ti hot_update.config_kept)"
 				return 1
 			fi
 			;;
 	esac
 
 	if hot_update_needs_reboot "$_old" "$_new" "$@"; then
-		ui_print "- 本次变更含开机挂载/策略类文件：请重启后生效"
+		ui_print "$(qsc_ti hot_update.boot_files_changed)"
 		return 1
 	fi
 

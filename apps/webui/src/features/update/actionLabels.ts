@@ -1,23 +1,25 @@
 import type * as api from "@/shared/api";
+import { i18n } from "@/shared/i18n";
 
 export function actionBusyLabel(
   actionBusy: "" | "module" | "app" | "daemon",
   progress: api.DaemonDownloadProgress,
 ): string {
-  if (actionBusy === "module") return "正在无人值守刷入模块…";
-  if (actionBusy === "app") return "正在下载 APP…";
+  const t = i18n.global.t;
+  if (actionBusy === "module") return t("webui.update.action.module");
+  if (actionBusy === "app") return t("webui.update.action.app");
   if (actionBusy === "daemon") {
     const labels: Record<string, string> = {
-      prepare: "正在准备…",
-      manifest: "正在获取清单…",
-      binary: "正在下载守护…",
-      verify: "正在校验…",
-      activate: "正在切换服务…",
-      done: "已完成",
+      prepare: t("webui.update.action.prepare"),
+      manifest: t("webui.update.action.manifest"),
+      binary: t("webui.update.action.binary"),
+      verify: t("webui.update.action.verify"),
+      activate: t("webui.update.action.activate"),
+      done: t("webui.update.action.done"),
     };
     const stage = progress.stage;
-    if (stage === "failed") return "正在更新守护…";
-    return labels[stage] || "正在更新守护…";
+    if (stage === "failed") return t("webui.update.action.daemon");
+    return labels[stage] || t("webui.update.action.daemon");
   }
   return "";
 }

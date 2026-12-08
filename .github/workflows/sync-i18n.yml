@@ -1,0 +1,61 @@
+name: Sync i18n mirrors
+
+# 只维护仓库根目录 i18n/；本工作流自动同步到
+# docs/public/i18n、module/i18n、apps/android/.../assets/i18n 并回写提交。
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "i18n/**"
+      - "tooling/scripts/sync-i18n-public.mjs"
+      - "tooling/scripts/check-i18n.mjs"
+      - "tooling/scripts/i18n-fnv.mjs"
+      - ".github/workflows/sync-i18n.yml"
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "i18n/**"
+      - "tooling/scripts/sync-i18n-public.mjs"
+      - "tooling/scripts/check-i18n.mjs"
+      - "tooling/scripts/i18n-fnv.mjs"
+      - ".github/workflows/sync-i18n.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-i18n-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # PR 上只校验；push 到主分支时可能需要回写，保留完整历史
+          fetch-depth: 0
+          # 推送时用默认 token；fork PR 不会写回
+          token: ${{ github.token }}
+
+      - uses: ./.github/actions/setup-node-npm
+
+      - name: Sync published mirrors from i18n/
+        run: npm run sync:i18n
+
+      - name: Validate catalogs
+        run: npm run check:i18n
+
+      - name: Commit mirrors on push
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/public/i18n module/i18n apps/android/src/main/assets/i18n i18n/catalog.json
+          if git diff --cached --quiet; then
+            echo "i18n mirrors already up to date"
+            exit 0
+          fi
+          git commit -m "chore(i18n): sync published language packs from i18n/"
+          git push

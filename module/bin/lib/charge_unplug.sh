@@ -83,12 +83,12 @@ qsc_unplug_restore_after_edge() {
 	type qsc_build_switch_list >/dev/null 2>&1 &&
 		qsc_build_switch_list 2>/dev/null || true
 	if qsc_resume_charge_clear unplug; then
-		qsc_log info "已拔出充电器，还原充电节点并清除停充状态 [$start_node <- $start_val]"
+		qsc_log info "$(qsc_t log.unplug_restored "node=$start_node" "value=$start_val")"
 		qsc_log_once_clear unplug_restore 2>/dev/null || true
 		qsc_log_once_clear resume_fail 2>/dev/null || true
 		return 0
 	fi
-	qsc_log_once unplug_restore warn "拔出充电器后还原充电节点失败，将持续重试"
+	qsc_log_once unplug_restore warn "$(qsc_t log.unplug_restore_failed)"
 	return 2
 }
 
@@ -105,7 +105,7 @@ qsc_note_unplug_edge() {
 	touch "$DATADIR/.unplug_noted" 2>/dev/null
 	type qsc_event_unplug >/dev/null 2>&1 &&
 		qsc_event_unplug "$detail"
-	qsc_log info "已拔出充电器"
+	qsc_log info "$(qsc_t log.unplugged)"
 	# 注意：此处只记边沿，不还原节点。
 	# 停充后 online=0 的第一轮也会走到这里；还原必须等 qsc_charger_really_gone
 	# + 防抖（switch_eval）或 lean 管家确认，否则会误清 power_switch。
@@ -273,7 +273,7 @@ qsc_orphan_stop_check() {
 	qsc_power_start
 	if [ "$start_ok" = "1" ]; then
 		rm -f "$DATADIR/resume_fail_hint"
-		qsc_log info "已还原残留停充节点 [$start_node <- $start_val]"
+		qsc_log info "$(qsc_t log.unplug_residual_restore "node=$start_node" "value=$start_val")"
 	else
 		touch "$DATADIR/resume_fail_hint"
 		qsc_log error "残留停充节点还原失败，手机可能充不进电"

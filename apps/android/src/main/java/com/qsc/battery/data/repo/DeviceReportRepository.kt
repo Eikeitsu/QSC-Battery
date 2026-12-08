@@ -2,6 +2,7 @@ package com.qsc.battery.data.repo
 
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
+import com.qsc.battery.data.i18n.I18nMessages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -19,7 +20,11 @@ data class RecommendedPreset(
 
 class DeviceReportRepository(
     private val root: RootBridge,
+    private val messages: () -> I18nMessages,
 ) {
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        messages().t(key, replacements)
+
     suspend fun isConsented(): Boolean = withContext(Dispatchers.IO) {
         val r = root.exec(
             "cat '${ModulePaths.DATADIR}/device_report_consent' 2>/dev/null",
@@ -145,8 +150,7 @@ class DeviceReportRepository(
             if (!ensureDiagnose()) {
                 return@withContext Result.failure(
                     IllegalStateException(
-                        "缺少诊断报告且自动诊断失败/超时：请 Action 音量下→上生成 " +
-                            "/sdcard/qsc_diagnose.txt 后再提交（测开关建议插电做，不强求）",
+                        t("android.device_report.diagnose_failed"),
                     ),
                 )
             }
@@ -156,7 +160,7 @@ class DeviceReportRepository(
         val blob = "${r.out}\n${r.err}"
         if (r.err.trim() == "timeout" && !blob.contains("RC:")) {
             return@withContext Result.failure(
-                IllegalStateException("网络提交超时，请稍后重试"),
+                IllegalStateException(t("android.device_report.network_timeout")),
             )
         }
         val rc = Regex("""RC:(\d+)""")
@@ -173,22 +177,21 @@ class DeviceReportRepository(
                 resp.contains("\"action\":\"commented\"") ||
                     resp.contains("\"action\": \"commented\"")
             val msg = when {
-                k != "device-adapt" -> "已上报"
-                commented -> "已追加到既有适配 Issue（机器人无法在线聊，材料写在评论里）"
-                else -> "已提交（已创建 GitHub Issue）"
+                k != "device-adapt" -> t("android.device_report.reported")
+                commented -> t("android.device_report.commented")
+                else -> t("android.device_report.issue_created")
             }
             return@withContext Result.success(msg)
         }
         if (rc == 2) {
             return@withContext Result.failure(
-                IllegalStateException("无 curl/wget，已写入 pending，请稍后重试"),
+                IllegalStateException(t("android.device_report.no_downloader")),
             )
         }
         if (rc == 3) {
             return@withContext Result.failure(
                 IllegalStateException(
-                    "求助适配需要诊断报告：请 Action 音量下→上生成 /sdcard/qsc_diagnose.txt " +
-                        "后再提交（测开关建议插电做，不强求）",
+                    t("android.device_report.diagnose_required"),
                 ),
             )
         }
@@ -198,13 +201,15 @@ class DeviceReportRepository(
         ).out
         when {
             err.contains("duplicate") || err.contains("409") -> {
-                Result.failure(IllegalStateException("已有相同记录，无需重复提交"))
+                Result.failure(IllegalStateException(t("android.device_report.duplicate")))
             }
 
             else -> {
                 Result.failure(
                     IllegalStateException(
-                        err.ifBlank { "提交失败 rc=$rc" }.take(200),
+                        err.ifBlank {
+                            t("android.device_report.submit_failed", mapOf("code" to rc))
+                        }.take(200),
                     ),
                 )
             }
@@ -221,7 +226,7 @@ class DeviceReportRepository(
         /** 预设查询只读，超时更短；与模块 device_report.sh 的域名优先级一致 */
         private const val FETCH_TIMEOUT_MS = 35_000L
         private const val PRESET_BASES =
-            "https://qsc.angelxyj.dpdns.org https://qsc.angelxyj.ds5.net https://qsc-device-db.xuxiaomo.workers.dev"
+            "https://qsc.angelxyj.dpdns.org https://qsc.angelxyj.ds5.net https://qsc-api.xuxiaomo.workers.dev"
         private val PATH_RE = Regex("^[A-Za-z0-9._/:+-]+$")
         private val NODE_RE = Regex("^[A-Za-z0-9_]{1,16}$")
     }

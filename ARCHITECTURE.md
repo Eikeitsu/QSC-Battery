@@ -40,7 +40,7 @@ QSC-Battery/
     scripts/
       build/ package/ release/ test/   # grouped by concern (legacy flat names still OK via path)
       dev/                             # one-shot splitters / audits — never ship in module/
-    device-db-worker/   # Cloudflare Worker (device-db report / preset)
+    qsc-api-worker/     # Cloudflare Worker (device-db report / preset / i18n)
     BUILD.md RELEASE.md
   docs/                 # VitePress user docs → GitHub Pages
   archives/
@@ -137,6 +137,6 @@ Stable **aggregator** entries under `module/bin/lib/` `source` domain siblings (
 | Stop-charge / current / saver | `module/bin/qsc_switch.sh`, `module/bin/lib/` (aggregators above)                                                             |
 | WebUI                         | `apps/webui/`                                                                                                                 |
 | Companion APP                 | `apps/android/` — charge UI `ui/design/charge/ChargeHero*.kt`; XP `xposed/` (`QscXpConsts`, `QscXpPlugProbe`, `QscXpReflect`) |
-| Device-db Worker              | `tooling/device-db-worker/src/`                                                                                               |
+| QSC API Worker                | `tooling/qsc-api-worker/src/`                                                                                                 |
 | qscd build                    | `native/qscd-rust/`, `native/qscd-c/`, `tooling/scripts/build-native*.mjs`                                                    |
 | Release / CI                  | `tooling/RELEASE.md`, `.github/workflows/`                                                                                    |

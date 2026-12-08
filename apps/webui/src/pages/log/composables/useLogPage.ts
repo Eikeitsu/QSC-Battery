@@ -1,5 +1,6 @@
 import { computed, ref, watch } from "vue";
 import { showConfirmDialog, showToast } from "vant";
+import { i18n } from "@/shared/i18n";
 import { useThemePackClass } from "@/composables";
 import {
   STORAGE_KEYS,
@@ -35,6 +36,8 @@ function readLogTab(): LogPageTab {
 }
 
 export function useLogPage() {
+  const t = (key: string, params?: Record<string, unknown>) =>
+    (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
   const store = useAppStore();
   const { theme, packClass } = useThemePackClass();
   const levelFilter = ref(readLevelFilter());
@@ -75,8 +78,8 @@ export function useLogPage() {
     if (logTab.value === "events") {
       try {
         await showConfirmDialog({
-          title: "清空事件",
-          message: "确认清空充电事件记录？此操作不可恢复。",
+          title: t("webui.log.clear_events_title"),
+          message: t("webui.log.clear_events_message"),
         });
       } catch {
         return;
@@ -87,8 +90,8 @@ export function useLogPage() {
     }
     try {
       await showConfirmDialog({
-        title: "清空日志",
-        message: "确认清空运行日志？",
+        title: t("webui.log.clear_title"),
+        message: t("webui.log.clear_message"),
       });
     } catch {
       return;
@@ -101,7 +104,7 @@ export function useLogPage() {
 
   async function onExport() {
     if (exporting.value) {
-      showToast("正在保存，请稍候");
+      showToast(t("webui.log.saving"));
       return;
     }
     exporting.value = true;

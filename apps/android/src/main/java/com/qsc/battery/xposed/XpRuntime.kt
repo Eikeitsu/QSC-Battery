@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.core.RootBridge
+import com.qsc.battery.data.i18n.I18nMessages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -91,7 +92,11 @@ object XpRuntime {
         }
     }
 
-    suspend fun probe(context: Context, root: RootBridge): Status = withContext(Dispatchers.IO) {
+    suspend fun probe(
+        context: Context,
+        root: RootBridge,
+        messages: I18nMessages = I18nMessages.Empty,
+    ): Status = withContext(Dispatchers.IO) {
         val ourPkgs = listOf(BuildConfig.APPLICATION_ID, "com.qsc.battery", "com.qsc.battery.debug").distinct()
         val manager = isManagerInstalled(context)
         val hasRoot = root.isRootAvailable()
@@ -199,40 +204,55 @@ object XpRuntime {
         }
 
         val fwHint = listOfNotNull(fwName, fwVer).joinToString(" ").takeIf { it.isNotBlank() }
-            ?.let { "（$it）" }.orEmpty()
-        val verHint = aliveBusVer?.let { " · 总线 v=$it" }.orEmpty()
+            ?.let { messages.t("android.xp.detail.fw_hint", mapOf("info" to it)) }
+            .orEmpty()
+        val verHint = aliveBusVer?.let {
+            messages.t("android.xp.detail.bus_ver_hint", mapOf("version" to it))
+        }.orEmpty()
         val detail = when (level) {
-            Level.Active -> "③ 框架已注入$fwHint$verHint"
+            Level.Active ->
+                messages.t(
+                    "android.xp.detail.active",
+                    mapOf("fw" to fwHint, "bus" to verHint),
+                )
 
             Level.Enabled -> when {
-                wrongScope ->
-                    "② 仅勾了 android；注入 system_server 需勾「系统框架」包名 system 后重启"
+                wrongScope -> messages.t("android.xp.detail.enabled_wrong_scope")
 
                 hasPrimary && viaService ->
-                    "② 服务已连接且作用域含 system$fwHint；重启后出现存活标记即③完成"
+                    messages.t(
+                        "android.xp.detail.enabled_primary_bound",
+                        mapOf("fw" to fwHint),
+                    )
 
-                hasPrimary ->
-                    "作用域已含 system；打开 APP 建立服务连接，重启后完成注入"
+                hasPrimary -> messages.t("android.xp.detail.enabled_primary")
 
                 scopedAndroid && viaService ->
-                    "① 服务已连接$fwHint；作用域需含系统框架 (system)"
+                    messages.t(
+                        "android.xp.detail.enabled_android_bound",
+                        mapOf("fw" to fwHint),
+                    )
 
                 scopeKnown && viaService ->
-                    "① 服务已连接$fwHint，请勾选/请求系统框架 (system)"
+                    messages.t(
+                        "android.xp.detail.enabled_scope_bound",
+                        mapOf("fw" to fwHint),
+                    )
 
                 viaService ->
-                    "① 服务已连接$fwHint"
+                    messages.t("android.xp.detail.enabled_bound", mapOf("fw" to fwHint))
 
-                else ->
-                    "模块已启用；打开本 APP 以连接 LSPosed 服务"
+                else -> messages.t("android.xp.detail.enabled")
             }
 
-            Level.Framework ->
-                "已检测到 LSPosed，请启用本模块并勾选系统框架 (system)；读作用域不必重启，注入需重启"
+            Level.Framework -> messages.t("android.xp.detail.framework")
 
-            Level.ManagerOnly -> "已安装 LSPosed 管理器"
+            Level.ManagerOnly -> messages.t("android.xp.detail.manager_only")
 
-            Level.None -> if (hasRoot) "未检测到 LSPosed" else "检测 XP 需 Root；或先安装 LSPosed"
+            Level.None ->
+                messages.t(
+                    if (hasRoot) "android.xp.detail.none" else "android.xp.detail.none_no_root",
+                )
         }
 
         Status(

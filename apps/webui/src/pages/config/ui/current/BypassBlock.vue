@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import ChipGroup from "@/shared/ui/ChipGroup.vue";
 import PresetValue from "@/shared/ui/PresetValue.vue";
 import ScheduleEditor from "@/shared/ui/ScheduleEditor.vue";
@@ -6,6 +7,7 @@ import SwitchCell from "@/shared/ui/SwitchCell.vue";
 import { BYPASS_MODE_PRESETS, BYPASS_TEMP_PRESETS, LEVEL_PRESETS } from "@/shared";
 import { useConfigFormContext } from "@/composables";
 
+const { t } = useI18n();
 const {
   store,
   bypassOn,
@@ -19,57 +21,56 @@ const {
 
 <template>
   <SwitchCell
-    title="旁路供电"
-    label="电量 / 温度 / 时段触发"
+    :title="t('webui.config.current.bypass.title')"
+    :label="t('webui.config.current.bypass.label')"
     :model-value="bypassOn"
     @update:model-value="(v) => onCurrentSwitch('bypass_enable', v)"
   />
   <Transition name="cfg-reveal">
     <div v-if="bypassOn" class="reveal-block">
-      <div class="block-label">旁路方式</div>
+      <div class="block-label">{{ t("webui.config.current.bypass.mode") }}</div>
       <ChipGroup
         :options="BYPASS_MODE_PRESETS"
         :model-value="store.current.bypass_mode"
         @update:model-value="onBypass"
       />
       <p class="field-hint">
-        模拟=写电流≈0；自动=本机旁路节点；一加=系统
-        bypass_charge_state（失败回退模拟）。不改温控文件。
+        {{ t("webui.config.current.bypass.mode_hint") }}
       </p>
-      <div class="block-label">旁路电量（≥ 触发，110=关）</div>
+      <div class="block-label">{{ t("webui.config.current.bypass.level_block") }}</div>
       <PresetValue
         :options="LEVEL_PRESETS"
         :model-value="store.current.battery_stop"
         as-number
-        label="旁路电量 %"
+        :label="t('webui.config.current.bypass.level')"
         :min-display="1"
         :max-display="110"
         @update:model-value="(id) => setCurrentLevel('battery_stop', id)"
       />
-      <div class="block-label">旁路温度（≥ 触发，110=关）</div>
+      <div class="block-label">{{ t("webui.config.current.bypass.temp_block") }}</div>
       <PresetValue
         :options="BYPASS_TEMP_PRESETS"
         :model-value="store.current.bypass_temp"
         as-number
-        label="旁路温度 °C"
+        :label="t('webui.config.current.bypass.temp')"
         :min-display="1"
         :max-display="110"
         @update:model-value="(id) => setCurrentLevel('bypass_temp', id)"
       />
-      <div class="block-label">旁路时段</div>
+      <div class="block-label">{{ t("webui.config.current.bypass.schedule") }}</div>
       <ScheduleEditor
         v-model="store.current.bypass_schedule"
-        add-title="添加旁路时段"
-        edit-title="编辑旁路时段"
+        :add-title="t('webui.config.current.bypass.schedule_add')"
+        :edit-title="t('webui.config.current.bypass.schedule_edit')"
         @change="saveSchedule"
       />
       <p class="field-hint">
-        电量 / 温度 / 时段任一满足即开旁路；支持跨天（如 22:00-08:00）
+        {{ t("webui.config.current.bypass.schedule_hint") }}
       </p>
       <van-field
         v-model.number="store.current.safety_temp_max"
         type="digit"
-        label="旁路安全温度 °C"
+        :label="t('webui.config.current.bypass.safety_temp')"
         placeholder="40–55"
         input-align="right"
         @change="onSafetyTemp"

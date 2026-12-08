@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ChipOption } from "@/shared";
+import { useI18n } from "@/shared/i18n";
 import { useTheme } from "@/stores";
 
 withDefaults(
@@ -17,6 +18,7 @@ defineEmits<{
   "update:modelValue": [id: string | number];
 }>();
 
+const { t } = useI18n();
 const theme = useTheme();
 </script>
 
@@ -30,7 +32,7 @@ const theme = useTheme();
       :class="{ active: String(modelValue) === String(opt.id) }"
       @click="$emit('update:modelValue', opt.id)"
     >
-      {{ opt.l }}
+      {{ t(opt.l) }}
     </button>
   </div>
 </template>

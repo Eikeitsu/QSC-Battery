@@ -1,5 +1,5 @@
 {
-  "name": "qsc-device-db-worker",
+  "name": "qsc-api-worker",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,7 +7,7 @@
     "dev": "wrangler dev",
     "secret:token": "wrangler secret put GITHUB_TOKEN",
     "secret:flush": "wrangler secret put FLUSH_SECRET",
-    "kv:create": "wrangler kv namespace create qsc-device-db-queue"
+    "kv:create": "wrangler kv namespace create qsc-api-store"
   },
   "devDependencies": {
     "wrangler": "^4.45.0"

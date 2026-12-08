@@ -45,12 +45,24 @@ if [ -n "$QSC_LIBS_LOADED" ]; then
 fi
 QSC_LIBS_LOADED=1
 
+# Let the missing-library error use the catalog when a partial installation
+# still contains the localization helper.
+[ -f "$LIBDIR/i18n.sh" ] && . "$LIBDIR/i18n.sh"
 if [ ! -d "$LIBDIR" ]; then
-	echo "[QSC] 缺少 bin/lib，请重新安装模块" >&2
+	if type qsc_t >/dev/null 2>&1; then
+		qsc_t common.lib_missing >&2
+	else
+		echo "[QSC] 缺少 bin/lib，请重新安装模块" >&2
+	fi
 	return 1 2>/dev/null || exit 1
 fi
 
 . "$LIBDIR/util.sh"
+[ -f "$LIBDIR/i18n.sh" ] && . "$LIBDIR/i18n.sh"
+if type qsc_i18n_preferred >/dev/null 2>&1; then
+	QSC_I18N_PREFERRED_CACHE="${QSC_I18N_PREFERRED_CACHE:-$(qsc_i18n_preferred)}"
+	export QSC_I18N_PREFERRED_CACHE
+fi
 # keys.sh 由 customize / action 按需 . 引入，不在此加载
 [ -f "$LIBDIR/device_identity.sh" ] && . "$LIBDIR/device_identity.sh"
 [ -f "$LIBDIR/device_report.sh" ] && . "$LIBDIR/device_report.sh"

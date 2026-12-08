@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.LocaleRepository
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListRow
@@ -62,7 +64,9 @@ fun MoreScreen(
     val factory = remember(container) { AppViewModelFactory(container) }
     val vm: MoreViewModel = viewModel(factory = factory)
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val languageSelection by container.localeRepository.selection.collectAsStateWithLifecycle()
     var tileSheet by remember { mutableStateOf(false) }
+    var languageDialog by remember { mutableStateOf(false) }
     var consentDialog by remember { mutableStateOf(false) }
     var adaptConfirmDialog by remember { mutableStateOf(false) }
     var recommendConfirmDialog by remember { mutableStateOf(false) }
@@ -78,7 +82,7 @@ fun MoreScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             ChargeTopBar(
-                title = "我的",
+                title = t("android.more.title"),
                 subtitle = "v${BuildConfig.VERSION_NAME}",
             )
         },
@@ -90,15 +94,29 @@ fun MoreScreen(
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
             val chips = buildList {
-                add(if (permHint.contains("Root ✓")) "Root ✓" else "Root ✗")
-                add(if (permHint.contains("模块 ✓")) "模块 ✓" else "模块 ✗")
+                add(Triple(if (ui.rootOk) "Root ✓" else "Root ✗", ui.rootOk, false))
+                add(
+                    Triple(
+                        if (ui.modulePresent) {
+                            t("android.more.status.module_chip_ok")
+                        } else {
+                            t("android.more.status.module_chip_missing")
+                        },
+                        ui.modulePresent,
+                        false,
+                    ),
+                )
                 add(
                     when (xpStatus?.level) {
-                        XpRuntime.Level.Active -> "XP 已运行"
-                        XpRuntime.Level.Enabled -> "XP 已启用"
-                        XpRuntime.Level.Framework -> "XP 未启用"
-                        XpRuntime.Level.ManagerOnly -> "XP 仅管理器"
-                        else -> "XP 未检测"
+                        XpRuntime.Level.Active ->
+                            Triple(t("android.more.status.xp_active"), true, false)
+                        XpRuntime.Level.Enabled ->
+                            Triple(t("android.more.status.xp_enabled"), true, false)
+                        XpRuntime.Level.Framework ->
+                            Triple(t("android.more.status.xp_disabled"), false, true)
+                        XpRuntime.Level.ManagerOnly ->
+                            Triple(t("android.more.status.xp_manager_only"), false, true)
+                        else -> Triple(t("android.more.status.xp_missing"), false, false)
                     },
                 )
             }
@@ -106,9 +124,7 @@ fun MoreScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                chips.forEach { chip ->
-                    val ok = chip.contains("✓") || chip.contains("已运行") || chip.contains("已启用")
-                    val warn = chip.contains("仅管理器") || chip.contains("未启用")
+                chips.forEach { (chip, ok, warn) ->
                     val tone = when {
                         ok -> ChargeTheme.colors.accent
                         warn -> ChargeTheme.colors.accent
@@ -135,31 +151,62 @@ fun MoreScreen(
                 }
             }
 
-            ChargeSection(title = "工具箱") {
+            ChargeSection(title = t("android.language.section")) {
                 ChargeListRow(
-                    title = "主题与颜色",
-                    summary = "浅色 / 深色 / AMOLED / 调色板",
+                    title = t("android.language.title"),
+                    summary = when (languageSelection) {
+                        LocaleRepository.DEFAULT_LOCALE -> t("android.language.zh_cn")
+                        LocaleRepository.ENGLISH_LOCALE -> t("android.language.en_us")
+                        else -> t("android.language.system")
+                    },
+                    onClick = { languageDialog = true },
+                )
+                ChargeDivider()
+                ChargeListRow(
+                    title = t("android.language.refresh"),
+                    summary = t("android.language.refresh_summary"),
+                    onClick = {
+                        scope.launch {
+                            val ok = container.localeRepository.refreshLanguagePack()
+                            snackbar.showSnackbar(
+                                container.localeRepository.messages.value.t(
+                                    if (ok) {
+                                        "android.language.refresh_success"
+                                    } else {
+                                        "android.language.refresh_failed"
+                                    },
+                                ),
+                            )
+                        }
+                    },
+                )
+            }
+
+            ChargeSection(title = t("android.more.toolbox")) {
+                ChargeListRow(
+                    title = t("android.more.appearance"),
+                    summary = t("android.more.appearance_summary"),
                     onClick = onOpenAppearance,
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = "更新与安装",
-                    summary = "检查模块与 APP 更新",
+                    title = t("android.more.updates"),
+                    summary = t("android.more.updates_summary"),
                     onClick = onOpenUpdates,
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = "配置档",
-                    summary = "档位管理与 JSON 导入导出",
+                    title = t("android.more.profiles"),
+                    summary = t("android.more.profiles_summary"),
                     onClick = onOpenProfiles,
                 )
             }
 
-            ChargeSection(title = "机型资料库") {
+            ChargeSection(title = t("android.more.device_db.section")) {
                 ChargeToggleRow(
-                    title = "同意上报机型资料",
+                    title = t("android.more.device_db.consent"),
                     checked = ui.reportConsent,
-                    summary = "仅型号/代号/系统与充电节点摘要；同意后安装或更新、停充正常时可自动上报",
+                    summary = t("android.more.device_db.consent_summary"),
                     onCheckedChange = { on ->
                         if (on && !ui.reportConsent) {
                             consentDialog = true
@@ -172,18 +219,34 @@ fun MoreScreen(
                 ui.recommended?.let { rec ->
                     ChargeDivider()
                     ChargeListRow(
-                        title = "应用社区推荐节点",
-                        summary = "${rec.name}（已审核，${rec.sampleCount} 份样本）\n${rec.preferredSwitch}",
+                        title = t("android.more.device_db.apply_recommendation"),
+                        summary = t(
+                            "android.more.device_db.recommendation_summary",
+                            mapOf(
+                                "name" to rec.name,
+                                "count" to rec.sampleCount,
+                                "path" to rec.preferredSwitch,
+                            ),
+                        ),
                         onClick = { recommendConfirmDialog = true },
                     )
                 }
                 ChargeDivider()
                 ChargeListRow(
-                    title = if (ui.adaptBusy) "提交适配中…" else "提交本机适配",
+                    title = t(
+                        if (ui.adaptBusy) {
+                            "android.more.device_db.adapt_submitting"
+                        } else {
+                            "android.more.device_db.adapt_submit"
+                        },
+                    ),
                     summary = if (ui.preferredPath.isNotBlank()) {
-                        "已测出 preferred；缺诊断会先单独补跑再上传。同机型已有 Issue 则追加\n${ui.preferredPath}"
+                        t(
+                            "android.more.device_db.adapt_ready",
+                            mapOf("path" to ui.preferredPath),
+                        )
                     } else {
-                        "无 preferred：须有诊断（缺则先单独补跑再上传）；建议插电测开关（不强求）"
+                        t("android.more.device_db.adapt_missing")
                     },
                     onClick = {
                         if (ui.anyReportBusy) return@ChargeListRow
@@ -192,8 +255,14 @@ fun MoreScreen(
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = if (ui.reportBusy) "上报资料中…" else "上报本机资料",
-                    summary = "上报机型身份与充电节点摘要，便于完善适配",
+                    title = t(
+                        if (ui.reportBusy) {
+                            "android.more.device_db.report_submitting"
+                        } else {
+                            "android.more.device_db.report_submit"
+                        },
+                    ),
+                    summary = t("android.more.device_db.report_summary"),
                     onClick = {
                         if (ui.anyReportBusy) return@ChargeListRow
                         if (!ui.reportConsent) {
@@ -208,23 +277,29 @@ fun MoreScreen(
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = "反馈缺陷",
-                    summary = "停充失败、假拔线、崩溃等 → 打开 GitHub 缺陷模板（建议先导出日志）",
+                    title = t("android.more.device_db.bug_report"),
+                    summary = t("android.more.device_db.bug_report_summary"),
                     onClick = { bugReportDialog = true },
                 )
             }
 
-            ChargeSection(title = "排障") {
+            ChargeSection(title = t("android.more.diagnostics.section")) {
                 ChargeToggleRow(
-                    title = "详细调试日志",
+                    title = t("android.more.diagnostics.debug_log"),
                     checked = ui.debugOn,
-                    summary = "写入 log.log：插电/停充/涓流/电流/qscd 等；随开随关，日常请关",
+                    summary = t("android.more.diagnostics.debug_log_summary"),
                     onCheckedChange = { vm.setDebugOn(it) },
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = if (ui.exporting) "正在打包日志…" else "导出日志",
-                    summary = "打包 zip（log / 事件 / XP / 配置）并用系统分享发出",
+                    title = t(
+                        if (ui.exporting) {
+                            "android.more.diagnostics.exporting"
+                        } else {
+                            "android.more.diagnostics.export"
+                        },
+                    ),
+                    summary = t("android.more.diagnostics.export_summary"),
                     onClick = {
                         if (!ui.exporting) {
                             vm.exportLogs { snackbar.showSnackbar(it) }
@@ -233,13 +308,13 @@ fun MoreScreen(
                 )
             }
 
-            ChargeSection(title = "权限与增强") {
+            ChargeSection(title = t("android.more.permissions.section")) {
                 ChargeListRow(
-                    title = "重新检测权限",
-                    summary = permHint.ifBlank { "Root / 通知 / 安装包 / XP" },
+                    title = t("android.more.permissions.redetect"),
+                    summary = permHint.ifBlank { t("android.more.permissions.summary") },
                     onClick = {
                         vm.requestReOnboarding {
-                            snackbar.showSnackbar("下次启动将重新进入引导")
+                            snackbar.showSnackbar(t("android.more.permissions.onboarding_reset"))
                         }
                     },
                 )
@@ -247,42 +322,88 @@ fun MoreScreen(
                 ChargeListRow(
                     title = "LSPosed / XP",
                     summary = xpStatus?.detail
-                        ?: "可选：作用域勾选系统框架(system)；管理器前台刷简介 + qscd 降级时插拔唤醒",
+                        ?: t("android.more.permissions.xp_summary"),
                     onClick = onOpenXp,
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = "快捷设置磁贴",
-                    summary = "模块软开关 / 充满再停（系统磁贴）",
+                    title = t("android.more.permissions.tiles"),
+                    summary = t("android.more.permissions.tiles_summary"),
                     onClick = { tileSheet = true },
                 )
             }
 
-            ChargeSection(title = "关于") {
-                ChargeListRow(title = "版本", value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            ChargeSection(title = t("android.more.about")) {
+                ChargeListRow(
+                    title = t("android.more.version"),
+                    value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                )
                 ChargeDivider()
-                ChargeListRow(title = "包名", summary = BuildConfig.APPLICATION_ID)
+                ChargeListRow(title = t("android.more.package_name"), summary = BuildConfig.APPLICATION_ID)
                 ChargeDivider()
-                ChargeListRow(title = "模块 ID", value = BuildConfig.MODULE_ID)
+                ChargeListRow(title = t("android.more.module_id"), value = BuildConfig.MODULE_ID)
                 ChargeDivider()
                 ChargeListRow(
-                    title = "说明",
-                    summary = "底层由 Magisk 模块执行；本应用仅配置与展示。",
+                    title = t("android.more.description"),
+                    summary = t("android.more.description_summary"),
                 )
             }
         }
+    }
+
+    if (languageDialog) {
+        fun selectLanguage(selection: String) {
+            languageDialog = false
+            scope.launch {
+                val moduleWritten = container.localeRepository.setLocale(selection)
+                val message = if (moduleWritten) {
+                    container.localeRepository.messages.value.t("android.language.saved")
+                } else {
+                    container.localeRepository.messages.value.t("android.language.module_write_failed")
+                }
+                snackbar.showSnackbar(message)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { languageDialog = false },
+            title = { Text(t("android.language.title")) },
+            text = {
+                Column {
+                    TextButton(onClick = { selectLanguage(LocaleRepository.SYSTEM_LOCALE) }) {
+                        Text(t("android.language.system"))
+                    }
+                    TextButton(onClick = { selectLanguage(LocaleRepository.DEFAULT_LOCALE) }) {
+                        Text(t("android.language.zh_cn"))
+                    }
+                    TextButton(onClick = { selectLanguage(LocaleRepository.ENGLISH_LOCALE) }) {
+                        Text(t("android.language.en_us"))
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { languageDialog = false }) {
+                    Text(t("android.common.cancel"))
+                }
+            },
+        )
     }
 
     val recommended = ui.recommended
     if (recommendConfirmDialog && recommended != null) {
         AlertDialog(
             onDismissRequest = { recommendConfirmDialog = false },
-            title = { Text("应用推荐节点？") },
+            title = { Text(t("android.more.dialog.recommend_title")) },
             text = {
                 Text(
-                    "将写入 preferred：\n${recommended.preferredSwitch}\n" +
-                        "开：${recommended.start}  关：${recommended.stop}\n\n" +
-                        "写入后仍请用 Action 测开关，确认本机真能停充。",
+                    t(
+                        "android.more.dialog.recommend_body",
+                        mapOf(
+                            "path" to recommended.preferredSwitch,
+                            "start" to recommended.start,
+                            "stop" to recommended.stop,
+                        ),
+                    ),
                 )
             },
             confirmButton = {
@@ -291,10 +412,12 @@ fun MoreScreen(
                         recommendConfirmDialog = false
                         vm.applyRecommended { snackbar.showSnackbar(it) }
                     },
-                ) { Text("应用") }
+                ) { Text(t("android.common.apply")) }
             },
             dismissButton = {
-                TextButton(onClick = { recommendConfirmDialog = false }) { Text("取消") }
+                TextButton(onClick = { recommendConfirmDialog = false }) {
+                    Text(t("android.common.cancel"))
+                }
             },
         )
     }
@@ -303,18 +426,26 @@ fun MoreScreen(
         val hasPref = ui.preferredPath.isNotBlank()
         AlertDialog(
             onDismissRequest = { adaptConfirmDialog = false },
-            title = { Text(if (hasPref) "提交本机适配？" else "提交求助适配？") },
+            title = {
+                Text(
+                    t(
+                        if (hasPref) {
+                            "android.more.dialog.adapt_title"
+                        } else {
+                            "android.more.dialog.adapt_help_title"
+                        },
+                    ),
+                )
+            },
             text = {
                 Text(
                     if (hasPref) {
-                        "将把机型身份、preferred、诊断（及已有测开关日志）发到 GitHub。\n" +
-                            "缺诊断时会先单独跑诊断再上传（与网络超时分开）。\n" +
-                            "同机型已有 Issue 会追加评论，不重复开单。\n\n" +
-                            "preferred：\n${ui.preferredPath}"
+                        t(
+                            "android.more.dialog.adapt_body",
+                            mapOf("path" to ui.preferredPath),
+                        )
                     } else {
-                        "本机尚未写出 preferred。点「仍要提交」后若无诊断会先自动跑诊断再上传，并开「需人工」Issue。\n" +
-                            "建议插电后 Action 音量下→下测开关（写出 preferred 更准，不强求）。\n" +
-                            "同机型已有 Issue 会追加评论。"
+                        t("android.more.dialog.adapt_help_body")
                     },
                 )
             },
@@ -327,10 +458,22 @@ fun MoreScreen(
                             vm.refreshMeta()
                         }
                     },
-                ) { Text(if (hasPref) "提交" else "仍要提交") }
+                ) {
+                    Text(
+                        t(
+                            if (hasPref) {
+                                "android.common.submit"
+                            } else {
+                                "android.more.dialog.submit_anyway"
+                            },
+                        ),
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { adaptConfirmDialog = false }) { Text("取消") }
+                TextButton(onClick = { adaptConfirmDialog = false }) {
+                    Text(t("android.common.cancel"))
+                }
             },
         )
     }
@@ -338,12 +481,10 @@ fun MoreScreen(
     if (bugReportDialog) {
         AlertDialog(
             onDismissRequest = { bugReportDialog = false },
-            title = { Text("反馈缺陷") },
+            title = { Text(t("android.more.device_db.bug_report")) },
             text = {
                 Text(
-                    "将打开 GitHub「缺陷报告」模板，填写机型、版本与复现步骤。\n\n" +
-                        "若问题与停充/插拔有关，建议先在本页「排障 → 导出日志」打包 zip，" +
-                        "开 Issue 时作为附件或网盘链接附上。",
+                    t("android.more.dialog.bug_report_body"),
                 )
             },
             confirmButton = {
@@ -358,15 +499,17 @@ fun MoreScreen(
                         if (!ok) {
                             scope.launch {
                                 snackbar.showSnackbar(
-                                    "无法打开浏览器，请稍后重试或手动访问仓库 Issues",
+                                    t("android.more.dialog.browser_failed"),
                                 )
                             }
                         }
                     },
-                ) { Text("打开 GitHub") }
+                ) { Text(t("android.more.dialog.open_github")) }
             },
             dismissButton = {
-                TextButton(onClick = { bugReportDialog = false }) { Text("取消") }
+                TextButton(onClick = { bugReportDialog = false }) {
+                    Text(t("android.common.cancel"))
+                }
             },
         )
     }
@@ -377,9 +520,9 @@ fun MoreScreen(
                 consentDialog = false
                 pendingReportKind = null
             },
-            title = { Text("帮助完善机型资料库") },
+            title = { Text(t("android.more.dialog.consent_title")) },
             text = {
-                Text("仅上传型号/代号/系统与充电节点摘要，不含账号。同意后可在安装或更新后自动上报一次。")
+                Text(t("android.more.dialog.consent_body"))
             },
             confirmButton = {
                 TextButton(
@@ -399,7 +542,7 @@ fun MoreScreen(
                             }
                         }
                     },
-                ) { Text("同意") }
+                ) { Text(t("android.common.agree")) }
             },
             dismissButton = {
                 TextButton(
@@ -407,7 +550,7 @@ fun MoreScreen(
                         consentDialog = false
                         pendingReportKind = null
                     },
-                ) { Text("取消") }
+                ) { Text(t("android.common.cancel")) }
             },
         )
     }
@@ -415,12 +558,14 @@ fun MoreScreen(
     if (tileSheet) {
         AlertDialog(
             onDismissRequest = { tileSheet = false },
-            title = { Text("快捷设置磁贴") },
+            title = { Text(t("android.more.permissions.tiles")) },
             text = {
-                Text("在系统「编辑磁贴」中添加「充电控制」（模块软开关）或「充满再停」。点击即可切换（需 Root）。")
+                Text(t("android.more.dialog.tiles_body"))
             },
             confirmButton = {
-                TextButton(onClick = { tileSheet = false }) { Text("知道了") }
+                TextButton(onClick = { tileSheet = false }) {
+                    Text(t("android.common.got_it"))
+                }
             },
         )
     }

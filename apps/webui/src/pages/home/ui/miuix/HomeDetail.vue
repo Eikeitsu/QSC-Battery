@@ -1,25 +1,28 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { useAppStore } from "@/stores";
 
 const store = useAppStore();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <section class="miuix-card miuix-detail">
     <div class="miuix-detail__row">
-      <span>电压</span>
+      <span>{{ t("webui.home.metric.voltage") }}</span>
       <b>{{ store.status.voltage }} V</b>
     </div>
     <div class="miuix-detail__row">
-      <span>充电</span>
+      <span>{{ t("webui.home.metric.charging") }}</span>
       <b>{{ store.status.chargeLabel }}</b>
     </div>
     <div class="miuix-detail__row">
-      <span>电流</span>
+      <span>{{ t("webui.home.metric.current") }}</span>
       <b>{{ store.status.currentMa }} mA</b>
     </div>
     <div class="miuix-detail__row">
-      <span>版本</span>
+      <span>{{ t("webui.home.metric.version") }}</span>
       <b>{{ store.status.version }}</b>
     </div>
   </section>

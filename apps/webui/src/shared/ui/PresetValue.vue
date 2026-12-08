@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { showToast } from "vant";
 import type { ChipOption } from "@/shared";
+import { useI18n } from "@/shared/i18n";
 import ChipGroup from "./ChipGroup.vue";
 
 const props = withDefaults(
@@ -25,7 +26,7 @@ const props = withDefaults(
   {
     options: () => [],
     modelValue: "",
-    label: "自定义数值",
+    label: "",
     placeholder: "",
     asNumber: false,
     unitScale: 1,
@@ -38,6 +39,8 @@ const emit = defineEmits<{
   "update:modelValue": [v: string | number];
   change: [];
 }>();
+
+const { t } = useI18n();
 
 const CUSTOM_ID = "__custom__";
 
@@ -85,8 +88,11 @@ function clampDisplay(raw: string): string {
   if (clamped) {
     showToast(
       props.minDisplay != null && props.maxDisplay != null
-        ? `请输入 ${props.minDisplay}–${props.maxDisplay}`
-        : "数值已限制在有效范围",
+        ? t("webui.preset.clamp_range", {
+            min: props.minDisplay,
+            max: props.maxDisplay,
+          })
+        : t("webui.preset.clamp_generic"),
     );
   }
   return String(Math.round(n));
@@ -101,9 +107,11 @@ watch(
   },
 );
 
+const fieldLabel = computed(() => props.label || t("webui.common.custom_value"));
+
 const chipOptions = computed<ChipOption[]>(() => [
   ...props.options,
-  { id: CUSTOM_ID, l: "自定义" },
+  { id: CUSTOM_ID, l: "webui.common.custom" },
 ]);
 
 const chipValue = computed(() => {
@@ -155,7 +163,7 @@ function onFieldChange() {
       v-if="showField"
       v-model="draft"
       type="digit"
-      :label="label"
+      :label="fieldLabel"
       :placeholder="placeholder"
       input-align="right"
       class="preset-field"

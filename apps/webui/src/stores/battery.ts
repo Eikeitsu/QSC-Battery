@@ -1,6 +1,7 @@
 import { reactive, ref } from "vue";
 import { defineStore } from "pinia";
 import { showToast } from "vant";
+import { i18n } from "@/shared/i18n";
 import {
   CURRENT_DEFAULTS,
   DEFAULTS,
@@ -17,6 +18,9 @@ import { createBatteryPlans } from "./battery/plans";
 import { createStatusPolling } from "./battery/statusPolling";
 import { createStatusRefresh } from "./battery/statusRefresh";
 
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
+
 export const useAppStore = defineStore("app", () => {
   const settings = reactive<Settings>({ ...DEFAULTS });
   const current = reactive<CurrentConfig>({ ...CURRENT_DEFAULTS });
@@ -30,13 +34,13 @@ export const useAppStore = defineStore("app", () => {
   const nightSchedule = ref<string[]>([]);
   const currentFeature = ref(false);
   const bridgeOk = ref(false);
-  const deviceName = ref("加载中…");
+  const deviceName = ref(t("webui.store.status.loading_device"));
   const status = reactive<StatusState>({
     level: "--",
     temp: "--",
-    badge: "状态加载中…",
+    badge: t("webui.store.status.loading_badge"),
     badgeType: BadgeType.Default,
-    desc: "电量/温度停充；若安装了电流控制，可在配置页调节。",
+    desc: t("webui.store.status.default_desc"),
     chargeLabel: "--",
     voltage: "--",
     currentMa: "--",
@@ -49,7 +53,7 @@ export const useAppStore = defineStore("app", () => {
     fullMah: "--",
     cycleCount: "--",
   });
-  const logText = ref("暂无日志");
+  const logText = ref(t("webui.store.status.empty_log"));
   const logLines = ref(0);
   const logSize = ref("--");
   const initializing = ref(false);
@@ -100,10 +104,10 @@ export const useAppStore = defineStore("app", () => {
     bindVisibilityListener();
     if (!api.hasBridge()) {
       bridgeOk.value = false;
-      deviceName.value = "未检测到 WebUI 桥接";
-      status.badge = "当前环境无法执行 shell";
+      deviceName.value = t("webui.store.status.no_bridge");
+      status.badge = t("webui.store.status.no_shell");
       status.badgeType = BadgeType.Danger;
-      showToast("请使用支持 WebUI 的管理器打开");
+      showToast(t("webui.store.status.open_manager"));
       initializing.value = false;
       ready.value = true;
       return;

@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 
 @Composable
 internal fun ChargingChip(accent: Color, boltAlpha: Float = 1f) {
@@ -35,7 +36,7 @@ internal fun ChargingChip(accent: Color, boltAlpha: Float = 1f) {
             modifier = Modifier.size(14.dp),
         )
         Text(
-            text = "充电中",
+            text = t("android.charge.charging"),
             style = ChargeTheme.typography.caption,
             color = accent,
             fontWeight = FontWeight.Medium,

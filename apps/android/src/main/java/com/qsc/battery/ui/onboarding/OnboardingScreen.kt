@@ -35,6 +35,7 @@ import com.qsc.battery.core.PermStatus
 import com.qsc.battery.core.PermissionChecker
 import com.qsc.battery.core.PermissionSnapshot
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
 import com.qsc.battery.ui.design.charge.ChargePage
@@ -61,7 +62,11 @@ fun OnboardingScreen(
     suspend fun refresh() {
         val st = container.statusRepository.load()
         snap = checker.snapshot(st.modulePresent, container.root)
-        xp = XpRuntime.probe(context, container.root)
+        xp = XpRuntime.probe(
+            context,
+            container.root,
+            container.localeRepository.messages.value,
+        )
     }
 
     LifecycleResumeEffect { refresh() }
@@ -77,7 +82,7 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                text = "充电控制",
+                text = t("app.name"),
                 style = ChargeTheme.typography.title,
                 color = ChargeTheme.colors.ink,
                 fontWeight = FontWeight.Bold,
@@ -87,35 +92,32 @@ fun OnboardingScreen(
             when (step) {
                 0 -> {
                     Text(
-                        text = "欢迎",
+                        text = t("android.onboarding.welcome"),
                         style = ChargeTheme.typography.headline,
                         color = ChargeTheme.colors.ink,
                     )
                     ChargeBanner(
-                        text = "本应用用于配置与查看 Magisk「充电控制」模块，不在后台执行停充逻辑。\n\n" +
-                            "接下来会检测权限。没有全部授权也能用主题与检查更新；停充配置需要 Root。\n\n" +
-                            "LSPosed 为可选项：系统框架可在打开管理器时即时刷简介，并在事件守护不可用时协助插拔唤醒。",
+                        text = t("android.onboarding.welcome_body"),
                     )
-                    ChargePrimaryButton("开始检测", onClick = { step = 1 })
+                    ChargePrimaryButton(t("android.onboarding.start"), onClick = { step = 1 })
                 }
 
                 1 -> {
                     Text(
-                        text = "Root 权限",
+                        text = t("android.onboarding.root_title"),
                         style = ChargeTheme.typography.headline,
                         color = ChargeTheme.colors.ink,
                     )
                     ChargeBanner(
-                        text = "为什么需要：读写模块配置、启停充电控制、查看实时电量与日志。\n" +
-                            "拒绝会怎样：仍可改主题、检查更新；无法改停充策略或启停模块。",
+                        text = t("android.onboarding.root_body"),
                     )
                     val root = snap?.root
                     StatusBlock(
                         title = "Root",
                         ok = root == PermStatus.Ok,
                         detail = when (root) {
-                            PermStatus.Ok -> "已获得"
-                            else -> "未授权。请在 Magisk/KernelSU 中允许本应用，然后点「重新检测」"
+                            PermStatus.Ok -> t("android.onboarding.granted")
+                            else -> t("android.onboarding.root_missing")
                         },
                     )
                     Row(
@@ -123,13 +125,19 @@ fun OnboardingScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         ChargeSecondaryButton(
-                            text = "重新检测",
+                            text = t("android.onboarding.redetect"),
                             equalHeight = true,
                             modifier = Modifier.weight(1f),
                             onClick = { scope.launch { refresh() } },
                         )
                         ChargePrimaryButton(
-                            text = if (root == PermStatus.Ok) "下一步" else "暂时跳过",
+                            text = t(
+                                if (root == PermStatus.Ok) {
+                                    "android.common.next"
+                                } else {
+                                    "android.onboarding.skip"
+                                },
+                            ),
                             modifier = Modifier.weight(1f),
                             onClick = { step = 2 },
                         )
@@ -138,26 +146,37 @@ fun OnboardingScreen(
 
                 2 -> {
                     Text(
-                        text = "通知权限",
+                        text = t("android.onboarding.notification_title"),
                         style = ChargeTheme.typography.headline,
                         color = ChargeTheme.colors.ink,
                     )
                     ChargeBanner(
-                        text = "为什么需要：更新完成、模块安装结果等提示。\n" +
-                            "拒绝会怎样：核心停充不受影响，只是少了系统通知提醒。",
+                        text = t("android.onboarding.notification_body"),
                     )
                     val n = snap?.notifications
                     StatusBlock(
-                        title = "发送通知",
+                        title = t("android.onboarding.send_notifications"),
                         ok = n == PermStatus.Ok,
-                        detail = if (n == PermStatus.Ok) "已授予" else "用于更新完成提示等",
+                        detail = t(
+                            if (n == PermStatus.Ok) {
+                                "android.onboarding.granted"
+                            } else {
+                                "android.onboarding.notification_detail"
+                            },
+                        ),
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         ChargeSecondaryButton(
-                            text = if (n == PermStatus.Ok) "已完成" else "去授权",
+                            text = t(
+                                if (n == PermStatus.Ok) {
+                                    "android.common.done"
+                                } else {
+                                    "android.onboarding.authorize"
+                                },
+                            ),
                             equalHeight = true,
                             modifier = Modifier.weight(1f),
                             onClick = {
@@ -169,7 +188,7 @@ fun OnboardingScreen(
                             },
                         )
                         ChargePrimaryButton(
-                            text = "下一步",
+                            text = t("android.common.next"),
                             modifier = Modifier.weight(1f),
                             onClick = { step = 3 },
                         )
@@ -178,32 +197,43 @@ fun OnboardingScreen(
 
                 3 -> {
                     Text(
-                        text = "安装应用权限",
+                        text = t("android.onboarding.install_title"),
                         style = ChargeTheme.typography.headline,
                         color = ChargeTheme.colors.ink,
                     )
                     ChargeBanner(
-                        text = "为什么需要：在线下载并安装 / 更新本伴侣 APP。\n" +
-                            "拒绝会怎样：无法一键更新 APP，仍可手动安装 APK。",
+                        text = t("android.onboarding.install_body"),
                     )
                     val i = snap?.installPackages
                     StatusBlock(
-                        title = "安装未知应用",
+                        title = t("android.onboarding.install_unknown"),
                         ok = i == PermStatus.Ok,
-                        detail = if (i == PermStatus.Ok) "已允许" else "用于安装/更新本 APP 的 APK",
+                        detail = t(
+                            if (i == PermStatus.Ok) {
+                                "android.onboarding.allowed"
+                            } else {
+                                "android.onboarding.install_detail"
+                            },
+                        ),
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         ChargeSecondaryButton(
-                            text = if (i == PermStatus.Ok) "已完成" else "打开设置",
+                            text = t(
+                                if (i == PermStatus.Ok) {
+                                    "android.common.done"
+                                } else {
+                                    "android.onboarding.open_settings"
+                                },
+                            ),
                             equalHeight = true,
                             modifier = Modifier.weight(1f),
                             onClick = { checker.openInstallPermissionSettings() },
                         )
                         ChargePrimaryButton(
-                            text = "下一步",
+                            text = t("android.common.next"),
                             modifier = Modifier.weight(1f),
                             onClick = { step = 4 },
                         )
@@ -212,36 +242,35 @@ fun OnboardingScreen(
 
                 else -> {
                     Text(
-                        text = "可选 · LSPosed 增强",
+                        text = t("android.onboarding.xp_title"),
                         style = ChargeTheme.typography.headline,
                         color = ChargeTheme.colors.ink,
                     )
                     ChargeBanner(
-                        text = "为什么可选：① 打开模块管理器时即时刷简介电量；② 事件守护不可用时插拔边沿助唤醒。\n" +
-                            "不写充电节点。请启用本模块，作用域只勾选「系统框架」(system) 后重启。",
+                        text = t("android.onboarding.xp_body"),
                     )
                     val status = xp
                     StatusBlock(
                         title = when (status?.level) {
-                            XpRuntime.Level.Active -> "XP 已运行"
-                            XpRuntime.Level.Enabled -> "XP 已启用"
-                            XpRuntime.Level.Framework -> "框架已装未启用"
-                            XpRuntime.Level.ManagerOnly -> "管理器已装"
-                            else -> "未检测到 XP"
+                            XpRuntime.Level.Active -> t("android.onboarding.xp_active")
+                            XpRuntime.Level.Enabled -> t("android.onboarding.xp_enabled")
+                            XpRuntime.Level.Framework -> t("android.onboarding.xp_framework")
+                            XpRuntime.Level.ManagerOnly -> t("android.onboarding.xp_manager")
+                            else -> t("android.onboarding.xp_missing")
                         },
                         ok = status?.activated == true,
                         detail = status?.detail
-                            ?: "安装 LSPosed 后启用本模块，作用域勾选系统框架 (system)",
+                            ?: t("android.onboarding.xp_detail"),
                     )
                     ChargeBanner(
                         text = if (snap?.modulePresent == true) {
-                            "Magisk 模块：已激活"
+                            t("android.onboarding.module_active")
                         } else {
-                            "Magisk 模块：未检测到，可稍后在「我的 → 更新」下载。"
+                            t("android.onboarding.module_missing")
                         },
                     )
                     ChargePrimaryButton(
-                        text = "进入应用",
+                        text = t("android.onboarding.enter"),
                         onClick = {
                             scope.launch {
                                 container.settingsRepository.setOnboardingDone(true)
@@ -250,7 +279,7 @@ fun OnboardingScreen(
                         },
                     )
                     ChargeSecondaryButton(
-                        text = "返回权限项",
+                        text = t("android.onboarding.back_permissions"),
                         equalHeight = true,
                         onClick = { step = 1 },
                     )

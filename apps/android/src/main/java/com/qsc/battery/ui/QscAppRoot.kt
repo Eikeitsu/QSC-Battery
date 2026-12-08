@@ -23,6 +23,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.config.ConfigScreen
 import com.qsc.battery.ui.design.charge.ChargeNavItem
 import com.qsc.battery.ui.design.charge.ChargeScaffold
@@ -71,7 +72,7 @@ fun QscAppRoot(container: AppContainer) {
                     ChargeNavItem(
                         selected = route == tab.route,
                         icon = icon,
-                        label = tab.label,
+                        label = t(tab.labelKey),
                         onClick = {
                             nav.navigate(tab.route) {
                                 popUpTo(nav.graph.findStartDestination().id) { saveState = true }

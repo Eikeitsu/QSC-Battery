@@ -1,5 +1,6 @@
 import { computed, inject, provide, ref, watch, type InjectionKey } from "vue";
 import { showToast } from "vant";
+import { i18n } from "@/shared/i18n";
 import {
   BinaryFlag,
   BypassMode,
@@ -15,6 +16,9 @@ import {
   type CurrentConfig,
 } from "@/shared";
 import { useAppStore } from "@/stores";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 type CurrentSwitchKey = keyof Pick<
   CurrentConfig,
@@ -57,13 +61,15 @@ export function useConfigForm() {
 
   const appListValue = computed(() => {
     const n = store.current.app_list?.length || 0;
-    return n ? `${n} 个` : "未选";
+    return n
+      ? t("webui.config.current.app.count", { n })
+      : t("webui.config.current.app.none");
   });
 
   const appListLabel = computed(() => {
     const n = store.current.app_list?.length || 0;
-    if (!n) return "点此选择需要限流的前台应用";
-    return "已选应用会在列表顶部优先显示";
+    if (!n) return t("webui.config.current.app.pick_hint");
+    return t("webui.config.current.app.selected_hint");
   });
 
   const bypassOn = computed(() => !!Number(store.current.bypass_enable));
@@ -92,7 +98,7 @@ export function useConfigForm() {
 
   async function setCurrentLevel(key: CurrentLevelKey, id: string | number) {
     const next = clampLevelOrOff(id, Number(store.current[key]));
-    if (next !== Number(id)) showToast("电量/温度阈值已限制在 1–100 或 110=关闭");
+    if (next !== Number(id)) showToast(t("webui.config.current.toast.level_clamped"));
     store.current[key] = next;
     await store.saveCurrent();
   }
@@ -101,7 +107,11 @@ export function useConfigForm() {
     const maxUa: number = small ? LIMITS.uaSmallMax : LIMITS.uaMax;
     const next = clampUa(id, Number(store.current[key]), maxUa);
     if (next !== Number(id)) {
-      showToast(small ? "电流已限制在 100mA–3A" : "电流已限制在 100mA–10A");
+      showToast(
+        small
+          ? t("webui.config.current.toast.current_small")
+          : t("webui.config.current.toast.current_large"),
+      );
     }
     store.current[key] = next;
     await store.saveCurrent();
@@ -122,7 +132,12 @@ export function useConfigForm() {
       ),
     );
     if (next !== n)
-      showToast(`旁路安全温度已限制在 ${LIMITS.safetyTempMin}–${LIMITS.safetyTempMax}°C`);
+      showToast(
+        t("webui.config.current.toast.safety_clamped", {
+          min: LIMITS.safetyTempMin,
+          max: LIMITS.safetyTempMax,
+        }),
+      );
     store.current.safety_temp_max = next;
     await store.saveCurrent();
   }
@@ -139,7 +154,12 @@ export function useConfigForm() {
       ),
     );
     if (next !== n)
-      showToast(`温度阈值已限制在 ${LIMITS.currentTempMin}–${LIMITS.currentTempMax}°C`);
+      showToast(
+        t("webui.config.current.toast.temp_clamped", {
+          min: LIMITS.currentTempMin,
+          max: LIMITS.currentTempMax,
+        }),
+      );
     store.current[key] = next;
     await store.saveCurrent();
   }

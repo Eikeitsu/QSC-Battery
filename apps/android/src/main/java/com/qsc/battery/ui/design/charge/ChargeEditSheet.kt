@@ -1,5 +1,6 @@
 package com.qsc.battery.ui.design.charge
 
+import com.qsc.battery.data.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,7 +89,7 @@ fun ChargeEditSheet(
             )
             Spacer(modifier = Modifier.height(4.dp))
             ChargePrimaryButton(
-                text = "确定",
+                text = t("android.common.confirm"),
                 onClick = { onConfirm(draft.trim()) },
             )
         }

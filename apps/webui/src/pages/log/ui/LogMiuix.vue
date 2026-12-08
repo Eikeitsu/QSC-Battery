@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import type { ChargeEvent } from "@/shared/api/events";
 import type { LogEntry, LogSession } from "@/shared";
 import { useAppStore } from "@/stores";
@@ -32,11 +33,12 @@ defineEmits<{
   "update:logTab": [v: LogPageTab];
 }>();
 
+const { t } = useI18n();
 const store = useAppStore();
 </script>
 
 <template>
-  <div class="miuix-seg" role="tablist" aria-label="日志视图">
+  <div class="miuix-seg" role="tablist" :aria-label="t('webui.log.view_aria')">
     <button
       type="button"
       role="tab"
@@ -45,7 +47,7 @@ const store = useAppStore();
       :aria-selected="logTab === 'runtime'"
       @click="$emit('update:logTab', 'runtime')"
     >
-      运行日志
+      {{ t("webui.log.runtime") }}
     </button>
     <button
       type="button"
@@ -55,19 +57,19 @@ const store = useAppStore();
       :aria-selected="logTab === 'events'"
       @click="$emit('update:logTab', 'events')"
     >
-      充电事件
+      {{ t("webui.log.events") }}
     </button>
   </div>
 
   <template v-if="logTab === 'runtime'">
-    <div class="miuix-label">运行日志</div>
+    <div class="miuix-label">{{ t("webui.log.runtime") }}</div>
     <section class="miuix-card log-miuix-meta">
       <div class="miuix-pref-static">
-        <span>最近行数</span>
+        <span>{{ t("webui.log.recent_count") }}</span>
         <b>{{ store.logLines }}</b>
       </div>
       <div class="miuix-pref-static">
-        <span>文件大小</span>
+        <span>{{ t("webui.log.file_size") }}</span>
         <b>{{ store.logSize }}</b>
       </div>
       <div class="miuix-filter">
@@ -77,16 +79,18 @@ const store = useAppStore();
         />
       </div>
       <div class="miuix-view">
-        <span class="miuix-view__label">内容视图</span>
+        <span class="miuix-view__label">{{ t("webui.log.content_view") }}</span>
         <LogViewToggle
           :model-value="viewMode"
           @update:model-value="$emit('update:viewMode', $event)"
         />
       </div>
       <div class="miuix-actions">
-        <button type="button" class="miuix-btn" @click="$emit('refresh')">刷新</button>
+        <button type="button" class="miuix-btn" @click="$emit('refresh')">
+          {{ t("webui.log.refresh") }}
+        </button>
         <button type="button" class="miuix-btn danger" @click="$emit('clear')">
-          清空
+          {{ t("webui.log.clear") }}
         </button>
         <button
           type="button"
@@ -94,12 +98,14 @@ const store = useAppStore();
           :disabled="exporting"
           @click="$emit('export')"
         >
-          {{ exporting ? "导出中…" : "导出" }}
+          {{ exporting ? t("webui.log.exporting") : t("webui.log.export") }}
         </button>
       </div>
     </section>
 
-    <div class="miuix-label">{{ viewMode === "session" ? "会话" : "内容" }}</div>
+    <div class="miuix-label">
+      {{ viewMode === "session" ? t("webui.log.session") : t("webui.log.content") }}
+    </div>
     <section
       class="miuix-card log-miuix-body"
       :class="{ session: viewMode === 'session' }"
@@ -114,14 +120,16 @@ const store = useAppStore();
   </template>
 
   <template v-else>
-    <div class="miuix-label">充电事件 · {{ eventSummary }}</div>
+    <div class="miuix-label">
+      {{ t("webui.log.events_title", { summary: eventSummary }) }}
+    </div>
     <section class="miuix-card events-miuix">
       <div class="miuix-actions top">
         <button type="button" class="miuix-btn" @click="$emit('refresh-events')">
-          刷新
+          {{ t("webui.log.refresh") }}
         </button>
         <button type="button" class="miuix-btn danger" @click="$emit('clear')">
-          清空
+          {{ t("webui.log.clear") }}
         </button>
         <button
           type="button"
@@ -129,14 +137,14 @@ const store = useAppStore();
           :disabled="exporting"
           @click="$emit('export')"
         >
-          {{ exporting ? "导出中…" : "导出" }}
+          {{ exporting ? t("webui.log.exporting") : t("webui.log.export") }}
         </button>
       </div>
       <div class="events-miuix__body">
         <ChargeEventsPanel
           :events="events"
           :loading="loadingEvents"
-          empty-hint="暂无充电事件记录"
+          :empty-hint="t('webui.log.empty_events_short')"
         />
       </div>
     </section>

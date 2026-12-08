@@ -21,31 +21,31 @@ export interface SubRouteMeta {
 export const SUB_ROUTE_META: Record<SubRouteName, SubRouteMeta> = {
   [SubRouteName.ConfigSwitches]: {
     parentTab: TabName.Config,
-    title: "供电开关与排障",
+    title: "webui.routes.config_switches",
   },
   [SubRouteName.ConfigRuntime]: {
     parentTab: TabName.Config,
-    title: "运行与采样",
+    title: "webui.routes.config_runtime",
   },
   [SubRouteName.ConfigPower]: {
     parentTab: TabName.Config,
-    title: "省电策略",
+    title: "webui.routes.config_power",
   },
   [SubRouteName.ConfigDaemon]: {
     parentTab: TabName.Config,
-    title: "事件唤醒守护",
+    title: "webui.routes.config_daemon",
   },
   [SubRouteName.MoreDevice]: {
     parentTab: TabName.More,
-    title: "机型与社区",
+    title: "webui.routes.more_device",
   },
   [SubRouteName.MoreTools]: {
     parentTab: TabName.More,
-    title: "快捷入口与说明",
+    title: "webui.routes.more_tools",
   },
   [SubRouteName.MoreAbout]: {
     parentTab: TabName.More,
-    title: "关于",
+    title: "webui.routes.more_about",
   },
 };
 

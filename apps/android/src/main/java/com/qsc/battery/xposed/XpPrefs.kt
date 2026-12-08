@@ -1,5 +1,7 @@
 package com.qsc.battery.xposed
 
+import com.qsc.battery.data.i18n.I18nMessages
+
 /**
  * RemotePreferences 组名与键；文件侧与 Magisk / system_server 共用。
  * Magisk 读文件；APP 写 RemotePrefs 后同步 touch/rm 文件。
@@ -95,9 +97,9 @@ object XpPrefs {
      */
     const val PRIMARY_SCOPE = "system"
 
-    fun scopeLabel(pkg: String): String = when (pkg.trim().lowercase()) {
-        "system" -> "系统框架 (system) · system_server"
-        "android" -> "Android系统 (android) · 非 system_server，请去掉"
+    fun scopeLabel(pkg: String, messages: I18nMessages): String = when (pkg.trim().lowercase()) {
+        "system" -> messages.t("android.xp.scope_label.system")
+        "android" -> messages.t("android.xp.scope_label.android")
         else -> pkg
     }
 

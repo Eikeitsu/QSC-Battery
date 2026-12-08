@@ -170,7 +170,7 @@ fi
 
 if [ -f "$MODULE_OFF_FLAG" -o -f "$MODDIR/disable" ]; then
 	module_off=1
-	qsc_log_once mod_off warn "充电控制已关闭，跳过停充与电流控制"
+	qsc_log_once mod_off warn "$(qsc_t log.control_disabled)"
 	power_stop="110"
 	power_start="105"
 	temperature_switch="0"
@@ -202,11 +202,13 @@ if [ ! -f "$LIST_SWITCH" ]; then
 		chmod 0755 "$BINDIR/list_switch.sh"
 		"$BINDIR/list_switch.sh" > /dev/null 2>&1
 		qsc_log_new warn "缺少列表文件，正在创建，请稍等"
-		qsc_write_module_description "🔎启动中" "生成开关列表" "$DESC_INTRO"
+		qsc_write_module_description "$(qsc_t status.title.starting)" \
+			"$(qsc_t status.inner.generating_switch_list)" "$DESC_INTRO"
 		exit 0
 	fi
 	qsc_log_new error "list_switch.sh文件不存在，请重新安装模块重启"
-	qsc_write_module_description "⚠️异常" "缺少开关列表" "请重新安装模块并重启"
+	qsc_write_module_description "$(qsc_t status.title.error)" \
+		"$(qsc_t status.inner.list_missing)" "$(qsc_t status.outer.reinstall)"
 	exit 0
 fi
 

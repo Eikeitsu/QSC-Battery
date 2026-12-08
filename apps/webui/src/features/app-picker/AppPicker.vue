@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { showToast } from "vant";
 import { listInstalledApps } from "@/shared/api";
+import { useI18n } from "@/shared/i18n";
 import type { AppEntry } from "@/shared/types";
 import { hueFromPackage, initialFromName, sortAppsSelectedFirst } from "./helpers";
 
@@ -14,6 +15,8 @@ const emit = defineEmits<{
   "update:modelValue": [value: string[]];
   saved: [];
 }>();
+
+const { t } = useI18n();
 
 const search = ref("");
 const loading = ref(false);
@@ -109,14 +112,18 @@ async function load(opts: { silent?: boolean } = {}) {
     entries.value = list;
     loadedOnce.value = true;
     if (!opts.silent) {
-      showToast(list.length ? `已加载 ${list.length} 个应用` : "未找到已安装应用");
+      showToast(
+        list.length
+          ? t("webui.app_picker.loaded", { count: list.length })
+          : t("webui.app_picker.empty_apps"),
+      );
     }
     await nextTick();
     setupObserver();
   } catch {
     if (seq !== loadSeq) return;
     if (!entries.value.length) entries.value = [];
-    showToast("读取应用失败");
+    showToast(t("webui.app_picker.load_failed"));
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -173,18 +180,24 @@ function displayName(pkg: string, name?: string) {
   >
     <div class="picker">
       <div class="picker-head">
-        <button type="button" class="link" @click="close">取消</button>
+        <button type="button" class="link" @click="close">
+          {{ t("webui.app_picker.cancel") }}
+        </button>
         <div class="titles">
-          <div class="title">选择游戏应用</div>
-          <div class="sub">已选 {{ selected.size }} · 点选切换</div>
+          <div class="title">{{ t("webui.app_picker.title") }}</div>
+          <div class="sub">
+            {{ t("webui.app_picker.subtitle", { count: selected.size }) }}
+          </div>
         </div>
-        <button type="button" class="link primary" @click="confirm">完成</button>
+        <button type="button" class="link primary" @click="confirm">
+          {{ t("webui.app_picker.done") }}
+        </button>
       </div>
 
       <div class="search-wrap">
         <van-search
           v-model="search"
-          placeholder="搜索应用名或包名"
+          :placeholder="t('webui.app_picker.search_placeholder')"
           shape="round"
           background="transparent"
         />
@@ -192,7 +205,9 @@ function displayName(pkg: string, name?: string) {
 
       <div ref="listEl" class="list">
         <div v-if="loading && !entries.length" class="state">
-          <van-loading size="24px" vertical>正在加载应用…</van-loading>
+          <van-loading size="24px" vertical>
+            {{ t("webui.app_picker.loading") }}
+          </van-loading>
         </div>
 
         <template v-else>
@@ -234,7 +249,7 @@ function displayName(pkg: string, name?: string) {
           </button>
 
           <div v-if="orphanSelected.length" class="orphan">
-            <div class="orphan-title">已选但不在列表中</div>
+            <div class="orphan-title">{{ t("webui.app_picker.orphan_title") }}</div>
             <button
               v-for="pkg in orphanSelected"
               :key="pkg"
@@ -252,7 +267,7 @@ function displayName(pkg: string, name?: string) {
               </div>
               <div class="meta">
                 <div class="name">{{ pkg }}</div>
-                <div class="pkg">点按可取消选择</div>
+                <div class="pkg">{{ t("webui.app_picker.orphan_hint") }}</div>
               </div>
               <van-checkbox :model-value="true" checked-color="var(--qsc-primary)" />
             </button>
@@ -260,7 +275,11 @@ function displayName(pkg: string, name?: string) {
 
           <van-empty
             v-if="!loading && !filtered.length && !orphanSelected.length"
-            :description="entries.length ? '无匹配应用' : '未能读取应用列表'"
+            :description="
+              entries.length
+                ? t('webui.app_picker.no_match')
+                : t('webui.app_picker.list_unavailable')
+            "
           >
             <van-button
               v-if="!entries.length"
@@ -270,7 +289,7 @@ function displayName(pkg: string, name?: string) {
               :loading="loading"
               @click="load()"
             >
-              重试
+              {{ t("webui.app_picker.retry") }}
             </van-button>
           </van-empty>
         </template>
@@ -278,7 +297,11 @@ function displayName(pkg: string, name?: string) {
 
       <div class="manual">
         <button type="button" class="manual-toggle" @click="manualOpen = !manualOpen">
-          {{ manualOpen ? "收起手动编辑" : "高级：手动编辑包名" }}
+          {{
+            manualOpen
+              ? t("webui.app_picker.manual_close")
+              : t("webui.app_picker.manual_open")
+          }}
         </button>
         <van-field
           v-if="manualOpen"
@@ -286,7 +309,7 @@ function displayName(pkg: string, name?: string) {
           rows="3"
           autosize
           type="textarea"
-          placeholder="一行一个包名，适合列表里找不到的应用"
+          :placeholder="t('webui.app_picker.manual_placeholder')"
           @update:model-value="onManualInput"
         />
       </div>

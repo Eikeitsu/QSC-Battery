@@ -1,7 +1,11 @@
 import { PATHS } from "@/shared/config/paths";
+import { i18n } from "@/shared/i18n";
 import { exec } from "./ksu";
 
 export type DeviceReportKind = "device-report" | "device-adapt";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 /** 本地 diagnose；与网络 POST 分超时 */
 const DIAGNOSE_TIMEOUT_MS = 90_000;
@@ -51,8 +55,7 @@ export async function submitDeviceReport(
     if (!okDiag) {
       return {
         ok: false,
-        message:
-          "缺少诊断报告且自动诊断失败/超时：请 Action 音量下→上生成 /sdcard/qsc_diagnose.txt 后再提交（测开关建议插电做，不强求）",
+        message: t("webui.device_report.diagnose_failed"),
       };
     }
   }
@@ -76,33 +79,32 @@ export async function submitDeviceReport(
       return {
         ok: true,
         message: commented
-          ? "已追加到既有适配 Issue（机器人无法在线聊，材料写在评论里）"
-          : "已提交（已创建 GitHub Issue）",
+          ? t("webui.device_report.commented")
+          : t("webui.device_report.issue_created"),
       };
     }
-    return { ok: true, message: "已上报" };
+    return { ok: true, message: t("webui.device_report.reported") };
   }
   if (rc === 2) {
     return {
       ok: false,
-      message: "设备无 curl/wget，已写入 pending，请稍后重试或用 APP 提交",
+      message: t("webui.device_report.no_downloader"),
     };
   }
   if (rc === 3) {
     return {
       ok: false,
-      message:
-        "求助适配需要诊断：请 Action 音量下→上生成 /sdcard/qsc_diagnose.txt 后再提交（测开关建议插电做，不强求）",
+      message: t("webui.device_report.diagnose_required"),
     };
   }
   const err = (
     await exec(`cat '${PATHS.DATADIR}/device_report_last_error' 2>/dev/null`, 3_000)
   ).stdout.trim();
   if (/duplicate|409/.test(`${err}\n${resp}`)) {
-    return { ok: false, message: "已有相同记录，无需重复提交" };
+    return { ok: false, message: t("webui.device_report.duplicate") };
   }
   return {
     ok: false,
-    message: err || resp || `提交失败 (rc=${rc})`,
+    message: err || resp || t("webui.device_report.submit_failed", { code: rc }),
   };
 }

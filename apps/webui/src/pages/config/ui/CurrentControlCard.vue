@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import AppPicker from "@/features/app-picker/AppPicker.vue";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import SwitchCell from "@/shared/ui/SwitchCell.vue";
@@ -14,21 +15,29 @@ import UsbSlowBlock from "./current/UsbSlowBlock.vue";
 
 const { store, currentOpen, showApps, onCurrentSwitch, onAppsSaved } =
   useConfigFormContext();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <template v-if="store.currentFeature">
-    <SectionHead title="充电调速" hint="旁路供电、慢充、限流与禁 USB（可选安装）" />
+    <SectionHead
+      :title="t('webui.config.current.title')"
+      :hint="t('webui.config.current.hint')"
+    />
     <ThemedCard>
       <SwitchCell
-        title="充电调速总开关"
+        :title="t('webui.config.current.master')"
         :label="store.currentPlan"
         :model-value="!!Number(store.current.current_control)"
         @update:model-value="(v) => onCurrentSwitch('current_control', v)"
       />
       <Transition name="cfg-reveal">
         <van-collapse v-if="Number(store.current.current_control)" v-model="currentOpen">
-          <van-collapse-item :name="BinaryFlag.On" title="旁路 / 慢充 / 限流 / 禁 USB">
+          <van-collapse-item
+            :name="BinaryFlag.On"
+            :title="t('webui.config.current.group')"
+          >
             <ConfigBlock nested>
               <BypassBlock />
               <SlowChargeBlock />

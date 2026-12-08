@@ -1,29 +1,32 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { useBatteryInfo } from "@/composables";
 
 const { store, healthText, designMahText, fullMahText, sohText } = useBatteryInfo();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <section class="miuix-card miuix-batt">
     <div class="miuix-batt__row">
-      <span>电池健康</span>
+      <span>{{ t("webui.home.battery.title") }}</span>
       <b>{{ healthText }}</b>
     </div>
     <div class="miuix-batt__row">
-      <span>预估健康度</span>
+      <span>{{ t("webui.home.battery.estimated_health") }}</span>
       <b>{{ sohText }}</b>
     </div>
     <div class="miuix-batt__row">
-      <span>设计容量</span>
+      <span>{{ t("webui.home.battery.design_capacity") }}</span>
       <b>{{ designMahText }}</b>
     </div>
     <div class="miuix-batt__row">
-      <span>当前满充</span>
+      <span>{{ t("webui.home.battery.full_capacity") }}</span>
       <b>{{ fullMahText }}</b>
     </div>
     <div class="miuix-batt__row">
-      <span>循环次数</span>
+      <span>{{ t("webui.home.battery.cycle_count") }}</span>
       <b>{{ store.status.cycleCount }}</b>
     </div>
   </section>

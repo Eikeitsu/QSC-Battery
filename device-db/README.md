@@ -56,7 +56,7 @@ dedupe_key = sha256(device|model|fp_short|active|active_path|start|stop)
 
 1. `https://qsc.angelxyj.dpdns.org/v1/report`
 2. `https://qsc.angelxyj.ds5.net/v1/report`
-3. `https://qsc-device-db.xuxiaomo.workers.dev/v1/report`
+3. `https://qsc-api.xuxiaomo.workers.dev/v1/report`
 
 维护者也可本地用 `tooling/scripts/device-db-ingest.mjs` 单条合入（走 PR + CI）。
 

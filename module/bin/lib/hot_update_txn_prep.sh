@@ -242,26 +242,27 @@ hot_update_snapshot_payload() {
 	_snapshot_rc=$?
 	if [ "$_snapshot_rc" -ne 0 ]; then
 		rm -rf "$_snapshot_tmp" 2>/dev/null
-		ui_print "! 无法保存热更新副本 rc=$_snapshot_rc ${_snapshot_err:-无输出}"
+		ui_print "$(qsc_ti hot_update.snapshot_save_failed \
+			"result=$_snapshot_rc" "error=${_snapshot_err:-$(qsc_ti hot_update.no_output)}")"
 		return 1
 	fi
 	for _snapshot_file in module.prop service.sh bin/common.sh hotinstall.sh; do
 		if [ ! -f "$_snapshot_tmp/$_snapshot_file" ]; then
 			rm -rf "$_snapshot_tmp" 2>/dev/null
-			ui_print "! 热更新副本缺少 $_snapshot_file，保留标准重启更新"
+			ui_print "$(qsc_ti hot_update.snapshot_missing_file "file=$_snapshot_file")"
 			return 1
 		fi
 		_snapshot_sum="$(cksum "$_snapshot_tmp/$_snapshot_file" 2>/dev/null | awk '{print $1":"$2}')"
 		if [ -z "$_snapshot_sum" ]; then
 			rm -rf "$_snapshot_tmp" 2>/dev/null
-			ui_print "! 热更新副本校验失败，保留标准重启更新"
+			ui_print "$(qsc_ti hot_update.snapshot_verify_failed)"
 			return 1
 		fi
 	done
 	rm -rf "$_snapshot_dst" 2>/dev/null
 	if ! mv -f "$_snapshot_tmp" "$_snapshot_dst" 2>/dev/null; then
 		rm -rf "$_snapshot_tmp" 2>/dev/null
-		ui_print "! 无法提交热更新副本，保留标准重启更新"
+		ui_print "$(qsc_ti hot_update.snapshot_commit_failed)"
 		return 1
 	fi
 	HOT_UPDATE_PAYLOAD="$_snapshot_dst"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import type { ChargeEvent } from "@/shared/api/events";
 import { EVENT_TYPE_LABELS, eventTone } from "../composables/useChargeEvents";
 
@@ -7,14 +8,24 @@ defineProps<{
   loading: boolean;
   emptyHint?: string;
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <div class="events-panel">
     <div class="events-panel__toolbar">
-      <span class="muted">{{ loading ? "读取中…" : `共 ${events.length} 条` }}</span>
+      <span class="muted">{{
+        loading
+          ? t("webui.log.reading")
+          : t("webui.log.events_count", { n: events.length })
+      }}</span>
     </div>
-    <ul v-if="events.length" class="event-list" aria-label="充电事件列表">
+    <ul
+      v-if="events.length"
+      class="event-list"
+      :aria-label="t('webui.log.events_list_aria')"
+    >
       <li v-for="(e, idx) in events" :key="`${e.ts}-${idx}`" class="event-item">
         <div class="event-time">
           <b>{{ e.dateText }}</b>
@@ -25,17 +36,17 @@ defineProps<{
             {{ EVENT_TYPE_LABELS[e.type] || e.type }}
           </span>
           <span v-if="e.level != null" class="kv">
-            电量 <b>{{ e.level }}%</b>
+            {{ t("webui.log.level") }} <b>{{ e.level }}%</b>
           </span>
           <span v-if="e.temp != null" class="kv">
-            温度 <b>{{ e.temp }}°C</b>
+            {{ t("webui.log.temp") }} <b>{{ e.temp }}°C</b>
           </span>
           <span v-if="e.detail" class="detail">{{ e.detail }}</span>
         </div>
       </li>
     </ul>
     <div v-else class="empty muted">
-      {{ emptyHint || "暂无充电事件。插电、停充或恢复后会自动记录。" }}
+      {{ emptyHint || t("webui.log.empty_events") }}
     </div>
   </div>
 </template>

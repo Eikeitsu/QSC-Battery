@@ -17,13 +17,13 @@ export interface StrategyRowDef {
 }
 
 export const STRATEGY_ROWS: readonly StrategyRowDef[] = [
-  { id: STRATEGY_ROW_IDS.Power, label: "电量停充", plan: "powerPlan" },
-  { id: STRATEGY_ROW_IDS.Temp, label: "温控停充", plan: "tempPlan" },
-  { id: STRATEGY_ROW_IDS.Full, label: "充满再停", plan: "fullPlan" },
-  { id: STRATEGY_ROW_IDS.Compat, label: "兼容模式", plan: "compatPlan" },
+  { id: STRATEGY_ROW_IDS.Power, label: "webui.strategy.power", plan: "powerPlan" },
+  { id: STRATEGY_ROW_IDS.Temp, label: "webui.strategy.temp", plan: "tempPlan" },
+  { id: STRATEGY_ROW_IDS.Full, label: "webui.strategy.full", plan: "fullPlan" },
+  { id: STRATEGY_ROW_IDS.Compat, label: "webui.strategy.compat", plan: "compatPlan" },
   {
     id: STRATEGY_ROW_IDS.Current,
-    label: "电流控制",
+    label: "webui.strategy.current",
     plan: "currentPlan",
     requireCurrentFeature: true,
   },

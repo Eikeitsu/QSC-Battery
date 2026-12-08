@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.LocalI18nMessages
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.data.model.LogLine
 import com.qsc.battery.ui.AppViewModelFactory
@@ -88,11 +90,11 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         ChargeTopBar(
-            title = "动态",
+            title = t("android.log.title"),
             subtitle = when (tab) {
-                LogTab.Runtime -> "Magisk 运行日志"
-                LogTab.Events -> "充电事件"
-                LogTab.Lsp -> "本模块 XP 日志"
+                LogTab.Runtime -> t("android.log.subtitle.runtime")
+                LogTab.Events -> t("android.log.subtitle.events")
+                LogTab.Lsp -> t("android.log.subtitle.lsp")
             },
         )
 
@@ -105,7 +107,11 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ChargeSegmented(
-                options = listOf("运行", "事件", "LSP"),
+                options = listOf(
+                    t("android.log.tab.runtime"),
+                    t("android.log.tab.events"),
+                    t("android.log.tab.lsp"),
+                ),
                 selectedIndex = when (tab) {
                     LogTab.Runtime -> 0
                     LogTab.Events -> 1
@@ -133,7 +139,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 ChargeSecondaryButton(
-                    text = "刷新",
+                    text = t("android.common.refresh"),
                     equalHeight = true,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -144,13 +150,17 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                     },
                 )
                 ChargeSecondaryButton(
-                    text = if (exporting) "打包中…" else "导出",
+                    text = if (exporting) {
+                        t("android.common.exporting")
+                    } else {
+                        t("android.common.export")
+                    },
                     equalHeight = true,
                     modifier = Modifier.weight(1f),
                     onClick = { if (!exporting) vm.exportAndShare() },
                 )
                 ChargeSecondaryButton(
-                    text = "清空",
+                    text = t("android.common.clear"),
                     equalHeight = true,
                     modifier = Modifier.weight(1f),
                     onClick = { vm.clearCurrent() },
@@ -197,7 +207,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                         if (filtered.isEmpty()) {
                             item {
                                 Text(
-                                    text = "暂无运行日志",
+                                    text = t("android.log.empty.runtime"),
                                     style = ChargeTheme.typography.body,
                                     color = ChargeTheme.colors.muted,
                                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
@@ -212,7 +222,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                         if (events.isEmpty()) {
                             item {
                                 Text(
-                                    text = "暂无充电事件",
+                                    text = t("android.log.empty.events"),
                                     style = ChargeTheme.typography.body,
                                     color = ChargeTheme.colors.muted,
                                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
@@ -228,8 +238,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                         if (filtered.isEmpty()) {
                             item {
                                 Text(
-                                    text = "暂无本模块 XP 日志。启用 LSPosed 并勾选系统框架后重启；" +
-                                        "成功加载会出现 loaded / hooked / alive 等行。",
+                                    text = t("android.log.empty.lsp"),
                                     style = ChargeTheme.typography.body,
                                     color = ChargeTheme.colors.muted,
                                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
@@ -256,11 +265,11 @@ private fun LogRuntimeRow(line: LogLine) {
         else -> ChargeTheme.colors.ink
     }
     val levelLabel = when (line.level) {
-        "error" -> "错误"
-        "warn" -> "警告"
-        "debug" -> "调试"
-        "info" -> "信息"
-        else -> line.level.ifBlank { "日志" }
+        "error" -> t("android.log.level.error")
+        "warn" -> t("android.log.level.warn")
+        "debug" -> t("android.log.level.debug")
+        "info" -> t("android.log.level.info")
+        else -> line.level.ifBlank { t("android.log.level.generic") }
     }
     val time = Regex("""\d{2}:\d{2}:\d{2}""").find(line.raw)?.value.orEmpty()
     val message = line.raw
@@ -312,6 +321,7 @@ private fun LogRuntimeRow(line: LogLine) {
 
 @Composable
 private fun EventRow(e: ChargeEvent) {
+    val messages = LocalI18nMessages.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -321,7 +331,7 @@ private fun EventRow(e: ChargeEvent) {
             .padding(14.dp),
     ) {
         Text(
-            text = "${e.dateText} ${e.timeText} · ${chargeEventTypeLabel(e.type)}",
+            text = "${e.dateText} ${e.timeText} · ${chargeEventTypeLabel(e.type, messages)}",
             style = ChargeTheme.typography.label,
             color = ChargeTheme.colors.ink,
             fontWeight = FontWeight.SemiBold,
@@ -329,8 +339,12 @@ private fun EventRow(e: ChargeEvent) {
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = buildString {
-                e.level?.let { append("电量 $it%  ") }
-                e.temp?.let { append("温度 $it°C  ") }
+                e.level?.let {
+                    append(t("android.log.event.level", mapOf("value" to it)))
+                }
+                e.temp?.let {
+                    append(t("android.log.event.temp", mapOf("value" to it)))
+                }
                 append(e.detail)
             },
             style = ChargeTheme.typography.caption,

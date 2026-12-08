@@ -2,8 +2,8 @@ import { loadMeta, loadQueuedReports, removeKeys } from "./queue.js";
 import { commitReportsAsDraftPr } from "./github.js";
 
 export async function flushQueue(env, { force = false } = {}) {
-  const kv = env.QUEUE;
-  if (!kv) throw new Error("QUEUE KV not bound");
+  const kv = env.STORE;
+  if (!kv) throw new Error("STORE KV not bound");
   const threshold = Math.max(1, parseInt(String(env.BATCH_THRESHOLD || "25"), 10) || 25);
   const { reports } = await loadQueuedReports(kv);
   if (!reports.length) {

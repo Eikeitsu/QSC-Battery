@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
@@ -49,7 +50,7 @@ fun ProfilesScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = "配置档", onBack = onBack)
+        ChargeTopBar(title = t("android.profiles.title"), onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -61,24 +62,30 @@ fun ProfilesScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
-            ChargeSection(title = "档位") {
+            ChargeSection(title = t("android.profiles.section")) {
                 ChargeListRow(
-                    title = "档位名称",
-                    value = profileName.ifBlank { "点击填写" },
+                    title = t("android.profiles.name"),
+                    value = profileName.ifBlank { t("android.profiles.tap_to_fill") },
                     onClick = { editingName = true },
                 )
                 profiles.forEach { name ->
                     ChargeDivider()
                     ChargeListRow(
                         title = name,
-                        summary = "点击应用此档位",
+                        summary = t("android.profiles.tap_to_apply"),
                         onClick = {
                             scope.launch {
                                 val ok = container.profilesRepository.applyProfile(name, container.configRepository)
                                 if (ok) {
                                     container.settingsRepository.setActiveConfigProfile(name)
                                 }
-                                snackbar.showSnackbar(if (ok) "已应用 $name" else "应用失败")
+                                snackbar.showSnackbar(
+                                    if (ok) {
+                                        t("android.profiles.applied", mapOf("name" to name))
+                                    } else {
+                                        t("android.profiles.apply_failed")
+                                    },
+                                )
                             }
                         },
                     )
@@ -86,7 +93,7 @@ fun ProfilesScreen(
             }
 
             ChargePrimaryButton(
-                text = "保存当前为档位",
+                text = t("android.profiles.save_current"),
                 enabled = profileName.isNotBlank(),
                 onClick = {
                     scope.launch {
@@ -96,39 +103,66 @@ fun ProfilesScreen(
                         val ok = container.profilesRepository.saveProfile(name, conf, current)
                         if (ok) container.settingsRepository.setActiveConfigProfile(name)
                         profiles = container.profilesRepository.listNames()
-                        snackbar.showSnackbar(if (ok) "已保存档位" else "保存失败")
+                        snackbar.showSnackbar(
+                            t(
+                                if (ok) {
+                                    "android.profiles.saved"
+                                } else {
+                                    "android.common.save_failed"
+                                },
+                            ),
+                        )
                     }
                 },
             )
 
-            ChargeSection(title = "导入 / 导出") {
+            ChargeSection(title = t("android.profiles.import_export")) {
                 ChargeListRow(
-                    title = "导出配置包",
-                    summary = "生成可分享的 JSON",
+                    title = t("android.profiles.export"),
+                    summary = t("android.profiles.export_summary"),
                     onClick = {
                         scope.launch {
                             bundleText = container.profilesRepository.exportBundle().orEmpty()
                             snackbar.showSnackbar(
-                                if (bundleText.isNotBlank()) "已导出 ${bundleText.length} 字符" else "导出失败",
+                                if (bundleText.isNotBlank()) {
+                                    t(
+                                        "android.profiles.exported",
+                                        mapOf("count" to bundleText.length),
+                                    )
+                                } else {
+                                    t("android.profiles.export_failed")
+                                },
                             )
                         }
                     },
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = "编辑 / 粘贴 JSON",
-                    summary = if (bundleText.isBlank()) "点击粘贴或编辑" else "已载入 ${bundleText.length} 字符",
+                    title = t("android.profiles.edit_json"),
+                    summary = if (bundleText.isBlank()) {
+                        t("android.profiles.tap_to_edit")
+                    } else {
+                        t("android.profiles.loaded", mapOf("count" to bundleText.length))
+                    },
                     onClick = { editingBundle = true },
                 )
             }
 
             ChargeSecondaryButton(
-                text = "导入配置包",
+                text = t("android.profiles.import"),
                 equalHeight = true,
                 onClick = {
                     scope.launch {
                         val ok = container.profilesRepository.importBundle(bundleText, container.configRepository)
-                        snackbar.showSnackbar(if (ok) "导入成功" else "导入失败")
+                        snackbar.showSnackbar(
+                            t(
+                                if (ok) {
+                                    "android.profiles.import_success"
+                                } else {
+                                    "android.profiles.import_failed"
+                                },
+                            ),
+                        )
                     }
                 },
             )
@@ -138,40 +172,40 @@ fun ProfilesScreen(
     if (editingName) {
         AlertDialog(
             onDismissRequest = { editingName = false },
-            title = { Text("档位名称") },
+            title = { Text(t("android.profiles.name")) },
             text = {
                 ChargeTextField(
                     value = profileName,
                     onValueChange = { profileName = it },
-                    label = "例如：日常 / 出行",
+                    label = t("android.profiles.name_example"),
                 )
             },
             confirmButton = {
-                TextButton(onClick = { editingName = false }) { Text("确定") }
+                TextButton(onClick = { editingName = false }) { Text(t("android.common.confirm")) }
             },
             dismissButton = {
-                TextButton(onClick = { editingName = false }) { Text("取消") }
+                TextButton(onClick = { editingName = false }) { Text(t("android.common.cancel")) }
             },
         )
     }
     if (editingBundle) {
         AlertDialog(
             onDismissRequest = { editingBundle = false },
-            title = { Text("配置 JSON") },
+            title = { Text(t("android.profiles.config_json")) },
             text = {
                 ChargeTextField(
                     value = bundleText,
                     onValueChange = { bundleText = it },
                     singleLine = false,
                     minLines = 6,
-                    label = "粘贴导出的 JSON",
+                    label = t("android.profiles.paste_json"),
                 )
             },
             confirmButton = {
-                TextButton(onClick = { editingBundle = false }) { Text("确定") }
+                TextButton(onClick = { editingBundle = false }) { Text(t("android.common.confirm")) }
             },
             dismissButton = {
-                TextButton(onClick = { editingBundle = false }) { Text("取消") }
+                TextButton(onClick = { editingBundle = false }) { Text(t("android.common.cancel")) }
             },
         )
     }

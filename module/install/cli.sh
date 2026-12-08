@@ -2,7 +2,7 @@
 # CLI install
 install_qsc_cli() {
 	ui_print "--------------------------------"
-	ui_print " 命令行 CLI"
+	ui_print " $(qsc_ti install.cli_title)"
 	_abi="$(getprop ro.product.cpu.abi 2>/dev/null)"
 	case "$_abi" in
 		arm64* | *arm64*) _cli_src="$MODPATH/bin/qsc-arm64" ;;
@@ -20,11 +20,11 @@ install_qsc_cli() {
 exec sh "${QSC_MODDIR:-/data/adb/modules/QSC_Battery}/bin/qsc.sh" "$@"
 QSC_CLI_EOF
 		cp -f /data/adb/qsc/bin/qsc "$MODPATH/bin/qsc" 2>/dev/null || true
-		ui_print "- 已安装 shell 版 CLI（包内无原生二进制）"
+		ui_print "$(qsc_ti install.cli_shell_installed)"
 	else
-		ui_print "- 已安装原生 CLI"
+		ui_print "$(qsc_ti install.cli_native_installed)"
 	fi
 	chmod 0755 /data/adb/qsc/bin/qsc "$MODPATH/bin/qsc" 2>/dev/null
 	rm -f "$MODPATH/bin/qsc-arm64" "$MODPATH/bin/qsc-arm" 2>/dev/null
-	ui_print "- 用法: /data/adb/qsc/bin/qsc status"
+	ui_print "$(qsc_ti install.cli_usage)"
 }

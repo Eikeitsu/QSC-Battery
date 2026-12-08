@@ -9,7 +9,7 @@
  *   CF_ACCOUNT_ID=... CF_KV_NAMESPACE_ID=... CF_API_TOKEN=... \
  *   node tooling/scripts/device-preset-sync-kv.mjs --apply
  *
- * KV namespace 即 wrangler.toml 中 binding QUEUE 的 id。
+ * KV：控制台显示名规范为 qsc-api-store；binding 为 STORE（见 wrangler.toml id）。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

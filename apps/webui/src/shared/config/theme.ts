@@ -37,21 +37,21 @@ export const THEME_SWITCH_SIZE: Record<ThemePack, string> = {
 };
 
 export const PACK_TOAST_LABEL: Record<ThemePack, string> = {
-  [ThemePack.Default]: "默认主题",
-  [ThemePack.Md3]: "Material You (MD3)",
-  [ThemePack.Miuix]: "MIUIX",
+  [ThemePack.Default]: "webui.theme.pack.default_toast",
+  [ThemePack.Md3]: "webui.theme.pack.md3_toast",
+  [ThemePack.Miuix]: "webui.theme.pack.miuix_toast",
 };
 
 export const PACK_HINT: Record<ThemePack, string> = {
-  [ThemePack.Default]: "默认控件形态",
-  [ThemePack.Md3]: "Material You 控件与布局",
-  [ThemePack.Miuix]: "HyperOS 控件与悬浮底栏",
+  [ThemePack.Default]: "webui.theme.pack.default_hint",
+  [ThemePack.Md3]: "webui.theme.pack.md3_hint",
+  [ThemePack.Miuix]: "webui.theme.pack.miuix_hint",
 };
 
 export const MODE_TOAST_LABEL: Record<ThemeMode, string> = {
-  [ThemeMode.Light]: "浅色模式",
-  [ThemeMode.Dark]: "深色模式",
-  [ThemeMode.System]: "跟随系统",
+  [ThemeMode.Light]: "webui.theme.mode.light_toast",
+  [ThemeMode.Dark]: "webui.theme.mode.dark_toast",
+  [ThemeMode.System]: "webui.theme.mode.system_toast",
 };
 
 export const THEME_CARD_CLASS: Record<ThemePack, string> = {

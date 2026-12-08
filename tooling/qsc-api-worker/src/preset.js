@@ -31,9 +31,9 @@ export function presetMatches(patterns, model, device, fingerprint) {
 }
 
 export async function loadPresetCatalog(env) {
-  if (env.QUEUE) {
+  if (env.STORE) {
     try {
-      const raw = await env.QUEUE.get("preset:catalog");
+      const raw = await env.STORE.get("preset:catalog");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.presets)) return parsed;

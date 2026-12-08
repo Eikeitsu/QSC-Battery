@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "@/shared/i18n";
 
 const props = withDefaults(
   defineProps<{
@@ -9,8 +10,8 @@ const props = withDefaults(
   }>(),
   {
     modelValue: () => [],
-    addTitle: "添加时段",
-    editTitle: "编辑时段",
+    addTitle: "",
+    editTitle: "",
   },
 );
 
@@ -19,12 +20,15 @@ const emit = defineEmits<{
   change: [];
 }>();
 
+const { t } = useI18n();
 const show = ref(false);
 const editIndex = ref(-1);
 const startTime = ref<string[]>(["22", "00"]);
 const endTime = ref<string[]>(["08", "00"]);
 
 const ranges = computed(() => props.modelValue || []);
+const resolvedAddTitle = computed(() => props.addTitle || t("webui.schedule.add"));
+const resolvedEditTitle = computed(() => props.editTitle || t("webui.schedule.edit"));
 
 function parseRange(s: string): { start: string[]; end: string[] } {
   const m = String(s || "")
@@ -80,10 +84,14 @@ function onCancel() {
 
 <template>
   <div class="schedule">
-    <div v-if="!ranges.length" class="schedule-empty">暂无时段，点击下方添加</div>
+    <div v-if="!ranges.length" class="schedule-empty">
+      {{ t("webui.schedule.empty") }}
+    </div>
     <div v-for="(item, i) in ranges" :key="`${item}-${i}`" class="schedule-row">
       <button type="button" class="schedule-time" @click="openEdit(i)">{{ item }}</button>
-      <button type="button" class="schedule-del" @click="removeAt(i)">删除</button>
+      <button type="button" class="schedule-del" @click="removeAt(i)">
+        {{ t("webui.schedule.delete") }}
+      </button>
     </div>
     <van-button
       size="small"
@@ -94,14 +102,14 @@ function onCancel() {
       class="schedule-add"
       @click="openAdd"
     >
-      添加时段
+      {{ t("webui.schedule.add") }}
     </van-button>
 
     <van-popup v-model:show="show" position="bottom" round>
       <van-picker-group
-        :title="editIndex >= 0 ? props.editTitle : props.addTitle"
-        :tabs="['开始', '结束']"
-        next-step-text="下一步"
+        :title="editIndex >= 0 ? resolvedEditTitle : resolvedAddTitle"
+        :tabs="[t('webui.schedule.start'), t('webui.schedule.end')]"
+        :next-step-text="t('webui.schedule.next')"
         @confirm="onConfirm"
         @cancel="onCancel"
       >

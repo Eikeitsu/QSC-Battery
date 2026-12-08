@@ -1,18 +1,19 @@
 <script setup lang="ts">
-withDefaults(
-  defineProps<{
-    text?: string;
-  }>(),
-  {
-    text: "正在加载…",
-  },
-);
+import { computed } from "vue";
+import { useI18n } from "@/shared/i18n";
+
+const props = defineProps<{
+  text?: string;
+}>();
+
+const { t } = useI18n();
+const displayText = computed(() => props.text || t("webui.common.loading"));
 </script>
 
 <template>
   <div class="page-loading" role="status" aria-live="polite">
     <span class="page-loading__spinner" aria-hidden="true"></span>
-    <span>{{ text }}</span>
+    <span>{{ displayText }}</span>
   </div>
 </template>
 

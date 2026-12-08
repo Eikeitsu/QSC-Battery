@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
+import { useI18n } from "@/shared/i18n";
 import { BinaryFlag, TabName, ThemePack } from "@/shared";
 import { useAppStore, useTheme } from "@/stores";
 import { lazyComponent } from "@/shared/lib/lazyComponent";
@@ -10,6 +11,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   refresh: [];
 }>();
+
+const { t } = useI18n();
 
 const Md3HomeStatus = lazyComponent(() => import("./ui/md3/HomeStatus.vue"));
 const Md3HomeMetrics = lazyComponent(() => import("./ui/md3/HomeMetrics.vue"));
@@ -104,7 +107,9 @@ function goConfig() {
   >
     <div class="home-refresh__indicator" role="status" aria-live="polite">
       <span class="home-refresh__spinner" aria-hidden="true"></span>
-      <span>{{ refreshing ? "正在刷新…" : "下拉刷新" }}</span>
+      <span>{{
+        refreshing ? t("webui.home.refreshing") : t("webui.home.pull_refresh")
+      }}</span>
     </div>
     <div class="home-refresh__body">
       <div v-if="theme.themePack === ThemePack.Md3" class="page page-md3">
@@ -113,26 +118,26 @@ function goConfig() {
           <Md3HomeMetrics />
           <HomeChargeChart v-if="showChart" />
           <Md3HomeStrategy @open-config="goConfig" />
-          <div class="md3-label">电池健康</div>
+          <div class="md3-label">{{ t("webui.home.battery.title") }}</div>
           <Md3HomeBattery />
-          <div class="md3-label">运行详情</div>
+          <div class="md3-label">{{ t("webui.home.details.title") }}</div>
           <Md3HomeInfo />
           <HomeTips variant="md3" />
         </div>
       </div>
 
       <div v-else-if="theme.themePack === ThemePack.Miuix" class="page page-miuix">
-        <div class="miuix-label">总览</div>
+        <div class="miuix-label">{{ t("webui.home.section.overview") }}</div>
         <MiuixHomeOverview />
         <template v-if="showChart">
-          <div class="miuix-label">曲线</div>
+          <div class="miuix-label">{{ t("webui.home.section.chart") }}</div>
           <HomeChargeChart />
         </template>
-        <div class="miuix-label">当前策略</div>
+        <div class="miuix-label">{{ t("webui.home.section.strategy") }}</div>
         <MiuixHomeStrategy @open-config="goConfig" />
-        <div class="miuix-label">更多</div>
+        <div class="miuix-label">{{ t("webui.home.section.more") }}</div>
         <MiuixHomeDetail />
-        <div class="miuix-label">电池</div>
+        <div class="miuix-label">{{ t("webui.home.section.battery") }}</div>
         <MiuixHomeBattery />
         <HomeTips variant="miuix" />
       </div>

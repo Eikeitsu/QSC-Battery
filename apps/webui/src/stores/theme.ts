@@ -1,6 +1,7 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import { showToast } from "vant";
+import { i18n } from "@/shared/i18n";
 import {
   BinaryFlag,
   DEFAULT_ACCENTS,
@@ -20,6 +21,9 @@ import {
   writeStorageFlag,
 } from "@/shared";
 import { deriveFromSeed, normalizeHex, relativeLuminanceHex } from "@/shared/lib/color";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 export type { ThemeMode, ThemePack, ResolvedTheme };
 
@@ -278,7 +282,10 @@ export const useTheme = defineStore("theme", () => {
     writeStorageFlag(STORAGE_KEYS.dockGlass, chrome.dockGlass);
     writeStorageFlag(STORAGE_KEYS.barBlur, chrome.barBlur);
     applyThemeDom();
-    if (toast) showToast(`已切换为${PACK_TOAST_LABEL[next]}`);
+    if (toast)
+      showToast(
+        t("webui.store.theme.switched_pack", { pack: t(PACK_TOAST_LABEL[next]) }),
+      );
   }
 
   function setThemeMode(mode: string | number, toast = true): void {
@@ -286,7 +293,10 @@ export const useTheme = defineStore("theme", () => {
     themeMode.value = next;
     writeStorage(STORAGE_KEYS.themeMode, next);
     applyThemeDom();
-    if (toast) showToast(`已切换为${MODE_TOAST_LABEL[next]}`);
+    if (toast)
+      showToast(
+        t("webui.store.theme.switched_mode", { mode: t(MODE_TOAST_LABEL[next]) }),
+      );
   }
 
   function setAccent(id: string | number, toast = true): void {
@@ -294,55 +304,72 @@ export const useTheme = defineStore("theme", () => {
     accentId.value = DEFAULT_ACCENTS[key] ? key : THEME_DEFAULTS.accentId;
     writeStorage(STORAGE_KEYS.accent, accentId.value);
     applyThemeDom();
-    if (toast) showToast(`已切换${DEFAULT_ACCENTS[accentId.value].label}`);
+    if (toast)
+      showToast(
+        t("webui.store.theme.switched_accent", {
+          accent: t(DEFAULT_ACCENTS[accentId.value].label),
+        }),
+      );
   }
 
   function setMd3Seed(hex: string | number, toast = true): void {
     md3Seed.value = normalizeHex(String(hex), THEME_DEFAULTS.md3Seed);
     writeStorage(STORAGE_KEYS.md3Seed, md3Seed.value);
     applyThemeDom();
-    if (toast) showToast("已更新 MD3 色值");
+    if (toast) showToast(t("webui.store.theme.md3_updated"));
   }
 
   function setMonet(on: boolean, toast = true): void {
     monetOn.value = !!on;
     writeStorageFlag(STORAGE_KEYS.monet, on);
     applyThemeDom();
-    if (toast) showToast(on ? "已开启莫奈取色" : "已关闭莫奈取色");
+    if (toast)
+      showToast(on ? t("webui.store.theme.monet_on") : t("webui.store.theme.monet_off"));
   }
 
   function setFloatDock(on: boolean, toast = true): void {
     floatDock.value = !!on;
     writeStorageFlag(STORAGE_KEYS.floatDock, on);
     applyThemeDom();
-    if (toast) showToast(on ? "已开启悬浮底栏" : "已关闭悬浮底栏");
+    if (toast)
+      showToast(
+        on ? t("webui.store.theme.floating_on") : t("webui.store.theme.floating_off"),
+      );
   }
 
   function setDockGlass(on: boolean, toast = true): void {
     dockGlass.value = !!on;
     writeStorageFlag(STORAGE_KEYS.dockGlass, on);
     applyThemeDom();
-    if (toast) showToast(on ? "已开启液态玻璃" : "已关闭液态玻璃");
+    if (toast)
+      showToast(on ? t("webui.store.theme.glass_on") : t("webui.store.theme.glass_off"));
   }
 
   function setBarBlur(on: boolean, toast = true): void {
     barBlur.value = !!on;
     writeStorageFlag(STORAGE_KEYS.barBlur, on);
     applyThemeDom();
-    if (toast) showToast(on ? "已开启栏位模糊" : "已关闭栏位模糊");
+    if (toast)
+      showToast(on ? t("webui.store.theme.blur_on") : t("webui.store.theme.blur_off"));
   }
 
   function setCompact(on: boolean, toast = true): void {
     compactOn.value = !!on;
     writeStorageFlag(STORAGE_KEYS.compact, on);
     applyThemeDom();
-    if (toast) showToast(on ? "已开启紧凑显示" : "已关闭紧凑显示");
+    if (toast)
+      showToast(
+        on ? t("webui.store.theme.compact_on") : t("webui.store.theme.compact_off"),
+      );
   }
 
   function setUiCustom(on: boolean, toast = true): void {
     uiCustom.value = !!on;
     writeStorageFlag(STORAGE_KEYS.uiCustom, on);
-    if (toast) showToast(on ? "已开启自定义外观" : "已关闭自定义外观");
+    if (toast)
+      showToast(
+        on ? t("webui.store.theme.custom_on") : t("webui.store.theme.custom_off"),
+      );
   }
 
   function setFontScale(v: number | string, toast = false): void {
@@ -352,7 +379,7 @@ export const useTheme = defineStore("theme", () => {
     );
     writeStorage(STORAGE_KEYS.fontScale, String(fontScale.value));
     applyThemeDom();
-    if (toast) showToast("字体大小已更新");
+    if (toast) showToast(t("webui.store.theme.font_updated"));
   }
 
   function bindSystemListener(): void {

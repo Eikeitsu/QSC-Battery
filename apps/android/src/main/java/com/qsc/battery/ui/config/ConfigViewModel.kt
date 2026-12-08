@@ -35,6 +35,9 @@ class ConfigViewModel(
     private val _ui = MutableStateFlow(ConfigUiState())
     val ui: StateFlow<ConfigUiState> = _ui.asStateFlow()
 
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        container.localeRepository.messages.value.t(key, replacements)
+
     fun v(key: String): String = _ui.value.conf[key].orEmpty()
 
     fun setLocal(key: String, value: String) {
@@ -113,9 +116,15 @@ class ConfigViewModel(
                 true
             }
             val msg = if (okConf && okCur && okNight) {
-                if (advancedOnly) "已保存" else "已保存，下一轮循环生效"
+                t(
+                    if (advancedOnly) {
+                        "android.config.save_ok"
+                    } else {
+                        "android.config.save_ok_next_cycle"
+                    },
+                )
             } else {
-                "保存失败"
+                t("android.common.save_failed")
             }
             _ui.update { it.copy(lastSaveMessage = msg) }
         }
@@ -132,7 +141,13 @@ class ConfigViewModel(
             _ui.update {
                 it.copy(
                     nightSchedules = normalized,
-                    lastSaveMessage = if (ok) "夜间时段已保存" else "夜间时段保存失败",
+                    lastSaveMessage = t(
+                        if (ok) {
+                            "android.config.schedule.night_saved"
+                        } else {
+                            "android.config.schedule.night_save_failed"
+                        },
+                    ),
                 )
             }
         }

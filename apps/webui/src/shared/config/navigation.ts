@@ -6,10 +6,10 @@ export interface TabItem {
 }
 
 export const TABS: TabItem[] = [
-  { name: TabName.Home, label: "概览" },
-  { name: TabName.Config, label: "策略" },
-  { name: TabName.Log, label: "日志" },
-  { name: TabName.More, label: "我的" },
+  { name: TabName.Home, label: "webui.nav.home" },
+  { name: TabName.Config, label: "webui.nav.config" },
+  { name: TabName.Log, label: "webui.nav.log" },
+  { name: TabName.More, label: "webui.nav.more" },
 ];
 
 export const TAB_ORDER: TabName[] = TABS.map((t) => t.name);

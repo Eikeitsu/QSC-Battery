@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { computed, onMounted, ref } from "vue";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import SwitchCell from "@/shared/ui/SwitchCell.vue";
@@ -15,15 +16,15 @@ const chartJustEnabled = ref(false);
 
 const samplingLabel = computed(() =>
   store.settings.chart_show === "0"
-    ? "曲线已关闭，采样同时停止"
-    : "仅充电时采样，用于曲线上的电流线；关闭后曲线只用系统电池记录",
+    ? t("webui.config.runtime.sampling_chart_off")
+    : t("webui.config.runtime.sampling_hint"),
 );
 
 const samplingHint = computed(() => {
   if (store.settings.chart_show === "0") return "";
   if (!chartJustEnabled.value) return "";
   if (store.settings.history_enable === "1") return "";
-  return "曲线已重新显示。采样仍是关闭的：不开也能看电量与温度线（数据来自系统电池记录），开了才有充电电流线，是否开启由你决定。";
+  return t("webui.config.runtime.sampling_reenabled");
 });
 
 async function setChartShow(show: boolean) {
@@ -48,29 +49,31 @@ async function saveField() {
 onMounted(async () => {
   compatHint.value = await api.loadCompatHint();
 });
+
+const { t } = useI18n();
 </script>
 
 <template>
   <SectionHead
-    title="更多选项"
-    hint="曲线采样常用；省电请到「省电策略」；其余冷门默认收起"
+    :title="t('webui.config.runtime.title')"
+    :hint="t('webui.config.runtime.hint')"
   />
   <ThemedCard>
     <van-cell
       v-if="compatHint"
-      title="检测到其它充电模块"
-      :label="`${compatHint} · 建议开启兼容模式`"
+      :title="t('webui.config.runtime.other_module')"
+      :label="t('webui.config.runtime.compat_hint', { hint: compatHint })"
       is-link
       @click="onSwitch('compatibility_mode', true)"
     />
     <SwitchCell
-      title="显示充放电曲线"
-      label="关闭后概览页不再显示曲线，并一并停止采样"
+      :title="t('webui.config.runtime.chart')"
+      :label="t('webui.config.runtime.chart_hint')"
       :model-value="store.settings.chart_show !== '0'"
       @update:model-value="setChartShow"
     />
     <SwitchCell
-      title="充放电历史采样"
+      :title="t('webui.config.runtime.sampling')"
       :label="samplingLabel"
       :model-value="store.settings.history_enable === '1'"
       :disabled="store.settings.chart_show === '0'"
@@ -81,46 +84,46 @@ onMounted(async () => {
       v-if="store.settings.history_enable === '1'"
       v-model="store.settings.history_interval_sec"
       type="digit"
-      label="采样间隔(秒)"
+      :label="t('webui.config.runtime.interval')"
       placeholder="15–600"
       input-align="right"
       @change="saveField"
     />
 
     <van-collapse v-model="nicheOpen" accordion>
-      <van-collapse-item name="niche" title="冷门 / 实验（一般不用）">
+      <van-collapse-item name="niche" :title="t('webui.config.runtime.experimental')">
         <p class="warn">
-          下列项面向排障或特殊机型。日常请优先用电量/温控停充；间隔请到「省电策略」。
+          {{ t("webui.config.runtime.experimental_hint") }}
         </p>
         <van-field
           v-model="store.settings.switch_verify_sec"
           type="digit"
-          label="停充校验等待"
-          placeholder="0–5 秒"
+          :label="t('webui.config.runtime.verify_wait')"
+          :placeholder="t('webui.config.runtime.seconds_0_5')"
           input-align="right"
           @change="saveField"
         />
         <SwitchCell
-          title="全量盲写停充节点"
-          label="开=尽量写全列表并每轮重申（兼容最好）；关=只写首个成功节点后重申"
+          :title="t('webui.config.runtime.blind_write')"
+          :label="t('webui.config.runtime.blind_write_hint')"
           :model-value="store.settings.switch_batch_blind !== '0'"
           @update:model-value="(v) => onSwitch('switch_batch_blind', v)"
         />
         <SwitchCell
-          title="事后电流硬复核"
-          label="默认关（对齐0814写成功即认）；开=MCA写后看电流，失败拉黑并改试其它节点"
+          :title="t('webui.config.runtime.hard_verify')"
+          :label="t('webui.config.runtime.hard_verify_hint')"
           :model-value="store.settings.switch_hard_verify === '1'"
           @update:model-value="(v) => onSwitch('switch_hard_verify', v)"
         />
         <SwitchCell
-          title="无线时忽略停充策略"
-          label="仅无线供电不触发阈值/温控停充"
+          :title="t('webui.config.runtime.ignore_wireless')"
+          :label="t('webui.config.runtime.ignore_wireless_hint')"
           :model-value="wirelessIgnore"
           @update:model-value="setWireless"
         />
         <SwitchCell
-          title="按 App 硬停充"
-          label="不推荐：易误触；游戏请用「电流控制 → 游戏限流」"
+          :title="t('webui.config.runtime.app_stop')"
+          :label="t('webui.config.runtime.app_stop_hint')"
           :model-value="store.settings.app_stop === '1'"
           @update:model-value="(v) => onSwitch('app_stop', v)"
         />
@@ -130,8 +133,8 @@ onMounted(async () => {
           rows="2"
           autosize
           type="textarea"
-          label="包名列表"
-          placeholder="逗号分隔包名"
+          :label="t('webui.config.runtime.packages')"
+          :placeholder="t('webui.config.runtime.packages_hint')"
           @change="saveField"
         />
       </van-collapse-item>

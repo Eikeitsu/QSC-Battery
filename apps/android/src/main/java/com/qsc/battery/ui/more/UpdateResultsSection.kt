@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTextAction
@@ -30,49 +31,54 @@ internal fun UpdateResultsSection(
     onPendingSwitch: (UpdateTarget) -> Unit,
 ) {
     val stableHint = buildString {
-        r.stableModuleNewer?.let { append("模块 ${it.version}") }
+        r.stableModuleNewer?.let {
+            append(t("android.updates.module_version", mapOf("version" to it.version)))
+        }
         r.stableAppNewer?.let {
             if (isNotEmpty()) append(" · ")
             append("APP ${it.version}")
         }
         r.stableDaemonNewer?.let {
             if (isNotEmpty()) append(" · ")
-            append("守护 ${it.version}")
+            append(t("android.updates.daemon_version", mapOf("version" to it.version)))
         }
     }
     if (stableHint.isNotEmpty()) {
         UpdateInlineNotice(
-            text = "正式通道有新版本 · $stableHint",
+            text = t("android.updates.stable_available", mapOf("details" to stableHint)),
             tone = UpdateNoticeTone.Info,
-            action = "切换到正式",
+            action = t("android.updates.switch_stable"),
             actionEnabled = !busy,
             onAction = { session.setChannel(UpdateChannel.Stable) },
         )
     }
 
     val switchHint = buildList {
-        if (r.moduleCanSwitch) add("模块")
+        if (r.moduleCanSwitch) add(t("android.updates.module"))
         if (r.appCanSwitch) add("APP")
-        if (r.daemonCanSwitch) add("守护")
+        if (r.daemonCanSwitch) add(t("android.updates.daemon"))
     }
     if (switchHint.isNotEmpty()) {
         UpdateInlineNotice(
-            text = "本地高于本通道（${switchHint.joinToString("、")}），可切回通道版；守护可热切换",
+            text = t(
+                "android.updates.local_newer",
+                mapOf("components" to switchHint.joinToString(t("android.common.list_separator_short"))),
+            ),
             tone = UpdateNoticeTone.Info,
         )
     }
 
-    ChargeSection(title = "组件") {
+    ChargeSection(title = t("android.updates.components")) {
         UpdateProductRow(
-            title = "模块",
-            localText = r.moduleLocal?.version ?: "未安装",
+            title = t("android.updates.module"),
+            localText = r.moduleLocal?.version ?: t("android.common.not_installed"),
             remoteText = r.moduleRemote?.version ?: "--",
             chip = updateModuleChip(r),
             changelog = r.moduleRemote?.changelog,
             actionLabel = when {
-                r.moduleLocal == null && UpdatesSession.canUpdateModule(r) -> "安装"
-                UpdatesSession.isModuleSwitch(r) -> "切换"
-                UpdatesSession.canUpdateModule(r) -> "更新"
+                r.moduleLocal == null && UpdatesSession.canUpdateModule(r) -> t("android.common.install")
+                UpdatesSession.isModuleSwitch(r) -> t("android.common.switch")
+                UpdatesSession.canUpdateModule(r) -> t("android.common.update")
                 else -> null
             },
             work = work,
@@ -96,8 +102,8 @@ internal fun UpdateResultsSection(
             chip = updateAppChip(r),
             changelog = r.appRemote?.changelog,
             actionLabel = when {
-                UpdatesSession.isAppSwitch(r) -> "切换"
-                UpdatesSession.canUpdateApp(r) -> "更新"
+                UpdatesSession.isAppSwitch(r) -> t("android.common.switch")
+                UpdatesSession.canUpdateApp(r) -> t("android.common.update")
                 else -> null
             },
             work = work,
@@ -114,14 +120,17 @@ internal fun UpdateResultsSection(
         )
         ChargeDivider()
         UpdateProductRow(
-            title = "守护 · ${if (r.daemonImpl == "c") "C" else "Rust"}",
+            title = t(
+                "android.updates.daemon_impl",
+                mapOf("implementation" to if (r.daemonImpl == "c") "C" else "Rust"),
+            ),
             localText = r.daemonLocalVersion ?: "--",
             remoteText = r.daemonRemote?.version ?: "--",
             chip = updateDaemonChip(r),
             changelog = r.daemonRemote?.changelog,
             actionLabel = when {
-                UpdatesSession.isDaemonSwitch(r) -> "切换"
-                UpdatesSession.canUpdateDaemon(r) -> "更新"
+                UpdatesSession.isDaemonSwitch(r) -> t("android.common.switch")
+                UpdatesSession.canUpdateDaemon(r) -> t("android.common.update")
                 else -> null
             },
             work = work,
@@ -151,9 +160,9 @@ internal fun UpdateResultsSection(
                     text = if (
                         r.moduleCanSwitch || r.appCanSwitch || r.daemonCanSwitch
                     ) {
-                        "全部处理"
+                        t("android.updates.process_all")
                     } else {
-                        "全部更新"
+                        t("android.updates.update_all")
                     },
                     enabled = !busy,
                     onClick = {
@@ -188,7 +197,7 @@ internal fun UpdateResultsSection(
         UpdateInlineNotice(
             text = pageErr,
             tone = UpdateNoticeTone.Warn,
-            action = "重试",
+            action = t("android.common.retry"),
             actionEnabled = !busy,
             onAction = {
                 session.clearActionError()

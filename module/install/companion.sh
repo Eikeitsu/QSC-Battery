@@ -2,7 +2,7 @@
 # companion APK
 install_companion_app() {
 	if [ "$QSC_INSTALL_AUTO" = "1" ]; then
-		ui_print "- 无人值守：跳过伴侣 APP 安装（可在 APP「更新」页安装）"
+		ui_print "$(qsc_ti install.companion_auto_skip)"
 		return 0
 	fi
 
@@ -20,47 +20,47 @@ install_companion_app() {
 	# 默认安装：有内嵌 APK 则直接装，不问
 	if [ "$INSTALL_MODE" = "default" ]; then
 		if [ -z "$_bundled_apk" ]; then
-			ui_print "- 默认安装：包内无伴侣 APK，已跳过"
+			ui_print "$(qsc_ti install.companion_default_missing)"
 			return 0
 		fi
-		ui_print "- 默认安装：正在安装内嵌伴侣 APP..."
+		ui_print "$(qsc_ti install.companion_default_installing)"
 		if pm install -r "$_bundled_apk" >/dev/null 2>&1; then
-			ui_print "- 伴侣 APP 已安装"
+			ui_print "$(qsc_ti install.companion_installed)"
 		else
-			ui_print "- APP 安装失败（签名冲突或 pm 不可用）"
-			ui_print "- 发布页安装或跳过均可；模块目录不会保留 APK"
+			ui_print "$(qsc_ti install.companion_install_failed)"
+			ui_print "$(qsc_ti install.companion_install_hint)"
 		fi
 		return 0
 	fi
 
 	ui_print "--------------------------------"
-	ui_print " 是否安装伴侣 APP？（可选，便于控制停充）"
-	ui_print " 音量上：安装包内 APK"
-	ui_print " 音量下：跳过（可之后再装）"
-	ui_print " 20 秒未选 → 跳过"
+	ui_print " $(qsc_ti install.companion_prompt)"
+	ui_print " $(qsc_ti install.companion_up)"
+	ui_print " $(qsc_ti install.companion_down)"
+	ui_print " $(qsc_ti install.companion_timeout)"
 	qsc_volume_choice
 	case "$?" in
 		0) ;;
 		*)
-			ui_print "- 已跳过 APP 安装"
-			ui_print "- 发布页: https://eikeitsu.github.io/QSC-Battery/"
+			ui_print "$(qsc_ti install.companion_skipped)"
+			ui_print "$(qsc_ti install.companion_release)"
 			return 0
 			;;
 	esac
 
 	if [ -n "$_bundled_apk" ]; then
-		ui_print "- 正在安装内嵌伴侣 APP..."
+		ui_print "$(qsc_ti install.companion_installing)"
 		if pm install -r "$_bundled_apk" >/dev/null 2>&1; then
-			ui_print "- 伴侣 APP 已安装"
+			ui_print "$(qsc_ti install.companion_installed)"
 		else
-			ui_print "- APP 安装失败（签名冲突或 pm 不可用）"
-			ui_print "- 发布页安装或跳过均可；模块目录不会保留 APK"
+			ui_print "$(qsc_ti install.companion_install_failed)"
+			ui_print "$(qsc_ti install.companion_install_hint)"
 		fi
 		return 0
 	fi
 
-	ui_print "- 模块包内未找到伴侣 APK，已跳过"
-	ui_print "- 请从发布页安装，或使用已编译的 release/QSC-Battery.apk 重新打包模块"
+	ui_print "$(qsc_ti install.companion_bundled_missing)"
+	ui_print "$(qsc_ti install.companion_repack_hint)"
 
 	# --- 在线下载安装（已停用，保留备查）---
 	# _tmp_json="/data/local/tmp/qsc-app-update.json"
@@ -86,9 +86,9 @@ install_companion_app() {
 	# fi
 	# ui_print "- 正在安装伴侣 APP..."
 	# if pm install -r "$_tmp_apk" >/dev/null 2>&1; then
-	# 	ui_print "- 伴侣 APP 已安装"
+	# 	ui_print "$(qsc_ti install.companion_installed)"
 	# else
-	# 	ui_print "- APP 安装失败（签名冲突或 pm 不可用）"
+	# 	ui_print "$(qsc_ti install.companion_install_failed)"
 	# 	ui_print "- 文件保留: $_tmp_apk"
 	# 	ui_print "- 可手动安装，或从发布页获取"
 	# fi

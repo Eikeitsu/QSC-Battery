@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import type { ChannelCheckResult, UpdateChannel } from "@/shared";
 
 defineProps<{
@@ -11,11 +12,13 @@ defineProps<{
 const emit = defineEmits<{
   selectChannel: [id: UpdateChannel];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <div v-if="channel === 'prerelease'" class="notice soft">
-    <p>预发布通道：功能可能不完整，重要设备建议用正式版。</p>
+    <p>{{ t("webui.update.notice.prerelease") }}</p>
   </div>
 
   <div
@@ -25,15 +28,15 @@ const emit = defineEmits<{
     class="notice"
   >
     <p>
-      正式通道有新版本
+      {{ t("webui.update.notice.stable_available") }}
       <template v-if="result.stableModuleNewer">
-        · 模块 {{ result.stableModuleNewer.version }}
+        · {{ t("webui.update.component.module") }} {{ result.stableModuleNewer.version }}
       </template>
       <template v-if="result.stableAppNewer">
         · APP {{ result.stableAppNewer.version }}
       </template>
       <template v-if="result.stableDaemonNewer">
-        · 守护 {{ result.stableDaemonNewer.version }}
+        · {{ t("webui.update.component.daemon") }} {{ result.stableDaemonNewer.version }}
       </template>
     </p>
     <button
@@ -42,7 +45,7 @@ const emit = defineEmits<{
       :disabled="busy || actionBusy"
       @click="emit('selectChannel', 'stable')"
     >
-      切换到正式
+      {{ t("webui.update.action.switch_stable") }}
     </button>
   </div>
 
@@ -51,10 +54,16 @@ const emit = defineEmits<{
     class="notice soft"
   >
     <p>
-      本地高于本通道
-      <template v-if="result.moduleCanSwitch">· 模块可刷回</template>
-      <template v-if="result.appCanSwitch">· APP 可切换</template>
-      <template v-if="result.daemonCanSwitch">· 守护可热切换</template>
+      {{ t("webui.update.notice.local_newer") }}
+      <template v-if="result.moduleCanSwitch">
+        · {{ t("webui.update.notice.module_can_switch") }}
+      </template>
+      <template v-if="result.appCanSwitch">
+        · {{ t("webui.update.notice.app_can_switch") }}
+      </template>
+      <template v-if="result.daemonCanSwitch">
+        · {{ t("webui.update.notice.daemon_can_switch") }}
+      </template>
     </p>
   </div>
 </template>

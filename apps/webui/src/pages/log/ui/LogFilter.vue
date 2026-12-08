@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { LOG_LEVEL_PRESETS, LogLevel } from "@/shared";
 import { useTheme } from "@/stores";
 
@@ -10,6 +11,7 @@ defineEmits<{
   "update:modelValue": [id: string];
 }>();
 
+const { t } = useI18n();
 const theme = useTheme();
 
 const TONE: Record<string, string> = {
@@ -26,7 +28,7 @@ const TONE: Record<string, string> = {
     class="log-filter"
     :data-pack="theme.themePack"
     role="radiogroup"
-    aria-label="日志等级"
+    :aria-label="t('webui.log.level_aria')"
   >
     <button
       v-for="opt in LOG_LEVEL_PRESETS"
@@ -39,7 +41,7 @@ const TONE: Record<string, string> = {
       @click="$emit('update:modelValue', opt.id)"
     >
       <i class="dot" aria-hidden="true"></i>
-      <span>{{ opt.l }}</span>
+      <span>{{ t(opt.l) }}</span>
     </button>
   </div>
 </template>

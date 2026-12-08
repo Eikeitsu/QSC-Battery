@@ -2,6 +2,7 @@ package com.qsc.battery.update
 
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
+import com.qsc.battery.data.i18n.I18nMessages
 import com.qsc.battery.data.repo.DaemonRepository
 import com.qsc.battery.data.repo.ModuleInstallRepository
 import com.qsc.battery.data.repo.SettingsRepository
@@ -42,8 +43,12 @@ class UpdatesSession(
     private val status: StatusRepository,
     private val settings: SettingsRepository,
     private val notifier: UpdateDownloadNotifier,
+    private val messages: () -> I18nMessages,
     private val scope: CoroutineScope,
 ) {
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        messages().t(key, replacements)
+
     private val _channel = MutableStateFlow(UpdateChannel.Stable)
     val channel: StateFlow<UpdateChannel> = _channel.asStateFlow()
 
@@ -122,7 +127,7 @@ class UpdatesSession(
         actionJob = scope.launch {
             mutex.withLock {
                 runCatching { performUpdate(target) }
-                    .onFailure { fail(it.message ?: "失败", target) }
+                    .onFailure { fail(it.message ?: t("android.common.failed"), target) }
             }
         }
     }
@@ -141,7 +146,7 @@ class UpdatesSession(
             mutex.withLock {
                 for (t in order) {
                     val ok = runCatching { performUpdate(t) }.getOrElse {
-                        fail(it.message ?: "失败", t)
+                        fail(it.message ?: t("android.common.failed"), t)
                         return@withLock
                     }
                     if (!ok) return@withLock
@@ -169,9 +174,9 @@ class UpdatesSession(
                 val cdn = _preferCdn.value
                 val r = runCatching { updates.check(status, ch, cdn) }
                     .onFailure {
-                        _actionError.value = it.message ?: "检查失败"
+                        _actionError.value = it.message ?: t("android.updates.check_failed")
                         _actionErrorTarget.value = null
-                        _snackbar.value = it.message ?: "检查失败"
+                        _snackbar.value = it.message ?: t("android.updates.check_failed")
                     }
                     .getOrNull()
                 if (r != null) {
@@ -199,13 +204,23 @@ class UpdatesSession(
                     target = UpdateTarget.App,
                     url = url,
                     fileName = "QSC-Battery.apk",
-                    downloadTitle = "下载 APP",
+                    downloadTitle = t("android.updates.download_app"),
                 ) { file ->
-                    _work.value = UpdateWork.Installing(UpdateTarget.App, "打开安装界面…")
-                    notifier.progress("安装 APP", "请完成系统安装", null)
+                    _work.value = UpdateWork.Installing(
+                        UpdateTarget.App,
+                        t("android.updates.opening_installer"),
+                    )
+                    notifier.progress(
+                        t("android.updates.install_app"),
+                        t("android.updates.complete_install"),
+                        null,
+                    )
                     modules.promptInstallApk(file)
-                    notifier.success("APP 安装", "已打开系统安装界面")
-                    _snackbar.value = "请完成系统安装后返回并刷新"
+                    notifier.success(
+                        t("android.updates.app_install"),
+                        t("android.updates.installer_opened"),
+                    )
+                    _snackbar.value = t("android.updates.complete_and_refresh")
                     // 安装器可能还要读文件：后台延迟静默删，不提示
                     scope.launch(Dispatchers.IO) {
                         delay(180_000L)
@@ -221,8 +236,15 @@ class UpdatesSession(
                 val (manifest, pages) = updates.channelDaemonUrls(_channel.value, preferCdn)
                 val impl = daemon.preferredImpl()
                 val remoteManifest = r.daemonRemote?.manifestUrl ?: manifest
-                _work.value = UpdateWork.Downloading(UpdateTarget.Daemon, null, "正在下载守护…")
-                notifier.start("安装守护", "正在下载…")
+                _work.value = UpdateWork.Downloading(
+                    UpdateTarget.Daemon,
+                    null,
+                    t("android.updates.downloading_daemon"),
+                )
+                notifier.start(
+                    t("android.updates.install_daemon"),
+                    t("android.common.downloading"),
+                )
                 val prep = runCatching {
                     updates.prepareChannelDaemonInstall(
                         manifestUrl = remoteManifest,
@@ -235,22 +257,32 @@ class UpdatesSession(
                             null
                         }
                         val label = if (f != null) {
-                            "下载守护 ${(f * 100).toInt()}%"
+                            t(
+                                "android.updates.daemon_download_progress",
+                                mapOf("percent" to (f * 100).toInt()),
+                            )
                         } else {
-                            "正在下载守护…"
+                            t("android.updates.downloading_daemon")
                         }
                         scope.launch(Dispatchers.Main.immediate) {
                             _work.value = UpdateWork.Downloading(UpdateTarget.Daemon, f, label)
                         }
-                        notifier.progress("安装守护", label, f)
+                        notifier.progress(t("android.updates.install_daemon"), label, f)
                     }
                 }.getOrElse {
-                    fail(it.message ?: "守护下载失败", UpdateTarget.Daemon)
+                    fail(it.message ?: t("android.updates.daemon_download_failed"), UpdateTarget.Daemon)
                     return false
                 }
                 try {
-                    _work.value = UpdateWork.Installing(UpdateTarget.Daemon, "正在安装守护…")
-                    notifier.progress("安装守护", "正在安装…", null)
+                    _work.value = UpdateWork.Installing(
+                        UpdateTarget.Daemon,
+                        t("android.updates.installing_daemon"),
+                    )
+                    notifier.progress(
+                        t("android.updates.install_daemon"),
+                        t("android.common.installing"),
+                        null,
+                    )
                     var msg = daemon.install(
                         impl = impl,
                         manifestUrl = prep.localManifest,
@@ -268,13 +300,16 @@ class UpdatesSession(
                         )
                     }
                     if (msg.contains("ok=1")) {
-                        notifier.success("守护已更新", "安装完成")
-                        _snackbar.value = "守护已更新"
+                        notifier.success(
+                            t("android.updates.daemon_updated"),
+                            t("android.updates.install_complete"),
+                        )
+                        _snackbar.value = t("android.updates.daemon_updated")
                         _work.value = UpdateWork.Idle
                         scheduleCheck(0L)
                         true
                     } else {
-                        fail(humanizeDaemonError(msg), UpdateTarget.Daemon)
+                        fail(humanizeDaemonError(msg, messages()), UpdateTarget.Daemon)
                         false
                     }
                 } finally {
@@ -295,7 +330,7 @@ class UpdatesSession(
         after: suspend (java.io.File) -> Unit,
     ) {
         _work.value = UpdateWork.Downloading(target, null, "$downloadTitle…")
-        notifier.start(downloadTitle, "准备中…")
+        notifier.start(downloadTitle, t("android.common.preparing"))
         val file = updates.downloadToCache(url, fileName) { read, total ->
             val f = if (total != null && total > 0L) {
                 (read.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
@@ -318,7 +353,7 @@ class UpdatesSession(
         _actionErrorTarget.value = target
         _snackbar.value = message
         _work.value = UpdateWork.Idle
-        notifier.failure("更新失败", message.take(80))
+        notifier.failure(t("android.updates.update_failed"), message.take(80))
     }
 
     companion object {
@@ -343,7 +378,7 @@ class UpdatesSession(
             return n
         }
 
-        fun humanizeDaemonError(raw: String): String {
+        fun humanizeDaemonError(raw: String, messages: I18nMessages): String {
             val code = Regex("""(?m)^error=(\S+)""")
                 .find(raw)
                 ?.groupValues
@@ -351,32 +386,32 @@ class UpdatesSession(
                 ?.trim()
                 .orEmpty()
             return when (code) {
-                "unsupported_arch" -> "本机架构没有可用的守护文件"
+                "unsupported_arch" -> messages.t("android.updates.daemon_error.unsupported_arch")
 
-                "manifest_download_failed" -> "取不到守护清单，请检查网络后重试"
+                "manifest_download_failed" -> messages.t("android.updates.daemon_error.manifest_download")
 
-                "manifest_invalid_version" -> "远端版本号格式无效，请换通道或稍后重试"
+                "manifest_invalid_version" -> messages.t("android.updates.daemon_error.invalid_version")
 
-                "manifest_no_entry" -> "清单里没有本机架构的文件"
+                "manifest_no_entry" -> messages.t("android.updates.daemon_error.no_entry")
 
-                "download_failed" -> "守护下载失败，请检查网络后重试"
+                "download_failed" -> messages.t("android.updates.daemon_error.download")
 
-                "no_sha256_tool" -> "系统缺少校验工具，已放弃安装"
+                "no_sha256_tool" -> messages.t("android.updates.daemon_error.no_sha")
 
-                "sha256_mismatch" -> "文件校验失败，已丢弃"
+                "sha256_mismatch" -> messages.t("android.updates.daemon_error.sha_mismatch")
 
-                "probe_failed" -> "已下载但本机自检未通过，已回滚"
+                "probe_failed" -> messages.t("android.updates.daemon_error.probe_failed")
 
-                "bad_impl" -> "参数错误"
+                "bad_impl" -> messages.t("android.updates.daemon_error.bad_impl")
 
                 else -> if (code.isNotBlank()) {
-                    "守护安装失败（$code）"
+                    messages.t("android.updates.daemon_error.code", mapOf("code" to code))
                 } else {
                     raw.lineSequence()
                         .map { it.trim() }
                         .firstOrNull { it.isNotBlank() && !it.startsWith("ok=") }
                         ?.take(120)
-                        ?: "守护安装失败"
+                        ?: messages.t("android.updates.daemon_error.generic")
                 }
             }
         }

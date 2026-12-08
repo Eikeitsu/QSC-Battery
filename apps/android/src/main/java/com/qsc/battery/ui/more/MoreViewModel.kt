@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 
 data class MoreUiState(
     val permHint: String = "",
+    val rootOk: Boolean = false,
+    val modulePresent: Boolean = false,
     val xpStatus: XpRuntime.Status? = null,
     val debugOn: Boolean = false,
     val exporting: Boolean = false,
@@ -36,25 +38,33 @@ class MoreViewModel(
     private val checker = PermissionChecker(container.appContext)
     private val _ui = MutableStateFlow(MoreUiState())
     val ui: StateFlow<MoreUiState> = _ui.asStateFlow()
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        container.localeRepository.messages.value.t(key, replacements)
 
     fun refreshMeta() {
         viewModelScope.launch {
             val st = container.statusRepository.load()
             val snap = checker.snapshot(st.modulePresent, container.root)
-            val xp = XpRuntime.probe(container.appContext, container.root)
+            val xp = XpRuntime.probe(
+                container.appContext,
+                container.root,
+                container.localeRepository.messages.value,
+            )
             val debugOn = container.root.exists(ModulePaths.DEBUG_ON)
             val consent = container.deviceReportRepository.isConsented()
             val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
             val hint = buildString {
                 append(if (snap.root == PermStatus.Ok) "Root ✓  " else "Root ✗  ")
-                append(if (snap.modulePresent) "模块 ✓  " else "模块 ✗  ")
-                append(if (snap.notifications == PermStatus.Ok) "通知 ✓  " else "通知 ✗  ")
+                append(if (snap.modulePresent) t("android.more.status.module_ok") else t("android.more.status.module_missing"))
+                append("  ")
+                append(if (snap.notifications == PermStatus.Ok) t("android.more.status.notifications_ok") else t("android.more.status.notifications_missing"))
+                append("  ")
                 append(
                     when (xp.level) {
                         XpRuntime.Level.Active -> "XP ✓"
-                        XpRuntime.Level.Enabled -> "XP 已启用"
-                        XpRuntime.Level.Framework -> "XP 未启用"
-                        XpRuntime.Level.ManagerOnly -> "XP 管理器 ○"
+                        XpRuntime.Level.Enabled -> t("android.more.status.xp_enabled")
+                        XpRuntime.Level.Framework -> t("android.more.status.xp_disabled")
+                        XpRuntime.Level.ManagerOnly -> t("android.more.status.xp_manager")
                         else -> "XP ✗"
                     },
                 )
@@ -62,6 +72,8 @@ class MoreViewModel(
             _ui.update {
                 it.copy(
                     permHint = hint,
+                    rootOk = snap.root == PermStatus.Ok,
+                    modulePresent = snap.modulePresent,
                     xpStatus = xp,
                     debugOn = debugOn,
                     reportConsent = consent,
@@ -88,10 +100,10 @@ class MoreViewModel(
             val ok = container.deviceReportRepository.applyRecommendedPreset(rec)
             if (ok) {
                 _ui.update { it.copy(recommended = null) }
-                onResult("已写入推荐节点，请用 Action 测开关确认能停充")
+                onResult(t("android.more.recommend_applied"))
                 refreshMeta()
             } else {
-                onResult("写入推荐节点失败")
+                onResult(t("android.more.recommend_failed"))
             }
         }
     }
@@ -104,9 +116,12 @@ class MoreViewModel(
             val ok = container.deviceReportRepository.setConsent(on)
             if (ok) {
                 _ui.update { it.copy(reportConsent = on) }
-                onResult(true, if (on) "已同意上报机型资料" else "已关闭自动上报")
+                onResult(
+                    true,
+                    if (on) t("android.more.consent_enabled") else t("android.more.consent_disabled"),
+                )
             } else {
-                onResult(false, "无法写入同意标记")
+                onResult(false, t("android.more.consent_write_failed"))
             }
         }
     }
@@ -124,7 +139,7 @@ class MoreViewModel(
             }
             result.fold(
                 onSuccess = { onResult(it) },
-                onFailure = { onResult(it.message ?: "提交失败") },
+                onFailure = { onResult(it.message ?: t("android.more.submit_failed")) },
             )
         }
     }
@@ -151,10 +166,26 @@ class MoreViewModel(
             result.fold(
                 onSuccess = { file ->
                     runCatching { container.logRepository.shareExportedLogs(file) }
-                        .onSuccess { onResult("已打开分享：${file.name}") }
-                        .onFailure { onResult("分享失败：${it.message ?: "未知错误"}") }
+                        .onSuccess {
+                            onResult(t("android.more.share_opened", mapOf("name" to file.name)))
+                        }
+                        .onFailure {
+                            onResult(
+                                t(
+                                    "android.more.share_failed",
+                                    mapOf("error" to (it.message ?: t("android.common.unknown_error"))),
+                                ),
+                            )
+                        }
                 },
-                onFailure = { onResult("导出失败：${it.message ?: "未知错误"}") },
+                onFailure = {
+                    onResult(
+                        t(
+                            "android.more.export_failed",
+                            mapOf("error" to (it.message ?: t("android.common.unknown_error"))),
+                        ),
+                    )
+                },
             )
         }
     }

@@ -1,25 +1,28 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { useAppStore } from "@/stores";
 
 const store = useAppStore();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <section class="md3-tonal md3-info">
     <div class="md3-info__item">
-      <div class="md3-info__k">充电状态</div>
+      <div class="md3-info__k">{{ t("webui.home.metric.charge_status") }}</div>
       <div class="md3-info__v">{{ store.status.chargeLabel }}</div>
     </div>
     <div class="md3-info__item">
-      <div class="md3-info__k">电压</div>
+      <div class="md3-info__k">{{ t("webui.home.metric.voltage") }}</div>
       <div class="md3-info__v">{{ store.status.voltage }} V</div>
     </div>
     <div class="md3-info__item">
-      <div class="md3-info__k">电流</div>
+      <div class="md3-info__k">{{ t("webui.home.metric.current") }}</div>
       <div class="md3-info__v">{{ store.status.currentMa }} mA</div>
     </div>
     <div class="md3-info__item">
-      <div class="md3-info__k">版本</div>
+      <div class="md3-info__k">{{ t("webui.home.metric.version") }}</div>
       <div class="md3-info__v">{{ store.status.version }}</div>
     </div>
   </section>

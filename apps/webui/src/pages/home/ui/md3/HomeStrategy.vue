@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { useStrategyRows } from "@/composables";
 
 defineEmits<{
@@ -6,13 +7,15 @@ defineEmits<{
 }>();
 
 const rows = useStrategyRows();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <section class="md3-tonal md3-strategy" @click="$emit('openConfig')">
     <div class="md3-strategy__head">
-      <span class="md3-strategy__title">当前策略</span>
-      <span class="md3-strategy__go">调整</span>
+      <span class="md3-strategy__title">{{ t("webui.home.strategy.title") }}</span>
+      <span class="md3-strategy__go">{{ t("webui.home.strategy.adjust") }}</span>
     </div>
     <div class="md3-list">
       <div v-for="row in rows" :key="row.id" class="md3-list__row">

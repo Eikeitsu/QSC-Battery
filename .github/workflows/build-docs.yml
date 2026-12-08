@@ -5,16 +5,20 @@ on:
     branches: [main, master]
     paths:
       - "docs/**"
+      - "i18n/**"
       - "package.json"
       - "package-lock.json"
+      - "tooling/scripts/sync-i18n-public.mjs"
       - ".github/actions/setup-node-npm/**"
       - ".github/workflows/build-docs.yml"
   pull_request:
     branches: [main, master]
     paths:
       - "docs/**"
+      - "i18n/**"
       - "package.json"
       - "package-lock.json"
+      - "tooling/scripts/sync-i18n-public.mjs"
       - ".github/actions/setup-node-npm/**"
       - ".github/workflows/build-docs.yml"
   workflow_dispatch:
@@ -35,6 +39,8 @@ jobs:
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-node-npm
+
+      - run: npm run sync:i18n
 
       - run: npm run build:docs
         env:

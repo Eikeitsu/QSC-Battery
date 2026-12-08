@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { APP, ThemePack } from "@/shared";
+import { useI18n } from "@/shared/i18n";
 import { useAppStore, useTheme } from "@/stores";
 
 defineProps<{
@@ -11,6 +12,7 @@ defineEmits<{
   back: [];
 }>();
 
+const { t } = useI18n();
 const store = useAppStore();
 const theme = useTheme();
 const base = import.meta.env.BASE_URL;
@@ -26,7 +28,7 @@ const base = import.meta.env.BASE_URL;
       v-if="subPage"
       type="button"
       class="back"
-      aria-label="返回"
+      :aria-label="t('webui.common.back')"
       @click="$emit('back')"
     >
       <svg class="back-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -41,7 +43,9 @@ const base = import.meta.env.BASE_URL;
       </svg>
     </button>
     <div class="md3-top">
-      <p v-if="!subPage" class="md3-eyebrow">{{ store.deviceName || "本机" }}</p>
+      <p v-if="!subPage" class="md3-eyebrow">
+        {{ store.deviceName || t("webui.common.this_device") }}
+      </p>
       <h1>{{ subPage ? pageTitle || APP.name : APP.name }}</h1>
     </div>
   </header>
@@ -55,7 +59,7 @@ const base = import.meta.env.BASE_URL;
       v-if="subPage"
       type="button"
       class="back"
-      aria-label="返回"
+      :aria-label="t('webui.common.back')"
       @click="$emit('back')"
     >
       <svg class="back-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -80,7 +84,7 @@ const base = import.meta.env.BASE_URL;
       v-if="subPage"
       type="button"
       class="back"
-      aria-label="返回"
+      :aria-label="t('webui.common.back')"
       @click="$emit('back')"
     >
       <svg class="back-ico" viewBox="0 0 24 24" aria-hidden="true">

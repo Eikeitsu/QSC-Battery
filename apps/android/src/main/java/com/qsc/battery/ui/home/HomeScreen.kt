@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
@@ -30,7 +31,6 @@ import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.design.charge.ChargeTopBar
-import com.qsc.battery.ui.design.charge.batteryStatusLabel
 import com.qsc.battery.ui.design.charge.isActivelyCharging
 import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.util.LifecycleResumePollEffect
@@ -57,17 +57,35 @@ fun HomeScreen(
     val levelRaw = status.snapshot.level
     val levelPct = levelRaw.toFloatOrNull()?.div(100f)
     val levelText = if (levelRaw.isBlank()) "--%" else "$levelRaw%"
-    val chargeLabel = batteryStatusLabel(
-        status.snapshot.status,
-        powered = status.snapshot.powered,
-        stopped = status.chargingStopped,
-    )
+    val connectedLabel = t("android.home.power_connected")
+    val rawStatus = status.snapshot.status.trim().lowercase()
+    val chargeLabel = when {
+        status.chargingStopped -> t("android.home.status.stopped")
+        rawStatus in listOf("charging", "2") ->
+            t(if (status.snapshot.powered) "android.home.status.charging" else "android.home.status.not_charging")
+        rawStatus in listOf("full", "5") ->
+            t(if (status.snapshot.powered) "android.home.status.full" else "android.home.status.not_charging")
+        rawStatus in listOf("discharging", "3") ->
+            t("android.home.status.not_charging")
+        rawStatus in listOf("not charging", "not_charging", "4") ->
+            t(if (status.snapshot.powered) "android.home.status.powering" else "android.home.status.not_charging")
+        rawStatus in listOf("unknown", "1", "") ->
+            t(if (status.snapshot.powered) "android.home.power_connected" else "android.home.status.unknown")
+        status.snapshot.powered -> status.snapshot.status.ifBlank { connectedLabel }
+        else -> t("android.home.status.not_charging")
+    }
+    val powerLabel = if (status.snapshot.powered) connectedLabel else t("android.home.power_disconnected")
+    val stoppedLabel = t("android.home.status.stopped")
+    val moduleReadyLabel = t("android.home.module_ready")
     val statusLine = buildString {
-        append(if (status.snapshot.powered) "已插电" else "未插电")
+        append(powerLabel)
         append(" · ")
         append(chargeLabel)
         // 真拔线后 power_switch 可能仍短暂残留；未插电时不追加「停充中」，避免像还插着
-        if (status.chargingStopped && status.snapshot.powered) append(" · 停充中")
+        if (status.chargingStopped && status.snapshot.powered) {
+            append(" · ")
+            append(stoppedLabel)
+        }
     }
     val charging = isActivelyCharging(
         status.snapshot.status,
@@ -79,11 +97,11 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             ChargeTopBar(
-                title = "充电控制",
-                subtitle = "状态一目了然",
+                title = t("app.name"),
+                subtitle = t("android.home.subtitle"),
                 actions = {
                     Text(
-                        text = "刷新",
+                        text = t("android.home.refresh"),
                         style = ChargeTheme.typography.label,
                         color = ChargeTheme.colors.accent,
                         fontWeight = FontWeight.SemiBold,
@@ -103,15 +121,15 @@ fun HomeScreen(
                 !ui.bootstrapped -> ChargeMetricSkeleton()
 
                 ui.rootSettled && !status.rootOk -> {
-                    ChargeBanner("需要 Root 才能读写模块配置；主题与更新仍可用。", BannerTone.Warn)
+                    ChargeBanner(t("android.home.root_required"), BannerTone.Warn)
                 }
 
                 ui.rootSettled && !status.modulePresent -> {
-                    ChargeBanner("未检测到 Magisk 模块。可在「我的 → 更新」下载安装。", BannerTone.Info)
-                    ChargeSection(title = "下一步") {
+                    ChargeBanner(t("android.home.module_missing"), BannerTone.Info)
+                    ChargeSection(title = t("android.home.next_step")) {
                         ChargeListRow(
-                            title = "安装充电控制模块",
-                            summary = "安装后即可在此启停与查看电池",
+                            title = t("android.home.install_module"),
+                            summary = t("android.home.install_module_summary"),
                             onClick = onOpenStrategy,
                         )
                     }
@@ -122,7 +140,7 @@ fun HomeScreen(
                         levelText = levelText,
                         percent = levelPct,
                         statusLine = statusLine,
-                        subtitle = status.version.ifBlank { "模块已就绪" },
+                        subtitle = status.version.ifBlank { moduleReadyLabel },
                         charging = charging,
                         currentUa = status.current,
                         anim = theme.chargeAnim,
@@ -137,8 +155,14 @@ fun HomeScreen(
 
                     ChargeSection {
                         ChargeToggleRow(
-                            title = "充电控制",
-                            summary = if (status.moduleOff) "已关闭" else "模块运行中",
+                            title = t("app.name"),
+                            summary = t(
+                                if (status.moduleOff) {
+                                    "android.home.control_off"
+                                } else {
+                                    "android.home.control_running"
+                                },
+                            ),
                             checked = !status.moduleOff,
                             onCheckedChange = { enabled -> vm.setModuleEnabled(enabled) },
                         )
@@ -146,24 +170,24 @@ fun HomeScreen(
 
                     ChargeMetricRow(
                         listOf(
-                            "温度" to formatTemp(status.snapshot.temp),
-                            "电流" to formatUa(status.current),
-                            "电压" to formatUv(status.voltage),
+                            t("android.home.temperature") to formatTemp(status.snapshot.temp),
+                            t("android.home.current") to formatUa(status.current),
+                            t("android.home.voltage") to formatUv(status.voltage),
                         ),
                     )
 
-                    ChargeSection(title = "常用策略") {
+                    ChargeSection(title = t("android.home.common_strategies")) {
                         ChargeListRow(
-                            title = "停充 / 恢复",
+                            title = t("android.home.stop_resume"),
                             value = "${conf["power_stop"] ?: "--"}% → ${conf["power_start"] ?: "--"}%",
                             onClick = onOpenStrategy,
                         )
                         ChargeListRow(
-                            title = "温度停充",
+                            title = t("android.home.temperature_stop"),
                             summary = if (conf["temperature_switch"] == "1") {
                                 "${conf["temperature_switch_stop"] ?: "--"}°C / ${conf["temperature_switch_start"] ?: "--"}°C"
                             } else {
-                                "未启用"
+                                t("android.home.not_enabled")
                             },
                             onClick = onOpenStrategy,
                         )

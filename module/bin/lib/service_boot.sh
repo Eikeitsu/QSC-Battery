@@ -11,8 +11,9 @@ if [ -f "$LIBDIR/hot_update.sh" ]; then
 		if [ -f /data/adb/modules_update/QSC_Battery/module.prop ]; then
 			touch "$MODDIR/update" 2>/dev/null
 		fi
-		qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
-			"外部恢复目录迁移失败，已保留旧副本"
+		qsc_write_module_description "$(qsc_t status.hot_update_fallback_major)" \
+			"$(qsc_t status.hot_update_fallback_inner)" \
+			"$(qsc_t status.outer.hot_update_migration_failed)"
 	fi
 fi
 
@@ -109,7 +110,8 @@ rmdir /data/adb/qsc/hot_update/lock 2>/dev/null
 
 until [ -f "$BINDIR/qsc_switch.sh" ]; do
 	qsc_log_once no_core error "核心脚本 qsc_switch.sh 丢失，请重新安装模块"
-	qsc_write_module_description "⚠️异常" "核心脚本丢失" "请重新安装模块并重启"
+	qsc_write_module_description "$(qsc_t status.title.error)" \
+		"$(qsc_t status.inner.core_missing)" "$(qsc_t status.outer.reinstall)"
 	sleep 5
 done
 
@@ -685,12 +687,14 @@ type qsc_hot_clear_false_fallback >/dev/null 2>&1 &&
 	qsc_hot_clear_false_fallback || true
 
 if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
-	qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
-		"服务接管未确认，已保留标准更新流程"
+	qsc_write_module_description "$(qsc_t status.hot_update_fallback_major)" \
+		"$(qsc_t status.hot_update_fallback_inner)" \
+		"$(qsc_t status.hot_update_fallback_outer)"
 elif [ -f "$DATADIR/hot_update_at" ]; then
 	if qsc_description_enabled 2>/dev/null; then
-		qsc_write_module_description "♻️更新中" "服务已重启" \
-			"本次更新无需重启；正在读取实时充电状态"
+		qsc_write_module_description "$(qsc_t status.hot_update_progress_major)" \
+			"$(qsc_t status.hot_update_progress_inner)" \
+			"$(qsc_t status.hot_update_progress_outer)"
 	fi
 	# 补发 viewer enter，避免热更新空窗里 XP 边沿过期导致简介永不勤刷
 	_hu_now="$(date +%s 2>/dev/null || echo 0)"
@@ -713,7 +717,8 @@ elif [ -f "$DATADIR/hot_update_at" ]; then
 		QSC_PS_DESC_FORCE=0
 	fi
 elif qsc_description_enabled 2>/dev/null; then
-	qsc_write_module_description "🔎启动中" "服务已拉起" "$DESC_INTRO"
+	qsc_write_module_description "$(qsc_t status.title.starting)" \
+		"$(qsc_t status.inner.service_started)" "$DESC_INTRO"
 else
 	type qsc_description_restore_static >/dev/null 2>&1 &&
 		qsc_description_restore_static

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { computed, onMounted, ref } from "vue";
 import { showConfirmDialog, showToast, showSuccessToast } from "vant";
 import SectionHead from "@/shared/ui/SectionHead.vue";
@@ -24,6 +25,8 @@ import {
 import { loadDeviceProfileExport } from "@/shared/api/deviceProfile";
 import { LINKS } from "@/shared/config/links";
 
+const { t } = useI18n();
+
 interface CommunitySharePayload {
   v: 1;
   model?: string;
@@ -33,8 +36,10 @@ interface CommunitySharePayload {
 const store = useAppStore();
 
 const shareText = ref("");
-const sharePlaceholder =
-  '示例：{"v":1,"model":"Xiaomi","device_profile":{"preferred_switch":"...","preferred_start":"1","preferred_stop":"0","reassert":"1"}}';
+const sharePlaceholder = t("webui.more.community.share_placeholder", {
+  example:
+    '{"v":1,"model":"Xiaomi","device_profile":{"preferred_switch":"...","preferred_start":"1","preferred_stop":"0","reassert":"1"}}',
+});
 const parsedShare = ref<CommunitySharePayload | null>(null);
 const parseError = ref<string | null>(null);
 const shareLoading = ref(false);
@@ -52,8 +57,8 @@ const anyReportBusy = computed(() => adaptBusy.value || reportBusy.value);
 
 const adaptSummary = computed(() =>
   preferredPath.value
-    ? `已测出 preferred；缺诊断会先单独补跑再上传。同机型已有 Issue 则追加\n${preferredPath.value}`
-    : "无 preferred：须有诊断（缺则先单独补跑再上传）；建议插电测开关（不强求）",
+    ? t("webui.more.community.adapt_with_preferred", { path: preferredPath.value })
+    : t("webui.more.community.adapt_without_preferred"),
 );
 
 function extractModelFromDeviceName(deviceName: string): string {
@@ -85,12 +90,15 @@ const matchingLocal = computed(() =>
 const repoStatusLabel = computed(() => {
   const m = repoMeta.value;
   if (!repoPresets.value.length) {
-    return "尚未从仓库同步（当前显示模块内兜底）";
+    return t("webui.more.community.repo_not_synced");
   }
   const when = m.fetched_at
     ? m.fetched_at.replace("T", " ").slice(0, 19)
-    : m.updated_at || "未知";
-  return `已缓存 ${repoPresets.value.length} 条 · 同步于 ${when}`;
+    : m.updated_at || t("webui.more.community.unknown_time");
+  return t("webui.more.community.repo_cached", {
+    count: repoPresets.value.length,
+    when,
+  });
 });
 
 function reloadPresetCaches() {
@@ -119,7 +127,9 @@ async function loadCurrentShareText(): Promise<void> {
     shareText.value = JSON.stringify(payload, null, 2);
     parsedShare.value = payload;
   } catch (e: unknown) {
-    parseError.value = String((e as Error)?.message || e || "读取失败");
+    parseError.value = String(
+      (e as Error)?.message || e || t("webui.more.community.read_failed"),
+    );
   } finally {
     shareLoading.value = false;
   }
@@ -128,14 +138,14 @@ async function loadCurrentShareText(): Promise<void> {
 async function onCopy(): Promise<void> {
   const text = String(shareText.value || "");
   if (!text.trim()) {
-    showToast("没有可复制的分享文本");
+    showToast(t("webui.more.community.no_share_text"));
     return;
   }
   try {
     await navigator.clipboard.writeText(text);
-    showSuccessToast("已复制");
+    showSuccessToast(t("webui.more.community.copied"));
   } catch {
-    showToast("复制失败：请手动长按文本复制");
+    showToast(t("webui.more.community.copy_failed"));
   }
 }
 
@@ -175,9 +185,8 @@ async function warnIfPolicyPreferred(preferred: string): Promise<boolean> {
   if (!preferred || !looksLikePolicySwitch(preferred)) return true;
   try {
     await showConfirmDialog({
-      title: "策略类节点警告",
-      message:
-        "该路径可能是策略/温控节点（如 night_charging），易与系统互抢导致充电反复启停。确认仍要保存为 preferred？",
+      title: t("webui.more.community.policy_title"),
+      message: t("webui.more.community.policy_message"),
     });
     return true;
   } catch {
@@ -188,7 +197,7 @@ async function warnIfPolicyPreferred(preferred: string): Promise<boolean> {
 async function onParseAndApply(): Promise<void> {
   const payload = parseShareText(shareText.value);
   if (!payload?.device_profile) {
-    showToast("分享文本解析失败（需要包含 device_profile）");
+    showToast(t("webui.more.community.parse_failed"));
     parsedShare.value = null;
     return;
   }
@@ -200,12 +209,12 @@ async function onParseAndApply(): Promise<void> {
   try {
     const ok = await api.applyDeviceProfileExport(payload.device_profile);
     if (!ok) {
-      showToast("应用失败");
+      showToast(t("webui.common.apply_failed"));
       return;
     }
     parsedShare.value = payload;
     await store.refreshStatus(true);
-    showSuccessToast("已应用分享节点");
+    showSuccessToast(t("webui.more.community.applied_share"));
   } finally {
     shareLoading.value = false;
   }
@@ -219,11 +228,11 @@ async function onApplyPreset(preset: DevicePreset) {
   try {
     const ok = await api.applyDeviceProfileExport(preset.profile);
     if (!ok) {
-      showToast("应用预制档失败");
+      showToast(t("webui.more.community.apply_preset_failed"));
       return;
     }
     await store.refreshStatus(true);
-    showSuccessToast(`已应用：${preset.name}`);
+    showSuccessToast(t("webui.more.community.applied_preset", { name: preset.name }));
   } finally {
     shareLoading.value = false;
   }
@@ -237,21 +246,23 @@ function buildLocalPresetFromParsedShare(
 
   const model =
     String(payload.model || modelMatchDraft.value || "Android").trim() || "Android";
-  const name = String(presetNameDraft.value || "").trim() || `本机预制 · ${model}`;
+  const name =
+    String(presetNameDraft.value || "").trim() ||
+    t("webui.more.community.local_preset_name", { model });
   return {
     id: `local_${Date.now()}`,
     name,
     matches: [model],
     profile,
     source: "local",
-    note: "由社区分享文本保存",
+    note: t("webui.more.community.note_from_share"),
   };
 }
 
 async function onSaveAsLocalPreset() {
   const payload = parsedShare.value || parseShareText(shareText.value);
   if (!payload?.device_profile) {
-    showToast("请先填入有效分享文本（含 device_profile）");
+    showToast(t("webui.more.community.enter_valid_share"));
     return;
   }
   parsedShare.value = payload;
@@ -260,20 +271,20 @@ async function onSaveAsLocalPreset() {
 
   const preset = buildLocalPresetFromParsedShare(payload);
   if (!preset) {
-    showToast("无法保存预制档");
+    showToast(t("webui.more.community.save_preset_failed"));
     return;
   }
   const next = [...localPresets.value, preset];
   saveLocalDevicePresets(next);
   localPresets.value = next;
-  showSuccessToast("已保存到本机预制档");
+  showSuccessToast(t("webui.more.community.saved_local"));
 }
 
 async function onRemoveLocalPreset(preset: DevicePreset) {
   try {
     await showConfirmDialog({
-      title: "删除本机预制档",
-      message: `确认删除「${preset.name}」？`,
+      title: t("webui.more.community.delete_local_title"),
+      message: t("webui.more.community.delete_local_message", { name: preset.name }),
     });
   } catch {
     return;
@@ -281,7 +292,7 @@ async function onRemoveLocalPreset(preset: DevicePreset) {
   const next = localPresets.value.filter((p) => p.id !== preset.id);
   saveLocalDevicePresets(next);
   localPresets.value = next;
-  showSuccessToast("已删除");
+  showSuccessToast(t("webui.common.deleted"));
 }
 
 async function onUpdateFromRepo() {
@@ -289,18 +300,20 @@ async function onUpdateFromRepo() {
   try {
     const r = await updateRepoPresetsFromRemote();
     reloadPresetCaches();
-    showSuccessToast(`已同步仓库 ${r.count} 条`);
+    showSuccessToast(t("webui.more.community.synced_count", { count: r.count }));
   } catch (e: unknown) {
-    showToast(String((e as Error)?.message || e || "同步失败"));
+    showToast(
+      String((e as Error)?.message || e || t("webui.more.community.sync_failed")),
+    );
   } finally {
     repoUpdating.value = false;
   }
 }
 
 function sourceLabel(p: DevicePreset): string {
-  if (p.source === "local") return "本机";
-  if (p.source === "repo") return "仓库缓存";
-  return "内置兜底";
+  if (p.source === "local") return t("webui.more.community.source_local");
+  if (p.source === "repo") return t("webui.more.community.source_repo");
+  return t("webui.more.community.source_builtin");
 }
 
 async function refreshReportConsent() {
@@ -315,21 +328,22 @@ async function refreshPreferred() {
 async function onToggleReportConsent(on: boolean) {
   const ok = await setDeviceReportConsent(on);
   if (!ok) {
-    showToast("无法写入同意标记");
+    showToast(t("webui.more.community.consent_write_failed"));
     await refreshReportConsent();
     return;
   }
   reportConsent.value = on;
-  showSuccessToast(on ? "已同意上报机型资料" : "已关闭自动上报");
+  showSuccessToast(
+    on ? t("webui.more.community.consent_on") : t("webui.more.community.consent_off"),
+  );
 }
 
 async function onFeedbackBug() {
   try {
     await showConfirmDialog({
-      title: "反馈缺陷",
-      message:
-        "将打开 GitHub「缺陷报告」模板，填写机型、版本与复现步骤。\n\n若与停充/插拔有关，建议先在「排障」导出日志，开 Issue 时作为附件或网盘链接附上。",
-      confirmButtonText: "打开 GitHub",
+      title: t("webui.more.community.feedback_title"),
+      message: t("webui.more.community.feedback_message"),
+      confirmButtonText: t("webui.more.community.open_github"),
     });
   } catch {
     return;
@@ -337,7 +351,9 @@ async function onFeedbackBug() {
   try {
     await api.openUrl(LINKS.bugReport);
   } catch (e: unknown) {
-    showToast(String((e as Error)?.message || e || "无法打开链接"));
+    showToast(
+      String((e as Error)?.message || e || t("webui.more.community.open_failed")),
+    );
   }
 }
 
@@ -347,16 +363,17 @@ async function onSubmitReport(kind: "device-report" | "device-adapt") {
     try {
       if (preferredPath.value) {
         await showConfirmDialog({
-          title: "提交本机适配？",
-          message: `将把机型身份、preferred、诊断（及已有测开关日志）发到 GitHub。\n缺诊断时会先单独跑诊断再上传（与网络超时分开）。\n同机型已有 Issue 会追加评论，不重复开单。\n\npreferred：\n${preferredPath.value}`,
-          confirmButtonText: "提交",
+          title: t("webui.more.community.adapt_confirm_title"),
+          message: t("webui.more.community.adapt_confirm_message", {
+            path: preferredPath.value,
+          }),
+          confirmButtonText: t("webui.more.community.submit"),
         });
       } else {
         await showConfirmDialog({
-          title: "提交求助适配？",
-          message:
-            "本机尚未写出 preferred。点「仍要提交」后若无诊断会先自动跑诊断再上传，并开「需人工」Issue。\n建议插电后 Action 音量下→下测开关（写出 preferred 更准，不强求）。\n同机型已有 Issue 会追加评论。",
-          confirmButtonText: "仍要提交",
+          title: t("webui.more.community.help_confirm_title"),
+          message: t("webui.more.community.help_confirm_message"),
+          confirmButtonText: t("webui.more.community.submit_anyway"),
         });
       }
     } catch {
@@ -366,9 +383,8 @@ async function onSubmitReport(kind: "device-report" | "device-adapt") {
   if (kind === "device-report" && !reportConsent.value) {
     try {
       await showConfirmDialog({
-        title: "帮助完善机型资料库",
-        message:
-          "仅上传型号/代号/系统与充电节点摘要，不含账号。同意后可自动在安装或更新后上报一次。",
+        title: t("webui.more.community.help_database_title"),
+        message: t("webui.more.community.help_database_message"),
       });
     } catch {
       return;
@@ -397,11 +413,15 @@ onMounted(async () => {
 
 <template>
   <SectionHead
-    title="机型资料库"
-    hint="适配 / 上报走机器人；缺陷请开 GitHub Issue。测开关建议做、不强求。"
+    :title="t('webui.more.community.database_title')"
+    :hint="t('webui.more.community.database_hint')"
   />
   <ThemedCard>
-    <van-cell center title="同意上报机型资料" label="安装/更新与停充正常时可自动上报摘要">
+    <van-cell
+      center
+      :title="t('webui.more.community.consent')"
+      :label="t('webui.more.community.consent_hint')"
+    >
       <template #right-icon>
         <van-switch
           :model-value="reportConsent"
@@ -410,7 +430,10 @@ onMounted(async () => {
         />
       </template>
     </van-cell>
-    <van-cell title="提交本机适配" :label="adaptSummary" />
+    <van-cell
+      :title="t('webui.more.community.submit_adaptation')"
+      :label="adaptSummary"
+    />
     <div class="actions">
       <van-button
         size="small"
@@ -421,7 +444,13 @@ onMounted(async () => {
         :disabled="anyReportBusy && !adaptBusy"
         @click="onSubmitReport('device-adapt')"
       >
-        {{ adaptBusy ? "提交适配中…" : preferredPath ? "提交本机适配" : "提交求助适配" }}
+        {{
+          adaptBusy
+            ? t("webui.more.community.submitting_adapt")
+            : preferredPath
+              ? t("webui.more.community.submit_adaptation")
+              : t("webui.more.community.submit_help")
+        }}
       </van-button>
       <van-button
         size="small"
@@ -431,25 +460,29 @@ onMounted(async () => {
         :disabled="anyReportBusy && !reportBusy"
         @click="onSubmitReport('device-report')"
       >
-        {{ reportBusy ? "上报资料中…" : "上报本机资料" }}
+        {{
+          reportBusy
+            ? t("webui.more.community.reporting")
+            : t("webui.more.community.report_device")
+        }}
       </van-button>
     </div>
     <van-cell
-      title="反馈缺陷"
-      label="停充失败、假拔线、崩溃等 → 打开 GitHub 缺陷模板（建议先导出日志）"
+      :title="t('webui.more.community.feedback')"
+      :label="t('webui.more.community.feedback_hint')"
       is-link
       @click="onFeedbackBug"
     />
   </ThemedCard>
 
   <SectionHead
-    title="机型节点分享"
-    hint="复制/粘贴 preferred · MCA 档案；可保存为本机预制档"
+    :title="t('webui.more.community.share_title')"
+    :hint="t('webui.more.community.share_hint')"
   />
   <ThemedCard>
     <van-cell
-      title="生成当前机型分享文本"
-      label="含 device_profile（preferred / MCA）"
+      :title="t('webui.more.community.generate')"
+      :label="t('webui.more.community.generate_hint')"
       is-link
       @click="loadCurrentShareText"
     />
@@ -474,7 +507,7 @@ onMounted(async () => {
         :loading="shareLoading"
         @click="onCopy"
       >
-        复制分享文本
+        {{ t("webui.more.community.copy") }}
       </van-button>
       <van-button
         size="small"
@@ -483,20 +516,20 @@ onMounted(async () => {
         :loading="shareLoading"
         @click="onParseAndApply"
       >
-        解析并应用
+        {{ t("webui.more.community.parse_apply") }}
       </van-button>
     </div>
     <van-field
       v-model="presetNameDraft"
-      label="本机名称"
-      placeholder="如：小米共享 · 稳定停充"
+      :label="t('webui.more.community.local_name')"
+      :placeholder="t('webui.more.community.local_name_hint')"
       input-align="right"
       :disabled="shareLoading"
     />
     <van-field
       :model-value="modelMatchDraft"
-      label="机型匹配"
-      placeholder="来自分享文本 model"
+      :label="t('webui.more.community.model_match')"
+      :placeholder="t('webui.more.community.model_match_hint')"
       input-align="right"
       disabled
     />
@@ -509,18 +542,18 @@ onMounted(async () => {
         :disabled="shareLoading"
         @click="onSaveAsLocalPreset"
       >
-        保存到本机预制档
+        {{ t("webui.more.community.save_local") }}
       </van-button>
     </div>
   </ThemedCard>
 
   <SectionHead
-    title="仓库预制档"
-    hint="仓库 JSON 与 Worker GET /v1/preset 均可；隐私仍默认同意上报、可自行关闭"
+    :title="t('webui.more.community.repo_title')"
+    :hint="t('webui.more.community.repo_hint')"
   />
   <ThemedCard>
     <van-cell
-      title="从仓库更新到本地缓存"
+      :title="t('webui.more.community.repo_update')"
       :label="repoStatusLabel"
       is-link
       :disabled="repoUpdating"
@@ -528,8 +561,8 @@ onMounted(async () => {
     />
     <van-cell
       v-if="matchingRepo.length === 0"
-      title="暂无匹配仓库预制档"
-      :label="`当前机型：${modelMatchDraft}`"
+      :title="t('webui.more.community.repo_empty')"
+      :label="t('webui.more.community.current_model', { model: modelMatchDraft })"
     />
     <van-cell
       v-for="p in matchingRepo"
@@ -541,23 +574,28 @@ onMounted(async () => {
     />
   </ThemedCard>
 
-  <SectionHead title="本机预制档" hint="仅保存在本机 WebUI；与仓库缓存互不影响" />
+  <SectionHead
+    :title="t('webui.more.community.local_title')"
+    :hint="t('webui.more.community.local_hint')"
+  />
   <ThemedCard>
     <van-cell
       v-if="matchingLocal.length === 0"
-      title="暂无匹配本机预制档"
-      label="可粘贴分享文本后「保存到本机预制档」"
+      :title="t('webui.more.community.local_empty')"
+      :label="t('webui.more.community.local_empty_hint')"
     />
     <van-cell
       v-for="p in matchingLocal"
       :key="`local-${p.id}`"
       :title="p.name"
-      :label="p.note || '本机'"
+      :label="p.note || t('webui.more.community.source_local')"
       is-link
       @click="onApplyPreset(p)"
     >
       <template #right-icon>
-        <button type="button" class="del" @click.stop="onRemoveLocalPreset(p)">删</button>
+        <button type="button" class="del" @click.stop="onRemoveLocalPreset(p)">
+          {{ t("webui.common.delete_short") }}
+        </button>
       </template>
     </van-cell>
   </ThemedCard>

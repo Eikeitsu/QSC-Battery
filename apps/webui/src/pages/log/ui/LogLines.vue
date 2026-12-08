@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import type { LogEntry } from "@/shared";
 
 withDefaults(
@@ -9,6 +10,8 @@ withDefaults(
   }>(),
   { filtered: false, dense: false },
 );
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -19,12 +22,12 @@ withDefaults(
       class="log-line"
       :class="[`lv-${line.level}`, { context: line.context }]"
     >
-      <span v-if="line.context" class="ctx-tag">边界</span>
+      <span v-if="line.context" class="ctx-tag">{{ t("webui.log.boundary") }}</span>
       <span class="log-text" v-text="line.raw"></span>
     </span>
   </div>
   <p v-else class="log-empty">
-    {{ filtered ? "没有该等级的日志" : "暂无日志（触发功能后才会写入）" }}
+    {{ filtered ? t("webui.log.empty_filtered") : t("webui.log.empty_hint") }}
   </p>
 </template>
 

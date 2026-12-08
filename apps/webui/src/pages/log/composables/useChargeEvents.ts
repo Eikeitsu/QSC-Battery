@@ -1,18 +1,24 @@
 import { computed, onMounted, ref } from "vue";
 import type { ChargeEvent, ChargeEventType } from "@/shared/api/events";
 import { loadChargeEvents } from "@/shared/api/events";
+import { i18n } from "@/shared/i18n";
 
-export const EVENT_TYPE_LABELS: Record<ChargeEventType, string> = {
-  PLUG: "插电",
-  UNPLUG: "拔线",
-  CHARGE_START: "开始充电",
-  CHARGE_STOP: "停充",
-  MAINTAIN: "维持",
-  HEALTH: "健康",
-  THERMAL: "温度",
-  WARNING: "警告",
-  CUSTOM: "自定义",
-};
+const tt = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
+
+export function eventTypeLabel(type: ChargeEventType | string): string {
+  const key = `webui.log.event.${type}`;
+  const translated = tt(key);
+  return translated === key ? String(type) : translated;
+}
+
+/** @deprecated use eventTypeLabel — Proxy keeps old call sites working */
+export const EVENT_TYPE_LABELS: Record<ChargeEventType, string> = new Proxy(
+  {} as Record<ChargeEventType, string>,
+  {
+    get: (_t, prop: string) => eventTypeLabel(prop as ChargeEventType),
+  },
+);
 
 export function eventTone(t: ChargeEventType): string {
   switch (t) {
@@ -35,12 +41,15 @@ export function useChargeEvents(maxLines = 80) {
   const loadingEvents = ref(false);
 
   const eventSummary = computed(() => {
-    if (!events.value.length) return "尚无事件";
+    if (!events.value.length) return tt("webui.log.no_events");
     const last = events.value[events.value.length - 1]!;
-    const t = EVENT_TYPE_LABELS[last.type] || last.type;
-    return `${events.value.length} 条 · 最近 ${last.timeText} ${t}${
-      last.level != null ? ` ${last.level}%` : ""
-    }`;
+    const typeLabel = eventTypeLabel(last.type);
+    return tt("webui.log.events_summary", {
+      count: events.value.length,
+      time: last.timeText,
+      type: typeLabel,
+      extra: last.level != null ? ` ${last.level}%` : "",
+    });
   });
 
   const eventsNewestFirst = computed(() => events.value.slice().reverse());

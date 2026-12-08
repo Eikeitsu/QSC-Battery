@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useI18n } from "@/shared/i18n";
 import { parsePercent } from "@/shared/lib/batteryDisplay";
 
 const props = withDefaults(
@@ -16,6 +17,8 @@ const props = withDefaults(
     variant: "md3",
   },
 );
+
+const { t } = useI18n();
 
 const pct = computed(() => parsePercent(props.level) ?? 0);
 const known = computed(() => parsePercent(props.level) !== null);
@@ -36,7 +39,9 @@ const frameRx = computed(() => (props.variant === "miuix" ? 3.5 : 4));
     :class="[`batt-glyph--${variant}`, { 'is-charging': charging, 'is-unknown': !known }]"
     :style="{ width: `${size}px`, height: `${size * 0.55}px`, '--batt-fill': fillColor }"
     role="img"
-    :aria-label="known ? `电量 ${pct}%` : '电量未知'"
+    :aria-label="
+      known ? t('webui.common.battery_pct', { pct }) : t('webui.common.battery_unknown')
+    "
   >
     <svg class="batt-glyph__svg" viewBox="0 0 48 26" aria-hidden="true">
       <rect

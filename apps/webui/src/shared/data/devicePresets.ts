@@ -2,6 +2,10 @@ import type { DeviceProfileExport } from "@/shared/api/deviceProfile";
 import { exec } from "@/shared/api/ksu";
 import { DEVICE_PRESET_API_URLS, DEVICE_PRESETS_URLS } from "@/shared/config/links";
 import { readStorage, writeStorage, STORAGE_KEYS } from "@/shared/config/storage";
+import { i18n } from "@/shared/i18n";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 export type PresetSource = "builtin" | "repo" | "local";
 
@@ -20,17 +24,26 @@ export interface DevicePreset {
   note?: string;
 }
 
+function localizeBuiltinPreset(preset: DevicePreset): DevicePreset {
+  if (preset.source !== "builtin") return preset;
+  return {
+    ...preset,
+    name: t(preset.name),
+    note: preset.note ? t(preset.note) : preset.note,
+  };
+}
+
 export interface DevicePresetCatalog {
   version: number;
   updated_at?: string;
   presets: DevicePreset[];
 }
 
-/** 模块内兜底：仓库缓存为空 / 拉取失败时仍可用 */
+/** 模块内兜底：仓库缓存为空 / 拉取失败时仍可用（name/note 为 i18n key） */
 export const DEVICE_PRESETS_BUILTIN: DevicePreset[] = [
   {
     id: "builtin.clear_preferred",
-    name: "回退到探测（清空 preferred）",
+    name: "webui.device_preset.builtin.clear_name",
     matches: ["*"],
     profile: {
       preferred_switch: "",
@@ -39,7 +52,7 @@ export const DEVICE_PRESETS_BUILTIN: DevicePreset[] = [
       reassert: "0",
     },
     source: "builtin",
-    note: "模块内兜底；点「从仓库更新」可同步社区列表。",
+    note: "webui.device_preset.builtin.clear_note",
   },
 ];
 
@@ -211,7 +224,8 @@ export function saveRepoPresetCache(catalog: DevicePresetCatalog, url: string): 
 
 /** 仓库列表展示用：有缓存用缓存，否则用模块内兜底 */
 export function resolveRepoPresetsForDisplay(cached: DevicePreset[]): DevicePreset[] {
-  return cached.length ? cached : DEVICE_PRESETS_BUILTIN;
+  const list = cached.length ? cached : DEVICE_PRESETS_BUILTIN;
+  return list.map(localizeBuiltinPreset);
 }
 
 async function fetchTextViaHttp(url: string): Promise<string | null> {
@@ -245,23 +259,25 @@ async function fetchTextViaShell(url: string): Promise<string | null> {
 export async function fetchRepoDevicePresets(
   urls: string[] = [...DEVICE_PRESETS_URLS],
 ): Promise<{ catalog: DevicePresetCatalog; url: string }> {
-  let lastError = "无法拉取仓库预制档";
+  let lastError = t("webui.device_preset.error.fetch");
   for (const url of urls) {
     let text = await fetchTextViaHttp(url);
     if (!text) text = await fetchTextViaShell(url);
     if (!text) {
-      lastError = `拉取失败：${url}`;
+      lastError = t("webui.device_preset.error.fetch_url", { url });
       continue;
     }
     try {
       const catalog = parseDevicePresetCatalog(text, "repo");
       if (!catalog.presets.length) {
-        lastError = `仓库列表为空：${url}`;
+        lastError = t("webui.device_preset.error.empty_list", { url });
         continue;
       }
       return { catalog, url };
     } catch (e) {
-      lastError = `解析失败：${String((e as Error)?.message || e)}`;
+      lastError = t("webui.device_preset.error.parse", {
+        detail: String((e as Error)?.message || e),
+      });
     }
   }
   throw new Error(lastError);
@@ -297,19 +313,19 @@ export async function fetchReviewedPresetsFromApi(query: {
   if (model) qs.set("model", model);
   if (device) qs.set("device", device);
   if (fingerprint) qs.set("fingerprint", fingerprint);
-  let lastError = "无法查询预设 API";
+  let lastError = t("webui.device_preset.error.api");
   for (const base of DEVICE_PRESET_API_URLS) {
     const url = `${base}?${qs.toString()}`;
     let text = await fetchTextViaHttp(url);
     if (!text) text = await fetchTextViaShell(url);
     if (!text) {
-      lastError = `拉取失败：${url}`;
+      lastError = t("webui.device_preset.error.fetch_url", { url });
       continue;
     }
     try {
       const parsed = JSON.parse(text) as Record<string, unknown>;
       if (!parsed || parsed.ok === false) {
-        lastError = `接口拒绝：${url}`;
+        lastError = t("webui.device_preset.error.api_reject", { url });
         continue;
       }
       const list = Array.isArray(parsed.presets) ? parsed.presets : [];
@@ -323,7 +339,9 @@ export async function fetchReviewedPresetsFromApi(query: {
           typeof parsed.content_fnv === "string" ? parsed.content_fnv : undefined,
       };
     } catch (e) {
-      lastError = `解析失败：${String((e as Error)?.message || e)}`;
+      lastError = t("webui.device_preset.error.parse", {
+        detail: String((e as Error)?.message || e),
+      });
     }
   }
   throw new Error(lastError);

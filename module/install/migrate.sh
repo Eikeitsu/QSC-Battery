@@ -81,13 +81,13 @@ qsc_wipe_incompatible_module() {
 	esac
 
 	ui_print "--------------------------------"
-	ui_print " 检测到不兼容的旧版模块 (versionCode=${_cut_code:-?})"
-	ui_print " 变更较大：将强制完整重装（不保留配置 / data / 外部 qsc）"
-	ui_print " 切断阈值 versionCode=$QSC_CLEAN_CUTOVER_CODE"
+	ui_print " $(qsc_ti install.cutover_detected "version_code=${_cut_code:-?}")"
+	ui_print " $(qsc_ti install.cutover_forced)"
+	ui_print " $(qsc_ti install.cutover_threshold "version_code=$QSC_CLEAN_CUTOVER_CODE")"
 
 	# 尽量还原停充节点；不跑 uninstall.sh（会误删 modules_update）
 	if [ -f "$_cut_path/data/power_switch" ] && [ -f "$_cut_path/bin/common.sh" ]; then
-		ui_print "- 尝试还原旧版停充节点…"
+		ui_print "$(qsc_ti install.cutover_restore_nodes)"
 		(
 			MODDIR="$_cut_path"
 			# shellcheck disable=SC1090
@@ -99,7 +99,7 @@ qsc_wipe_incompatible_module() {
 		) >/dev/null 2>&1 || true
 	fi
 
-	ui_print "- 停止旧版常驻进程（服务 / 简介 / 守护）…"
+	ui_print "$(qsc_ti install.cutover_stop_runtime)"
 	qsc_cutover_stop_old_runtime "$_cut_path"
 
 	# 外部工作区：清热更新/诊断/CLI；保留 install_auto；绝不碰 modules_update
@@ -125,7 +125,7 @@ qsc_wipe_incompatible_module() {
 		mkdir -p /data/adb/qsc 2>/dev/null || true
 		touch /data/adb/qsc/install_auto 2>/dev/null || true
 	fi
-	ui_print "- 已清空外部 qsc 工作区"
+	ui_print "$(qsc_ti install.cutover_workspace_cleared)"
 
 	# 只删旧安装目录；管理器稍后会在 modules/ 写 update 标记，重启后用 modules_update 顶替
 	rm -rf "$_cut_path" 2>/dev/null || true
@@ -134,9 +134,9 @@ qsc_wipe_incompatible_module() {
 		rm -rf "$_cut_path/config" "$_cut_path/data" 2>/dev/null || true
 		mkdir -p "$_cut_path/config" "$_cut_path/data" 2>/dev/null || true
 		rm -f "$_cut_path/update" 2>/dev/null || true
-		ui_print "- 旧模块目录未能删除，已清空 config/data"
+		ui_print "$(qsc_ti install.cutover_directory_clear_fallback)"
 	else
-		ui_print "- 已删除旧模块目录（等同全新安装）"
+		ui_print "$(qsc_ti install.cutover_directory_removed)"
 	fi
 	return 0
 }
@@ -158,24 +158,24 @@ qsc_uninstall_old_module() {
 			*) OLD_REMOVED_NAMES="$OLD_REMOVED_NAMES $old_name" ;;
 		esac
 		ui_print "--------------------------------"
-		ui_print " 检测到旧版模块: $old_name"
-		ui_print " 位置: $path"
-		ui_print " 兼容策略: 自动卸载旧版（不迁移配置、不写充电节点）"
-		ui_print " 请安装后重启，并在 WebUI 重新设置阈值"
+		ui_print " $(qsc_ti install.legacy_detected "name=$old_name")"
+		ui_print " $(qsc_ti install.legacy_location "path=$path")"
+		ui_print " $(qsc_ti install.legacy_policy)"
+		ui_print " $(qsc_ti install.legacy_reconfigure)"
 
 		if [ -f "$path/uninstall.sh" ]; then
-			ui_print " 正在执行旧版卸载脚本..."
+			ui_print " $(qsc_ti install.legacy_uninstalling)"
 			sh "$path/uninstall.sh" >/dev/null 2>&1 || true
 		else
-			ui_print " 旧版无 uninstall.sh，直接移除目录"
+			ui_print " $(qsc_ti install.legacy_no_uninstaller)"
 		fi
 
 		rm -rf "$path"
 		if [ -d "$path" ]; then
 			touch "$path/remove" 2>/dev/null || true
-			ui_print " 未能立即删除，已标记重启后移除: $old_name"
+			ui_print " $(qsc_ti install.legacy_remove_deferred "name=$old_name")"
 		else
-			ui_print " 已卸载旧版模块: $old_name"
+			ui_print " $(qsc_ti install.legacy_removed "name=$old_name")"
 		fi
 	done
 }

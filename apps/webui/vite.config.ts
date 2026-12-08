@@ -33,6 +33,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(root, "src"),
+      "@i18n": resolve(repoRoot, "i18n"),
     },
   },
   build: {

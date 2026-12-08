@@ -20,9 +20,9 @@ qscd_try_candidate() {
 	chmod 0755 "$MODPATH/bin/qscd" 2>/dev/null
 	if "$MODPATH/bin/qscd" probe >/dev/null 2>&1; then
 		if [ "$3" = "download" ]; then
-			ui_print "- 沿用已下载的守护（$2 版）：未插电时零定时唤醒"
+			ui_print "$(qsc_ti install.daemon_inherited "implementation=$2")"
 		else
-			ui_print "- 守护可用（$2 版）：未插电时零定时唤醒"
+			ui_print "$(qsc_ti install.daemon_available "implementation=$2")"
 		fi
 		case "$2" in
 			Rust|rust) _used_impl=rust ;;
@@ -52,7 +52,7 @@ qscd_try_candidate() {
 		esac
 		return 0
 	fi
-	ui_print "- 守护自检未通过（$2 版）"
+	ui_print "$(qsc_ti install.daemon_self_test_failed "implementation=$2")"
 	rm -f "$MODPATH/bin/qscd" 2>/dev/null
 	return 1
 }
@@ -81,7 +81,7 @@ install_qscd() {
 		"$MODPATH/data/native_src" "$MODPATH/data/native_version" 2>/dev/null
 
 	if [ -z "$_suffix" ]; then
-		ui_print "- 本机架构($ARCH)无可用守护：使用定时轮询"
+		ui_print "$(qsc_ti install.daemon_arch_unsupported "arch=$ARCH")"
 		rm -f "$_inherited" 2>/dev/null
 		qscd_cleanup_candidates
 		return 0
@@ -90,7 +90,7 @@ install_qscd() {
 	_pref="$(qscd_conf_pref)"
 	case "$_pref" in
 		off)
-			ui_print "- 已按配置禁用守护：使用定时轮询"
+			ui_print "$(qsc_ti install.daemon_disabled)"
 			rm -f "$_inherited" 2>/dev/null
 			qscd_cleanup_candidates
 			return 0

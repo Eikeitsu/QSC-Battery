@@ -16,7 +16,9 @@ import { STORAGE_KEYS, readStorage, writeStorage } from "@/shared/config/storage
 import { downsampleByTime, buildSmoothPath } from "@/shared/lib/chartPath";
 import type { HistoryPoint } from "@/shared/api/history";
 import * as api from "@/shared/api/history";
+import { useI18n } from "@/shared/i18n";
 
+const { t } = useI18n();
 const app = useAppStore();
 const history = useChargeHistoryStore();
 
@@ -34,7 +36,7 @@ const RANGE_OPTIONS = [
   { label: "3h", seconds: 3 * 3600 },
   { label: "12h", seconds: 12 * 3600 },
   { label: "24h", seconds: 24 * 3600 },
-  { label: "全部", seconds: 0 },
+  { label: t("webui.common.all"), seconds: 0 },
 ];
 
 const rangeSec = ref(Math.max(0, Number(readStorage(STORAGE_KEYS.chargeRange)) || 0));
@@ -161,16 +163,14 @@ const xTicks = computed(() => {
 
 const axisNote = computed(() => {
   const base = currentPath.value
-    ? "左轴：电量 % / 温度 °C · 右轴：电流绝对值 A"
-    : "左轴：电量 % / 温度 °C";
+    ? t("webui.home.chart.axes_current")
+    : t("webui.home.chart.axes");
   if (!samplingEnabled.value) {
-    return `${base}。已关闭「充放电历史」采样：曲线来自系统电池记录，没有充电电流线。`;
+    return t("webui.home.chart.note_sampling_off", { base });
   }
-  if (history.source === "merged")
-    return `${base}。模块采样与系统记录已合并；电流仅在模块采样点显示。点「刷新」可重新补齐放电段。`;
-  if (history.source === "sampled")
-    return `${base}。当前为模块采样数据（含充电电流）。点「刷新」可补齐系统放电段。`;
-  return `${base}。当前仅有系统电池历史，暂时没有模块电流采样点。`;
+  if (history.source === "merged") return t("webui.home.chart.note_merged", { base });
+  if (history.source === "sampled") return t("webui.home.chart.note_module", { base });
+  return t("webui.home.chart.note_system", { base });
 });
 
 const healthNote = computed(() => {
@@ -178,15 +178,21 @@ const healthNote = computed(() => {
   if (!list.length) return "";
   const last = list[list.length - 1]!;
   const soh = last.soh != null ? `SOH ${last.soh}%` : "";
-  const cc = last.cycleCount != null ? `循环 ${last.cycleCount} 次` : "";
+  const cc =
+    last.cycleCount != null
+      ? t("webui.home.chart.cycles", { count: last.cycleCount })
+      : "";
   return [soh, cc].filter(Boolean).join(" · ");
 });
 
 const summary = computed(() => {
   const list = timeScopedPoints.value;
   if (!list.length) {
-    if (history.loadingFast || history.loadingSystem) return "正在读取…";
-    return samplingEnabled.value ? "暂无数据" : "仅系统记录";
+    if (history.loadingFast || history.loadingSystem)
+      return t("webui.home.chart.loading");
+    return samplingEnabled.value
+      ? t("webui.home.chart.empty")
+      : t("webui.home.chart.system_only");
   }
   const first = list[0]!;
   const last = list[list.length - 1]!;
@@ -203,11 +209,17 @@ const summary = computed(() => {
       : "";
   const sourceLabel =
     history.source === "merged"
-      ? "系统+模块合并"
+      ? t("webui.home.chart.source_merged")
       : history.source === "sampled"
-        ? "模块采样"
-        : "系统历史";
-  return `${list.length} 点 · ${duration} · 当前 ${currentLevel}%${currentTemp} · ${sourceLabel}`;
+        ? t("webui.home.chart.source_module")
+        : t("webui.home.chart.source_system");
+  return t("webui.home.chart.summary", {
+    count: list.length,
+    duration,
+    level: currentLevel,
+    temp: currentTemp,
+    source: sourceLabel,
+  });
 });
 
 function refreshAll() {
@@ -254,9 +266,9 @@ defineExpose({ reload: refreshAll });
 </script>
 
 <template>
-  <SectionHead title="充放电曲线" :hint="summary" />
+  <SectionHead :title="t('webui.home.chart.title')" :hint="summary" />
   <ThemedCard>
-    <div class="range-bar" role="tablist" aria-label="曲线时间范围">
+    <div class="range-bar" role="tablist" :aria-label="t('webui.home.chart.range_aria')">
       <button
         v-for="opt in RANGE_OPTIONS"
         :key="opt.label"
@@ -271,51 +283,58 @@ defineExpose({ reload: refreshAll });
     <div v-if="!history.points.length" class="empty">
       <div v-if="history.loading" class="chart-skeleton" role="status" aria-live="polite">
         <span class="chart-skeleton__bar" aria-hidden="true"></span>
-        <span class="chart-skeleton__text">正在读取曲线数据…</span>
+        <span class="chart-skeleton__text">{{
+          t("webui.home.chart.loading_curve")
+        }}</span>
       </div>
       <template v-else>
-        尚无历史数据。系统电池记录可能刚被清空，用一段时间后即有曲线。
+        {{ t("webui.home.chart.no_history") }}
       </template>
     </div>
     <div v-else class="chart-wrap">
-      <svg class="chart" :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="充放电曲线">
+      <svg
+        class="chart"
+        :viewBox="`0 0 ${W} ${H}`"
+        role="img"
+        :aria-label="t('webui.home.chart.title')"
+      >
         <g class="grid">
           <line
-            v-for="t in yTicks"
-            :key="`g${t.v}`"
+            v-for="tick in yTicks"
+            :key="`g${tick.v}`"
             :x1="PAD_L"
             :x2="W - PAD_R"
-            :y1="t.y"
-            :y2="t.y"
+            :y1="tick.y"
+            :y2="tick.y"
           />
         </g>
         <g class="axis-text">
           <text
-            v-for="t in yTicks"
-            :key="`l${t.v}`"
+            v-for="tick in yTicks"
+            :key="`l${tick.v}`"
             :x="PAD_L - 4"
-            :y="t.y + 3"
+            :y="tick.y + 3"
             text-anchor="end"
           >
-            {{ t.v }}
+            {{ tick.v }}
           </text>
           <text
-            v-for="t in yTicks"
-            :key="`r${t.v}`"
+            v-for="tick in yTicks"
+            :key="`r${tick.v}`"
             :x="W - PAD_R + 4"
-            :y="t.y + 3"
+            :y="tick.y + 3"
             text-anchor="start"
           >
-            {{ t.right }}
+            {{ tick.right }}
           </text>
           <text
-            v-for="t in xTicks"
-            :key="`x${t.label}`"
-            :x="t.x"
+            v-for="tick in xTicks"
+            :key="`x${tick.label}`"
+            :x="tick.x"
             :y="H - 4"
-            :text-anchor="t.anchor"
+            :text-anchor="tick.anchor"
           >
-            {{ t.label }}
+            {{ tick.label }}
           </text>
         </g>
         <path v-if="currentPath" class="line current" fill="none" :d="currentPath" />
@@ -323,23 +342,29 @@ defineExpose({ reload: refreshAll });
         <path class="line level" fill="none" :d="levelPath" />
       </svg>
       <div class="legend">
-        <span class="lg level">电量 %</span>
-        <span class="lg temp">温度 °C</span>
-        <span v-if="currentPath" class="lg current">电流 A</span>
+        <span class="lg level">{{ t("webui.home.metric.level_percent") }}</span>
+        <span class="lg temp">{{ t("webui.home.metric.temperature_c") }}</span>
+        <span v-if="currentPath" class="lg current">{{
+          t("webui.home.metric.current_a")
+        }}</span>
         <button
           type="button"
           class="refresh"
           :disabled="history.loading"
           @click="refreshAll"
         >
-          {{ history.loadingSystem ? "补齐中…" : "刷新" }}
+          {{
+            history.loadingSystem
+              ? t("webui.home.chart.backfilling")
+              : t("webui.common.refresh")
+          }}
         </button>
       </div>
       <p class="axis-note">
         {{ axisNote }}
         <template v-if="healthNote">
           <br />
-          电池健康：{{ healthNote }}
+          {{ t("webui.home.chart.health", { health: healthNote }) }}
         </template>
       </p>
     </div>

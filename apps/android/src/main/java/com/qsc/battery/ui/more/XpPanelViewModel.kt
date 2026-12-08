@@ -32,9 +32,14 @@ class XpPanelViewModel(
     private val _ui = MutableStateFlow(XpPanelUiState())
     val ui: StateFlow<XpPanelUiState> = _ui.asStateFlow()
 
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        container.localeRepository.messages.value.t(key, replacements)
+
+    private fun messages() = container.localeRepository.messages.value
+
     fun refresh() {
         viewModelScope.launch {
-            val status = XpRuntime.probe(container.appContext, container.root)
+            val status = XpRuntime.probe(container.appContext, container.root, messages())
             val toggles = XpServiceHolder.readToggleState(container.root)
             _ui.update { it.copy(status = status, toggles = toggles) }
         }
@@ -43,8 +48,8 @@ class XpPanelViewModel(
     fun requestSystemScope() {
         viewModelScope.launch {
             _ui.update { it.copy(busy = true) }
-            val msg = XpServiceHolder.requestSystemScope()
-                ?: "LSPosed 服务未连接：请先在管理器启用本模块"
+            val msg = XpServiceHolder.requestSystemScope(messages())
+                ?: t("android.xp.service_disconnected")
             refreshBlocking()
             _ui.update { it.copy(busy = false, message = msg) }
         }
@@ -58,7 +63,7 @@ class XpPanelViewModel(
             _ui.update {
                 it.copy(
                     busy = false,
-                    message = if (on) "已允许边沿唤醒" else "已禁止边沿唤醒",
+                    message = t(if (on) "android.xp.msg.wake_on" else "android.xp.msg.wake_off"),
                 )
             }
         }
@@ -72,7 +77,9 @@ class XpPanelViewModel(
             _ui.update {
                 it.copy(
                     busy = false,
-                    message = if (on) "XP 已软关闭" else "XP 软关闭已解除",
+                    message = t(
+                        if (on) "android.xp.msg.soft_off_on" else "android.xp.msg.soft_off_off",
+                    ),
                 )
             }
         }
@@ -95,7 +102,13 @@ class XpPanelViewModel(
             _ui.update {
                 it.copy(
                     busy = false,
-                    message = if (on) "已开亮灭屏边沿" else "已关亮灭屏边沿",
+                    message = t(
+                        if (on) {
+                            "android.xp.msg.screen_edge_on"
+                        } else {
+                            "android.xp.msg.screen_edge_off"
+                        },
+                    ),
                 )
             }
         }
@@ -109,7 +122,9 @@ class XpPanelViewModel(
             _ui.update {
                 it.copy(
                     busy = false,
-                    message = if (on) "已开 Doze 边沿" else "已关 Doze 边沿",
+                    message = t(
+                        if (on) "android.xp.msg.doze_edge_on" else "android.xp.msg.doze_edge_off",
+                    ),
                 )
             }
         }
@@ -123,7 +138,13 @@ class XpPanelViewModel(
             _ui.update {
                 it.copy(
                     busy = false,
-                    message = if (on) "已开广播边沿" else "已关广播边沿",
+                    message = t(
+                        if (on) {
+                            "android.xp.msg.bcast_edge_on"
+                        } else {
+                            "android.xp.msg.bcast_edge_off"
+                        },
+                    ),
                 )
             }
         }
@@ -134,7 +155,7 @@ class XpPanelViewModel(
     }
 
     private suspend fun refreshBlocking() {
-        val status = XpRuntime.probe(container.appContext, container.root)
+        val status = XpRuntime.probe(container.appContext, container.root, messages())
         val toggles = XpServiceHolder.readToggleState(container.root)
         _ui.update { it.copy(status = status, toggles = toggles) }
     }

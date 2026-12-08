@@ -3,9 +3,9 @@
 # 格式：[大状态 | 子状态] 括号外说明
 # emoji 后无空格；方括号内 | 两侧加空格；子状态分隔统一用 ●（两侧加空格）
 
-DESC_INTRO="电量/温度停充；电流控制为安装时可选。配置：config/*.conf，日志：data/log.log。"
+DESC_INTRO="$(qsc_t status.desc_intro)"
 # 关闭动态简介时的专用固定文案（不用「启动中」等动态默认句）
-DESC_STATIC="电量/温度停充；电流控制为安装时可选。配置：config/*.conf，日志：data/log.log。"
+DESC_STATIC="$(qsc_t status.desc_static)"
 
 # description_enable：1=动态简介（默认）；0=写入 DESC_STATIC 固定文案，停 worker，少写盘。
 # 键在 power.conf（旧机可能仍在 config.conf）。
@@ -62,7 +62,7 @@ qsc_description_restore_static() {
 	fi
 	# 只改 description=，不动 version 等其它字段
 	type qsc_write_module_description >/dev/null 2>&1 || return 0
-	qsc_write_module_description "充电控制" "" "${DESC_STATIC:-$DESC_INTRO}"
+	qsc_write_module_description "$(qsc_t app.name)" "" "${DESC_STATIC:-$DESC_INTRO}"
 	# 文件已是静态文案，必须清掉内存指纹，否则下次刷新会因「电量未变」跳过写入，
 	# 管理器前台仍一直显示静态简介。
 	QSC_PS_DESC_SIG=""
@@ -205,8 +205,8 @@ qsc_refresh_module_description() {
 
 	# 仍有真实更新包时，热更新兜底文案优先于「已关闭」
 	if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
-		qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
-			"已保留标准更新流程"
+		qsc_write_module_description "$(qsc_t status.title.hot_update_incomplete)" \
+			"$(qsc_t status.inner.restart_to_update)" "$(qsc_t status.outer.hot_update)"
 		return 0
 	fi
 
@@ -214,65 +214,65 @@ qsc_refresh_module_description() {
 	# 是所有状态里最紧急的一个。尤其不能被下面「已关闭」那条提前 return 掉——
 	# 关模块时还原失败恰恰是最容易让人找不到原因的情形。
 	if [ -f "$DATADIR/resume_fail_hint" ]; then
-		qsc_write_module_description "❗异常" "恢复充电失败" \
-			"充电节点仍停在停充值，手机可能充不进电：请拔插一次充电器，或查看 data/log.log"
+		qsc_write_module_description "$(qsc_t status.title.error)" \
+			"$(qsc_t status.inner.resume_failed)" "$(qsc_t status.outer.resume_failed)"
 		return 0
 	fi
 
 	if [ -f "$MODDIR/disable" ] || [ "${module_off:-0}" = "1" ] || [ -f "$MODULE_OFF_FLAG" ]; then
-		qsc_write_module_description "⛔已关闭" "模块未运行" \
-			"打开总开关或移除 disable 后恢复电量/温度停充"
+		qsc_write_module_description "$(qsc_t status.title.closed)" \
+			"$(qsc_t status.inner.module_not_running)" "$(qsc_t status.outer.disabled)"
 		return 0
 	fi
 
 	if [ ! -f "$BINDIR/qsc_switch.sh" ]; then
-		qsc_write_module_description "❗异常" "核心脚本丢失" \
-			"请重新安装模块并重启"
+		qsc_write_module_description "$(qsc_t status.title.error)" \
+			"$(qsc_t status.inner.core_missing)" "$(qsc_t status.outer.reinstall)"
 		return 0
 	fi
 
 	if [ ! -f "$LIST_SWITCH" ] && [ ! -f "$BINDIR/list_switch.sh" ]; then
-		qsc_write_module_description "❗异常" "缺少开关列表" \
-			"请重新安装模块并重启"
+		qsc_write_module_description "$(qsc_t status.title.error)" \
+			"$(qsc_t status.inner.list_missing)" "$(qsc_t status.outer.reinstall)"
 		return 0
 	fi
 
 	if [ -f "$DATADIR/no_battery_logged" ] && [ -z "$level" ]; then
-		qsc_write_module_description "❗异常" "无法读取电量" \
-			"dumpsys 与 sysfs 均失败，请查看 data/log.log"
+		qsc_write_module_description "$(qsc_t status.title.error)" \
+			"$(qsc_t status.inner.read_level_failed)" "$(qsc_t status.outer.read_failed)"
 		return 0
 	fi
 
 	if [ -f "$DATADIR/no_temp_logged" ] && [ -z "$temp" ]; then
-		qsc_write_module_description "❗异常" "无法读取温度" \
-			"dumpsys 与 sysfs 均失败，请查看 data/log.log"
+		qsc_write_module_description "$(qsc_t status.title.error)" \
+			"$(qsc_t status.inner.read_temp_failed)" "$(qsc_t status.outer.read_failed)"
 		return 0
 	fi
 
 	if [ -f "$DATADIR/no_node_logged" ] && [ ! -f "$DATADIR/power_switch" ]; then
-		qsc_write_module_description "❗异常" "停充节点无效" \
-			"请插电后 Action 音量下测开关，或删除 data/list_switch 后重启重扫"
+		qsc_write_module_description "$(qsc_t status.title.error)" \
+			"$(qsc_t status.inner.stop_node_invalid)" "$(qsc_t status.outer.stop_node_invalid)"
 		return 0
 	fi
 
 	if [ -f "$DATADIR/stop_fail_hint" ] && [ ! -f "$DATADIR/power_switch" ]; then
-		qsc_write_module_description "⚠️提示" "停充可能未生效" \
-			"节点写入后仍在充电：请插电测开关，或删 data/list_switch 与 device.profile 后重启"
+		qsc_write_module_description "$(qsc_t status.title.tip)" \
+			"$(qsc_t status.inner.stop_uncertain)" "$(qsc_t status.outer.stop_uncertain)"
 		return 0
 	fi
 
 	# 已停充：区分原因
 	if [ -f "$DATADIR/power_switch" ]; then
 		stop_bits=""
-		[ -f "$DATADIR/battery_switch" ] && stop_bits="电量"
+		[ -f "$DATADIR/battery_switch" ] && stop_bits="$(qsc_t status.inner.battery)"
 		if [ -f "$DATADIR/temp_switch" ]; then
 			if [ -n "$stop_bits" ]; then
-				stop_bits="${stop_bits}+温度"
+				stop_bits="${stop_bits}+$(qsc_t status.inner.temperature)"
 			else
-				stop_bits="温度"
+				stop_bits="$(qsc_t status.inner.temperature)"
 			fi
 		fi
-		[ -z "$stop_bits" ] && stop_bits="停充中"
+		[ -z "$stop_bits" ] && stop_bits="$(qsc_t status.inner.stop_pending)"
 
 		if [ -n "$level" ] && [ -n "$temp" ]; then
 			inner="${stop_bits} ● ${level}% ● ${temp}°C"
@@ -282,27 +282,27 @@ qsc_refresh_module_description() {
 			inner="$stop_bits"
 		fi
 
-		outer="已停止向电池充电，等待恢复条件"
+		outer="$(qsc_t status.outer.stopped)"
 		if [ -f "$DATADIR/battery_switch" ] && [ -n "$power_start" ]; then
-			outer="电量降至 ${power_start}% 后恢复"
+			outer="$(qsc_t status.outer.level_resume "resume_level=$power_start")"
 		fi
 		if [ -f "$DATADIR/temp_switch" ] && [ -n "$temperature_switch_start" ]; then
 			if [ -f "$DATADIR/battery_switch" ]; then
-				outer="电量≤${power_start}% 且温度≤${temperature_switch_start}°C 后恢复"
+				outer="$(qsc_t status.outer.level_temp_resume "resume_level=$power_start" "resume_temperature=$temperature_switch_start")"
 			else
-				outer="温度降至 ${temperature_switch_start}°C 后恢复"
+				outer="$(qsc_t status.outer.temp_resume "resume_temperature=$temperature_switch_start")"
 			fi
 		fi
-		qsc_write_module_description "⏸️已停充" "$inner" "$outer"
+		qsc_write_module_description "$(qsc_t status.title.stopped)" "$inner" "$outer"
 		return 0
 	fi
 
 	# 充满再停等待中
 	if [ "${full_log:-0}" = "1" ]; then
-		inner="电量100%"
+		inner="$(qsc_t status.inner.battery_100)"
 		[ -n "$temp" ] && inner="${inner} ● ${temp}°C"
-		qsc_write_module_description "🔋充满再停" "$inner" \
-			"等待涓流结束后再停充"
+		qsc_write_module_description "$(qsc_t status.title.full_then_stop)" "$inner" \
+			"$(qsc_t status.outer.full_wait)"
 		return 0
 	fi
 
@@ -313,10 +313,10 @@ qsc_refresh_module_description() {
 		elif [ -n "$level" ]; then
 			inner="${level}%"
 		else
-			inner="等待插电"
+			inner="$(qsc_t status.inner.wait_plug)"
 		fi
-		qsc_write_module_description "🔌未充电" "$inner" \
-			"插入充电器后按阈值自动停充/恢复"
+		qsc_write_module_description "$(qsc_t status.title.not_charging)" "$inner" \
+			"$(qsc_t status.outer.not_charging)"
 		return 0
 	fi
 
@@ -330,65 +330,65 @@ qsc_refresh_module_description() {
 	elif [ -n "$level" ]; then
 		inner="${level}%"
 	else
-		inner="供电中"
+		inner="$(qsc_t status.inner.powering)"
 	fi
 
 	# tr 已去掉空白：用 Notcharging 等形式匹配，勿再写 "Not charging"（SC2221/2222）
 	_st="$(printf '%s' "${battery_status:-${QSC_BATTERY_STATUS:-}}" | tr -d ' \r\n')"
-	_major="⚡充电中"
+	_major="$(qsc_t status.title.charging)"
 	case "$_st" in
-		4|Notcharging|not_charging|NotCharging) _major="🔌供电中" ;;
-		5|Full|full) _major="🔋已充满" ;;
-		3|Discharging|discharging) _major="🔌已插电" ;;
-		2|Charging|charging) _major="⚡充电中" ;;
+		4|Notcharging|not_charging|NotCharging) _major="$(qsc_t status.title.powering)" ;;
+		5|Full|full) _major="$(qsc_t status.title.full)" ;;
+		3|Discharging|discharging) _major="$(qsc_t status.title.plugged)" ;;
+		2|Charging|charging) _major="$(qsc_t status.title.charging)" ;;
 	esac
 
 	case "$cur_mode" in
 		模拟旁路)
-			qsc_write_module_description "📉模拟旁路" "$inner" \
-				"充电电流压至约 0，接近旁路供电效果"
+			qsc_write_module_description "$(qsc_t status.title.simulated_bypass)" "$inner" \
+				"$(qsc_t status.outer.simulated_bypass)"
 			;;
 		节点旁路)
-			qsc_write_module_description "⚙️节点旁路" "$inner" \
-				"已使用本机旁路节点；无温控文件改动"
+			qsc_write_module_description "$(qsc_t status.title.node_bypass)" "$inner" \
+				"$(qsc_t status.outer.node_bypass)"
 			;;
 		高温保护)
-			qsc_write_module_description "🌡️高温保护" "$inner" \
-				"温度过高，已改用小电流而非强行旁路"
+			qsc_write_module_description "$(qsc_t status.title.temp_protection)" "$inner" \
+				"$(qsc_t status.outer.temp_protection)"
 			;;
 		慢充)
-			qsc_write_module_description "🐢慢充中" "$inner" \
-				"已切换二限小电流，减速补电"
+			qsc_write_module_description "$(qsc_t status.title.slow_charging)" "$inner" \
+				"$(qsc_t status.outer.slow_charge)"
 			;;
 		旁路回补)
-			qsc_write_module_description "🔄旁路回补" "$inner" \
-				"电量刚低于旁路阈值，小电流回补"
+			qsc_write_module_description "$(qsc_t status.title.bypass_refill)" "$inner" \
+				"$(qsc_t status.outer.bypass_refill)"
 			;;
 		游戏限流)
-			qsc_write_module_description "🎮游戏限流" "$inner" \
-				"前台游戏命中列表，已限制充电电流"
+			qsc_write_module_description "$(qsc_t status.title.game_limit)" "$inner" \
+				"$(qsc_t status.outer.game_limit)"
 			;;
 		一限温控)
-			qsc_write_module_description "🌤️一限温控" "$inner" \
-				"温度达到一限，已降低充电电流"
+			qsc_write_module_description "$(qsc_t status.title.temp_limit_1)" "$inner" \
+				"$(qsc_t status.outer.temp_limit_1)"
 			;;
 		二限温控)
-			qsc_write_module_description "🔥二限温控" "$inner" \
-				"温度达到二限，已切至更小电流"
+			qsc_write_module_description "$(qsc_t status.title.temp_limit_2)" "$inner" \
+				"$(qsc_t status.outer.temp_limit_2)"
 			;;
 		默认限流)
 			qsc_write_module_description "$_major" "$inner" \
-				"电流控制已开启，按默认上限限流"
+				"$(qsc_t status.outer.current_default)"
 			;;
 		*)
-			outer="按配置监控电量/温度阈值"
+			outer="$(qsc_t status.outer.default)"
 			if [ -n "$power_stop" ] && [ "$power_stop" -le 100 ] 2>/dev/null; then
-				outer="电量≥${power_stop}% 将停充"
+				outer="$(qsc_t status.outer.level_will_stop "stop_level=$power_stop")"
 				if [ "${temperature_switch:-0}" = "1" ] && [ -n "$temperature_switch_stop" ]; then
-					outer="电量≥${power_stop}% 或温度≥${temperature_switch_stop}°C 将停充"
+					outer="$(qsc_t status.outer.level_or_temp_will_stop "stop_level=$power_stop" "stop_temperature=$temperature_switch_stop")"
 				fi
 			elif [ "${temperature_switch:-0}" = "1" ] && [ -n "$temperature_switch_stop" ]; then
-				outer="温度≥${temperature_switch_stop}°C 将停充"
+				outer="$(qsc_t status.outer.temp_will_stop "stop_temperature=$temperature_switch_stop")"
 			fi
 			qsc_write_module_description "$_major" "$inner" "$outer"
 			;;

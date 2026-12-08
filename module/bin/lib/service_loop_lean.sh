@@ -115,7 +115,7 @@ qsc_service_lean_maintain_step() {
 	# 满轮会恢复充电（电量与温度条件都已满足）：必须退出 lean 交满轮去恢复，否则会卡停充到拔线。
 	# 只看电量会在温度仍偏高时反复退出 lean，所以这里与 switch_apply 同口径判断
 	if qsc_ps_resume_ready; then
-		qsc_log info "停充维持：满足恢复条件，退出 lean 跑满轮"
+		qsc_log info "$(qsc_t log.lean_resume_ready)"
 		rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 		qsc_runtime_trace "H1" "lean_maintain_resume" "$QSC_SERVICE_LOOP_COUNT"
 		return 1
@@ -125,7 +125,7 @@ qsc_service_lean_maintain_step() {
 		# 粘 UCSI 仍报插电但 VBUS 已无：退出 lean，交给拔线/通电边沿
 		type qsc_ps_adapter_power_dump >/dev/null 2>&1 &&
 			qsc_ps_adapter_power_dump "lean_exit" 1
-		qsc_log info "停充维持：无适配器供电（VBUS/MCA），退出 lean"
+		qsc_log info "$(qsc_t log.lean_no_adapter)"
 		rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 		QSC_PS_PLUG_CACHE_AT=0
 		return 1
@@ -159,7 +159,7 @@ qsc_service_lean_maintain_step() {
 	QSC_PS_WAIT_FALLBACK="$_fb"
 	QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
 	QSC_PS_LAST_PARK_SEC="$_m"
-	qsc_dbg "停充维持巡检：下次${_m}s（兜底${_fb}s）"
+	qsc_dbg "$(qsc_t log.lean_maintain_next "next=$_m" "fallback=$_fb")"
 	qsc_runtime_trace "H1" "loop_lean_maintain" "$QSC_SERVICE_LOOP_COUNT:$_m"
 	qsc_ps_wait "$_m"
 	_wait_rc="$?"

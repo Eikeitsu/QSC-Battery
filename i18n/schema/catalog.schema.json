@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qsc-battery.local/i18n/schema/catalog.schema.json",
+  "title": "QSC-Battery i18n catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "version", "updated_at", "fallback_locale", "locales"],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fallback_locale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "locales": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["revision", "content_fnv", "file"],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "content_fnv": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$",
+            "description": "FNV-1a 32-bit hash of the UTF-8 bytes of the locale JSON file as published."
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

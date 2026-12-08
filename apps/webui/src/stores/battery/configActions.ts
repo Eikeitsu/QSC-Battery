@@ -1,4 +1,5 @@
 import { showSuccessToast, showToast } from "vant";
+import { i18n } from "@/shared/i18n";
 import {
   CONFIG_KEYS,
   CURRENT_DEFAULTS,
@@ -14,6 +15,9 @@ import {
 } from "@/shared";
 import * as api from "@/shared/api";
 import type { Ref } from "vue";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 export type ConfigActionsCtx = {
   settings: Settings;
@@ -44,7 +48,7 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
 
   async function loadDeviceInfo(): Promise<void> {
     if (!api.hasBridge()) {
-      deviceName.value = "WebUI 桥接不可用";
+      deviceName.value = t("webui.store.status.bridge_unavailable");
       return;
     }
     const info = await api.exec(DEVICE_INFO_SHELL);
@@ -91,7 +95,7 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
       powerStop !== 110 &&
       powerStop <= powerStart
     ) {
-      showToast("停止电量必须大于恢复电量");
+      showToast(t("webui.store.config.stop_gt_resume"));
       return false;
     }
     if (
@@ -100,7 +104,7 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
       !Number.isNaN(tempStart) &&
       tempStop <= tempStart
     ) {
-      showToast("停止温度必须大于恢复温度");
+      showToast(t("webui.store.config.temp_gt_resume"));
       return false;
     }
     for (const key of CONFIG_KEYS) {
@@ -108,27 +112,27 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
     }
     const swOk = await api.savePowerSwitches(powerSwitches.value);
     if (!swOk) {
-      showToast("自定义供电开关保存失败");
+      showToast(t("webui.store.config.switch_save_failed"));
       return false;
     }
     const schOk = await api.savePowerStopSchedule(powerStopSchedule.value);
     if (!schOk) {
-      showToast("停充时段保存失败");
+      showToast(t("webui.store.config.schedule_save_failed"));
       return false;
     }
     const quietOk = await api.saveNotifyQuietSchedule(notifyQuietSchedule.value);
     if (!quietOk) {
-      showToast("通知勿扰时段保存失败");
+      showToast(t("webui.store.config.quiet_save_failed"));
       return false;
     }
     const nightOk = await api.saveNightSchedule(nightSchedule.value);
     if (!nightOk) {
-      showToast("夜间省电时段保存失败");
+      showToast(t("webui.store.config.night_save_failed"));
       return false;
     }
     if (toast) {
-      if (result.fixed) showToast("已自动修正超范围配置并保存");
-      else showSuccessToast("配置已保存");
+      if (result.fixed) showToast(t("webui.store.config.auto_fixed"));
+      else showSuccessToast(t("webui.store.config.saved"));
     }
     return true;
   }
@@ -136,44 +140,44 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
   async function savePowerStopSchedule(toast = true): Promise<boolean> {
     const ok = await api.savePowerStopSchedule(powerStopSchedule.value);
     if (!ok) {
-      showToast("停充时段保存失败");
+      showToast(t("webui.store.config.schedule_save_failed"));
       return false;
     }
     powerStopSchedule.value = await api.loadPowerStopSchedule();
-    if (toast) showSuccessToast("停充时段已保存");
+    if (toast) showSuccessToast(t("webui.store.config.schedule_saved"));
     return true;
   }
 
   async function saveNotifyQuietSchedule(toast = true): Promise<boolean> {
     const ok = await api.saveNotifyQuietSchedule(notifyQuietSchedule.value);
     if (!ok) {
-      showToast("通知勿扰时段保存失败");
+      showToast(t("webui.store.config.quiet_save_failed"));
       return false;
     }
     notifyQuietSchedule.value = await api.loadNotifyQuietSchedule();
-    if (toast) showSuccessToast("勿扰时段已保存");
+    if (toast) showSuccessToast(t("webui.store.config.quiet_saved"));
     return true;
   }
 
   async function saveNightSchedule(toast = true): Promise<boolean> {
     const ok = await api.saveNightSchedule(nightSchedule.value);
     if (!ok) {
-      showToast("夜间省电时段保存失败");
+      showToast(t("webui.store.config.night_save_failed"));
       return false;
     }
     nightSchedule.value = await api.loadNightSchedule();
-    if (toast) showSuccessToast("夜间时段已保存");
+    if (toast) showSuccessToast(t("webui.store.config.night_saved"));
     return true;
   }
 
   async function savePowerSwitchText(toast = true): Promise<boolean> {
     const ok = await api.savePowerSwitches(powerSwitches.value);
     if (!ok) {
-      showToast("自定义供电开关保存失败");
+      showToast(t("webui.store.config.switch_save_failed"));
       return false;
     }
     powerSwitches.value = await api.loadPowerSwitches();
-    if (toast) showSuccessToast("供电开关已保存");
+    if (toast) showSuccessToast(t("webui.store.config.switch_saved"));
     return true;
   }
 
@@ -181,13 +185,13 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
     if (!currentFeature.value) return false;
     const saved = await api.saveCurrentJsonc(current);
     if (!saved.ok) {
-      showToast("电流配置保存失败");
+      showToast(t("webui.store.config.current_save_failed"));
       return false;
     }
     Object.assign(current, saved.value);
     if (toast) {
-      if (saved.fixed) showToast("已自动修正超范围电流配置并保存");
-      else showSuccessToast("电流控制已保存");
+      if (saved.fixed) showToast(t("webui.store.config.current_auto_fixed"));
+      else showSuccessToast(t("webui.store.config.current_saved"));
     }
     return true;
   }
@@ -196,10 +200,10 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
     status.moduleOn = on;
     if (on) {
       await api.exec(`rm -f '${PATHS.MODULE_OFF_FLAG}'`);
-      showSuccessToast("模块已开启");
+      showSuccessToast(t("webui.store.config.module_on"));
     } else {
       await api.exec(`touch '${PATHS.MODULE_OFF_FLAG}'`);
-      showToast("模块已关闭");
+      showToast(t("webui.store.config.module_off"));
     }
     await refreshStatus();
   }
@@ -222,7 +226,7 @@ export function createConfigActions(ctx: ConfigActionsCtx) {
       const saved = await api.saveCurrentJsonc(current);
       if (saved.ok) Object.assign(current, saved.value);
     }
-    showSuccessToast("已恢复默认配置");
+    showSuccessToast(t("webui.store.config.reset"));
     await refreshStatus();
   }
 

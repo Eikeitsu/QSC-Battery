@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useThemePackClass } from "@/composables";
+import { useI18n } from "@/shared/i18n";
 import { lazyComponent } from "@/shared/lib/lazyComponent";
 import HubNavCard from "@/shared/ui/HubNavCard.vue";
 import { SubRouteName } from "@/shared";
@@ -8,25 +10,26 @@ const AppearanceCard = lazyComponent(() => import("./ui/AppearanceCard.vue"));
 const ProfilesCard = lazyComponent(() => import("./ui/ProfilesCard.vue"));
 const UpdateChannelCard = lazyComponent(() => import("./ui/UpdateChannelCard.vue"));
 
+const { t } = useI18n();
 const { packClass } = useThemePackClass();
 
-const navItems = [
+const navItems = computed(() => [
   {
     name: SubRouteName.MoreDevice,
-    title: "机型与社区",
-    label: "节点分享、仓库预制档、多设备档案库",
+    title: t("webui.more.hub.device.title"),
+    label: t("webui.more.hub.device.label"),
   },
   {
     name: SubRouteName.MoreTools,
-    title: "快捷入口与说明",
-    label: "脚本路径、使用说明",
+    title: t("webui.more.hub.tools.title"),
+    label: t("webui.more.hub.tools.label"),
   },
   {
     name: SubRouteName.MoreAbout,
-    title: "关于",
-    label: "版本、链接与致谢",
+    title: t("webui.more.about.title"),
+    label: t("webui.more.hub.about.label"),
   },
-];
+]);
 </script>
 
 <template>
@@ -34,6 +37,10 @@ const navItems = [
     <AppearanceCard />
     <UpdateChannelCard />
     <ProfilesCard />
-    <HubNavCard title="更多" hint="机型、工具与关于" :items="navItems" />
+    <HubNavCard
+      :title="t('webui.more.hub.title')"
+      :hint="t('webui.more.hub.hint')"
+      :items="navItems"
+    />
   </div>
 </template>

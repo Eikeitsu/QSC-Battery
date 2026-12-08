@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeTheme
@@ -209,7 +210,7 @@ fun ModuleInstallConsoleScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = "模块安装", onBack = onBack)
+        ChargeTopBar(title = t("android.module_install.title"), onBack = onBack)
         if (running) {
             if (progress > 0f && progress < 1f) {
                 LinearProgressIndicator(
@@ -238,7 +239,7 @@ fun ModuleInstallConsoleScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "下载后以命令行刷入；已启用无人值守默认（跳过音量键）。失败则打开管理器。",
+                text = t("android.module_install.description"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
             )
@@ -258,7 +259,7 @@ fun ModuleInstallConsoleScreen(
                 ) {
                     if (lines.isEmpty()) {
                         Text(
-                            text = "等待开始…",
+                            text = t("android.module_install.waiting"),
                             color = ConsoleFg.copy(alpha = 0.5f),
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
@@ -288,7 +289,7 @@ fun ModuleInstallConsoleScreen(
             ) {
                 if (done) {
                     ChargeSecondaryButton(
-                        text = "重新执行",
+                        text = t("android.module_install.retry"),
                         modifier = Modifier.weight(1f),
                         enabled = !running,
                         onClick = {
@@ -296,14 +297,16 @@ fun ModuleInstallConsoleScreen(
                         },
                     )
                     ChargePrimaryButton(
-                        text = if (success) "完成" else "返回",
+                        text = t(
+                            if (success) "android.common.done" else "android.common.back",
+                        ),
                         compact = true,
                         modifier = Modifier.weight(1f),
                         onClick = onFinished,
                     )
                 } else {
                     ChargeSecondaryButton(
-                        text = "取消返回",
+                        text = t("android.module_install.cancel"),
                         enabled = !running,
                         onClick = onBack,
                     )

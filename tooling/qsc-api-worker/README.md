@@ -1,4 +1,4 @@
-# QSC device-db Worker
+# QSC API Worker
 
 | kind            | 行为                                                                                          |
 | --------------- | --------------------------------------------------------------------------------------------- |
@@ -9,7 +9,7 @@
 
 1. `https://qsc.angelxyj.dpdns.org/v1/report`
 2. `https://qsc.angelxyj.ds5.net/v1/report`
-3. `https://qsc-device-db.xuxiaomo.workers.dev/v1/report`
+3. `https://qsc-api.xuxiaomo.workers.dev/v1/report`
 
 | 方法 | 路径         | 说明                                                                        |
 | ---- | ------------ | --------------------------------------------------------------------------- |
@@ -32,12 +32,12 @@
 ## 一次性配置
 
 ```bash
-cd tooling/device-db-worker
+cd tooling/qsc-api-worker
 npm install
 npx wrangler login
 
 # 1) KV
-npx wrangler kv namespace create qsc-device-db-queue
+npx wrangler kv namespace create qsc-api-store
 # 把输出的 id 填进 wrangler.toml → [[kv_namespaces]].id
 
 # 2) Secrets
@@ -69,10 +69,10 @@ curl -sS "https://qsc.angelxyj.dpdns.org/v1/queue" \
 
 | 项                  | 值                                           |
 | ------------------- | -------------------------------------------- |
-| Root directory      | `tooling/device-db-worker`                   |
+| Root directory      | `tooling/qsc-api-worker`                     |
 | Deploy command      | `npx wrangler deploy`                        |
 | 非生产分支构建      | 关闭（仅 `main` 触发 `npx wrangler deploy`） |
-| Build watch paths   | `tooling/device-db-worker/*`                 |
+| Build watch paths   | `tooling/qsc-api-worker/*`                   |
 | Variables / Secrets | `GITHUB_TOKEN`、`FLUSH_SECRET`               |
-| KV                  | 绑定名为 `QUEUE`                             |
+| KV                  | 显示名 `qsc-api-store`；绑定名 `STORE`       |
 | Triggers → Cron     | `0 0 * * 1`（与 wrangler.toml 一致）         |

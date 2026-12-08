@@ -1,5 +1,6 @@
 package com.qsc.battery.ui.design.charge
 
+import com.qsc.battery.data.i18n.t
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -85,7 +86,7 @@ fun ChargeTitleBar(title: String, onBack: () -> Unit) {
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-            contentDescription = "返回",
+            contentDescription = t("android.common.back"),
             tint = ChargeTheme.colors.ink,
             modifier = Modifier
                 .size(40.dp)

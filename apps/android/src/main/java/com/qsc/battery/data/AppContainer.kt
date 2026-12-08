@@ -2,6 +2,7 @@ package com.qsc.battery.data
 
 import android.content.Context
 import com.qsc.battery.core.RootBridge
+import com.qsc.battery.data.i18n.LocaleRepository
 import com.qsc.battery.data.repo.ConfigRepository
 import com.qsc.battery.data.repo.DaemonRepository
 import com.qsc.battery.data.repo.DeviceReportRepository
@@ -24,16 +25,29 @@ class AppContainer(context: Context) {
     val appContext = context.applicationContext
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val root = RootBridge()
+    val localeRepository = LocaleRepository(appContext, root)
     val settingsRepository = SettingsRepository(appContext)
     val statusRepository = StatusRepository(root)
     val configRepository = ConfigRepository(root)
-    val logRepository = LogRepository(appContext, root)
-    val deviceReportRepository = DeviceReportRepository(root)
+    val logRepository = LogRepository(appContext, root) {
+        localeRepository.messages.value
+    }
+    val deviceReportRepository = DeviceReportRepository(root) {
+        localeRepository.messages.value
+    }
     val updateRepository = UpdateRepository(appContext, root)
-    val moduleInstallRepository = ModuleInstallRepository(appContext, root, updateRepository)
+    val moduleInstallRepository = ModuleInstallRepository(
+        appContext,
+        root,
+        updateRepository,
+    ) {
+        localeRepository.messages.value
+    }
     val daemonRepository = DaemonRepository(root)
     val profilesRepository = ProfilesRepository(root)
-    val updateDownloadNotifier = UpdateDownloadNotifier(appContext)
+    val updateDownloadNotifier = UpdateDownloadNotifier(appContext) {
+        localeRepository.messages.value
+    }
     val updatesSession = UpdatesSession(
         updates = updateRepository,
         modules = moduleInstallRepository,
@@ -41,6 +55,7 @@ class AppContainer(context: Context) {
         status = statusRepository,
         settings = settingsRepository,
         notifier = updateDownloadNotifier,
+        messages = { localeRepository.messages.value },
         scope = appScope,
     )
 

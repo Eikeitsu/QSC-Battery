@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "@/shared/i18n";
 import CodeEditorPopup from "@/shared/ui/CodeEditorPopup.vue";
 import { LIMITS } from "@/shared";
 import { useConfigFormContext } from "@/composables";
 import ConfigBlock from "../ConfigBlock.vue";
 
+const { t } = useI18n();
 const { store } = useConfigFormContext();
 const pathEditorOpen = ref(false);
 
@@ -29,34 +31,42 @@ async function onPathsConfirm(text: string) {
 </script>
 
 <template>
-  <ConfigBlock nested label="进阶（重申 / 节点）">
+  <ConfigBlock nested :label="t('webui.config.current.advanced.label')">
     <van-field
       v-model.number="store.current.current_reaffirm_sec"
       type="digit"
-      label="重申间隔秒"
-      :placeholder="`0–${LIMITS.reaffirmSecMax}，0=关`"
+      :label="t('webui.config.current.advanced.reaffirm')"
+      :placeholder="
+        t('webui.config.current.advanced.reaffirm_placeholder', {
+          max: LIMITS.reaffirmSecMax,
+        })
+      "
       input-align="right"
       @change="saveAdvanced"
     />
     <van-field
       v-model.number="store.current.current_drift_ua"
       type="digit"
-      label="漂移裕量 µA"
-      placeholder="偏高超过此值才强制重申"
+      :label="t('webui.config.current.advanced.drift')"
+      :placeholder="t('webui.config.current.advanced.drift_placeholder')"
       input-align="right"
       @change="saveAdvanced"
     />
     <van-field
       v-model.number="store.current.current_step_ua"
       type="digit"
-      label="降流台阶 µA"
-      placeholder="0=直接写目标"
+      :label="t('webui.config.current.advanced.step')"
+      :placeholder="t('webui.config.current.advanced.step_placeholder')"
       input-align="right"
       @change="saveAdvanced"
     />
     <van-cell
-      title="电流节点路径"
-      :label="`${(store.current.battery_current || []).length} 条 · 点按编辑`"
+      :title="t('webui.config.current.advanced.paths')"
+      :label="
+        t('webui.config.current.advanced.paths_count', {
+          n: (store.current.battery_current || []).length,
+        })
+      "
       is-link
       @click="pathEditorOpen = true"
     />
@@ -64,8 +74,8 @@ async function onPathsConfirm(text: string) {
 
   <CodeEditorPopup
     v-model:show="pathEditorOpen"
-    title="电流节点路径"
-    hint="每行一个 /sys 或 /proc 路径"
+    :title="t('webui.config.current.advanced.paths')"
+    :hint="t('webui.config.current.advanced.paths_hint')"
     :text="pathText"
     @confirm="onPathsConfirm"
   />

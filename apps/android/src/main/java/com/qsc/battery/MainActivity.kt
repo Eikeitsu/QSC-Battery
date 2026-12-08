@@ -6,6 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.ui.QscAppRoot
 import com.qsc.battery.ui.theme.ColorMode
 import com.qsc.battery.ui.theme.QscTheme
@@ -56,6 +58,7 @@ class MainActivity : ComponentActivity() {
             val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(
                 initialValue = ThemeSettings(),
             )
+            val messages by container.localeRepository.messages.collectAsStateWithLifecycle()
             val effective = remember(settings, forceSafe) {
                 if (forceSafe) ThemeBootGuard.safeSettings(settings) else settings
             }
@@ -81,7 +84,12 @@ class MainActivity : ComponentActivity() {
                         container.settingsRepository.setColorMode(ColorMode.SYSTEM)
                     }
                 }
-                QscAppRoot(container = container)
+                LaunchedEffect(container) {
+                    container.localeRepository.refresh()
+                }
+                CompositionLocalProvider(LocalI18nMessages provides messages) {
+                    QscAppRoot(container = container)
+                }
             }
         }
     }

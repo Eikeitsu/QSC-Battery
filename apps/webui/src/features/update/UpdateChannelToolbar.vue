@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { UPDATE_CHANNELS, UPDATE_CHANNEL_LABEL, type UpdateChannel } from "@/shared";
 
 defineProps<{
@@ -17,11 +18,13 @@ const emit = defineEmits<{
   preferCdn: [on: boolean];
   toggleTech: [];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <div class="toolbar">
-    <div class="seg" role="tablist" aria-label="更新通道">
+    <div class="seg" role="tablist" :aria-label="t('webui.update.channel.aria')">
       <button
         v-for="id in UPDATE_CHANNELS"
         :key="id"
@@ -33,26 +36,25 @@ const emit = defineEmits<{
         :disabled="busy || actionBusy"
         @click="emit('selectChannel', id)"
       >
-        {{ UPDATE_CHANNEL_LABEL[id] }}
+        {{ t(UPDATE_CHANNEL_LABEL[id]) }}
       </button>
     </div>
     <button
       type="button"
       class="refresh"
       :disabled="busy || actionBusy"
-      aria-label="刷新"
+      :aria-label="t('webui.common.refresh')"
       @click="emit('check', false)"
     >
-      {{ busy ? "…" : "刷新" }}
+      {{ busy ? "…" : t("webui.common.refresh") }}
     </button>
   </div>
 
   <div v-if="channel === 'ci'" class="cdn-row">
     <div class="cdn-text">
-      <p class="cdn-title">使用 CDN</p>
+      <p class="cdn-title">{{ t("webui.update.channel.use_cdn") }}</p>
       <p class="cdn-desc">
-        开启后 CI 元数据/产物走
-        jsDelivr（有缓存，刚发版若检不到可关闭或稍后再试）；关闭则走 GitHub raw
+        {{ t("webui.update.channel.cdn_hint") }}
       </p>
     </div>
     <van-switch
@@ -66,7 +68,7 @@ const emit = defineEmits<{
   <div class="meta">
     <p class="hint">{{ hint }}</p>
     <button type="button" class="tech-toggle" @click="emit('toggleTech')">
-      {{ showTech ? "收起" : "了解通道" }}
+      {{ showTech ? t("webui.common.collapse") : t("webui.update.channel.learn_more") }}
     </button>
   </div>
   <p v-if="showTech" class="tech">{{ tech }}</p>

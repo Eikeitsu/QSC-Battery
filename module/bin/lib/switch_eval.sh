@@ -172,18 +172,21 @@ if [ "$charge_eval" = "1" ]; then
 			fi
 			if [ "$first_stop" = "1" -a "$log_log" = "1" ]; then
 				if [ "$cpu_log" = "1" ]; then
-					qsc_log info "电量$battery_level 触发开关温控：停止充电 温度$temperature [$stop_nodes]"
-					qsc_notify qsc_stop "充电控制" "温度停充 ${temperature}°C · 电量 ${battery_level}%"
+					qsc_log info "$(qsc_t log.stop_temp "battery_level=$battery_level" "temperature=$temperature" "nodes=$stop_nodes")"
+					qsc_notify qsc_stop "$(qsc_t notify.title)" \
+						"$(qsc_t notify.stop_temp "temperature=$temperature" "battery_level=$battery_level")"
 					type qsc_event_thermal >/dev/null 2>&1 &&
 						qsc_event_thermal "温度停充 ${temperature}°C [$stop_nodes]"
 				elif [ -f "$DATADIR/app_stop_flag" ] && [ "$battery_stop_reason" != "1" ]; then
-					qsc_log info "电量$battery_level 按 App 停充 [$stop_nodes]"
-					qsc_notify qsc_stop "充电控制" "前台应用触发停充 · 电量 ${battery_level}%"
+					qsc_log info "$(qsc_t log.stop_app "battery_level=$battery_level" "nodes=$stop_nodes")"
+					qsc_notify qsc_stop "$(qsc_t notify.title)" \
+						"$(qsc_t notify.stop_app "battery_level=$battery_level")"
 					type qsc_event_stop >/dev/null 2>&1 &&
 						qsc_event_stop "应用停充 [$stop_nodes]"
 				else
-					qsc_log info "电量$battery_level 停止充电 [$stop_nodes]"
-					qsc_notify qsc_stop "充电控制" "已停充 · 电量 ${battery_level}%"
+					qsc_log info "$(qsc_t log.stop_level "battery_level=$battery_level" "nodes=$stop_nodes")"
+					qsc_notify qsc_stop "$(qsc_t notify.title)" \
+						"$(qsc_t notify.stop_level "battery_level=$battery_level")"
 					type qsc_event_stop >/dev/null 2>&1 &&
 						qsc_event_stop "电量停充 [$stop_nodes]"
 				fi
@@ -194,10 +197,11 @@ if [ "$charge_eval" = "1" ]; then
 			fi
 		elif [ "$first_stop" = "1" ]; then
 			if [ ! -f "$DATADIR/no_node_logged" ]; then
-				qsc_log error "电量$battery_level 未找到有效充电控制节点！请插电后在 Action 测开关，或执行 bin/test_switch.sh"
+				qsc_log error "$(qsc_t log.stop_failed_node "battery_level=$battery_level")"
 				touch "$DATADIR/no_node_logged"
 				touch "$DATADIR/stop_fail_hint"
-				qsc_notify qsc_fail "充电控制" "停充失败：未找到有效节点，请插电测开关"
+				qsc_notify qsc_fail "$(qsc_t notify.title)" \
+					"$(qsc_t notify.stop_fail_node)"
 				type qsc_event_warn >/dev/null 2>&1 &&
 					qsc_event_warn "停充失败：无有效节点"
 			fi
@@ -261,7 +265,7 @@ else
 		if [ "$unplug_restore" = "0" ]; then
 			# 不清 power_switch / 不还原节点：再插上仍保持停充直到恢复阈值
 			# 边沿 UNPLUG 已由 qsc_note_unplug_edge 记过；这里只补说明日志
-			qsc_log info "已拔出充电器，保留停充状态（未还原节点）"
+			qsc_log info "$(qsc_t log.unplug_keep)"
 			qsc_log_once_clear unplug_restore
 		else
 			qsc_power_start
@@ -273,7 +277,7 @@ else
 				rm -f "$DATADIR/charge_full_done" "$DATADIR/charge_full_since" "$DATADIR/now_c"
 				qsc_clear_active_switch
 				qsc_stop_wakelock_release
-				qsc_log info "已拔出充电器，还原充电节点并清除停充状态 [$start_node <- $start_val]"
+				qsc_log info "$(qsc_t log.unplug_restored "node=$start_node" "value=$start_val")"
 				# 边沿若因 lean 漏记，这里补一条（.unplug_noted 已存在则跳过）
 				type qsc_note_unplug_edge >/dev/null 2>&1 &&
 					qsc_note_unplug_edge "充电器拔出，已还原节点"
@@ -282,7 +286,7 @@ else
 			else
 				# 还原失败时保留标记，交给恢复流程继续重试，避免节点停在停充态却没人管
 				touch "$DATADIR/resume_fail_hint"
-				qsc_log_once unplug_restore warn "拔出充电器后还原充电节点失败，将持续重试"
+				qsc_log_once unplug_restore warn "$(qsc_t log.unplug_restore_failed)"
 				type qsc_event_warn >/dev/null 2>&1 &&
 					qsc_event_warn "拔线后还原节点失败"
 			fi

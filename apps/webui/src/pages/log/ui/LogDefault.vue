@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import type { ChargeEvent } from "@/shared/api/events";
 import type { LogEntry, LogSession } from "@/shared";
 import { useAppStore } from "@/stores";
@@ -32,11 +33,13 @@ defineEmits<{
   "update:logTab": [v: LogPageTab];
 }>();
 
+const { t } = useI18n();
+
 const store = useAppStore();
 </script>
 
 <template>
-  <div class="tabs" role="tablist" aria-label="日志视图">
+  <div class="tabs" role="tablist" :aria-label="t('webui.log.view_aria')">
     <button
       type="button"
       role="tab"
@@ -45,7 +48,7 @@ const store = useAppStore();
       :aria-selected="logTab === 'runtime'"
       @click="$emit('update:logTab', 'runtime')"
     >
-      运行日志
+      {{ t("webui.log.runtime") }}
     </button>
     <button
       type="button"
@@ -55,7 +58,7 @@ const store = useAppStore();
       :aria-selected="logTab === 'events'"
       @click="$emit('update:logTab', 'events')"
     >
-      充电事件
+      {{ t("webui.log.events") }}
     </button>
   </div>
 
@@ -63,18 +66,20 @@ const store = useAppStore();
     <section class="card meta">
       <div class="row">
         <div class="row-text">
-          <span class="row-title">运行日志</span>
-          <span class="row-sub">最近 {{ store.logLines }} 行 · {{ store.logSize }}</span>
+          <span class="row-title">{{ t("webui.log.runtime") }}</span>
+          <span class="row-sub">{{
+            t("webui.log.recent_lines", { lines: store.logLines, size: store.logSize })
+          }}</span>
         </div>
         <div class="actions">
           <van-button size="small" type="primary" plain @click="$emit('refresh')">
-            刷新
+            {{ t("webui.log.refresh") }}
           </van-button>
           <van-button size="small" type="danger" plain @click="$emit('clear')">
-            清空
+            {{ t("webui.log.clear") }}
           </van-button>
           <van-button size="small" plain :loading="exporting" @click="$emit('export')">
-            导出
+            {{ t("webui.log.export") }}
           </van-button>
         </div>
       </div>
@@ -83,7 +88,7 @@ const store = useAppStore();
         @update:model-value="$emit('update:levelFilter', $event)"
       />
       <div class="toolbar">
-        <span class="toolbar-label">内容视图</span>
+        <span class="toolbar-label">{{ t("webui.log.content_view") }}</span>
         <LogViewToggle
           :model-value="viewMode"
           @update:model-value="$emit('update:viewMode', $event)"
@@ -104,22 +109,22 @@ const store = useAppStore();
     <section class="card meta">
       <div class="row">
         <div class="row-text">
-          <span class="row-title">充电事件</span>
+          <span class="row-title">{{ t("webui.log.events") }}</span>
           <span class="row-sub">{{ eventSummary }}</span>
         </div>
         <div class="actions">
           <van-button size="small" type="primary" plain @click="$emit('refresh-events')">
-            刷新
+            {{ t("webui.log.refresh") }}
           </van-button>
           <van-button size="small" type="danger" plain @click="$emit('clear')">
-            清空
+            {{ t("webui.log.clear") }}
           </van-button>
           <van-button size="small" plain :loading="exporting" @click="$emit('export')">
-            导出
+            {{ t("webui.log.export") }}
           </van-button>
         </div>
       </div>
-      <p class="hint">记录插拔、停充、恢复与异常节点，便于回顾充电过程。</p>
+      <p class="hint">{{ t("webui.log.events_hint") }}</p>
     </section>
     <section class="card events">
       <ChargeEventsPanel :events="events" :loading="loadingEvents" />

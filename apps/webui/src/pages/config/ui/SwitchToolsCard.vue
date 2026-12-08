@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { onMounted, ref } from "vue";
 import { showConfirmDialog, showToast, showSuccessToast } from "vant";
 import SectionHead from "@/shared/ui/SectionHead.vue";
@@ -20,9 +21,13 @@ async function onDebugToggle(v: boolean) {
     const ok = await api.setDebugOn(v);
     if (ok) {
       debugOn.value = v;
-      showToast(v ? "已开详细调试日志" : "已关详细调试日志");
+      showToast(
+        v
+          ? t("webui.config.switch_tools.debug_on")
+          : t("webui.config.switch_tools.debug_off"),
+      );
     } else {
-      showToast("切换失败");
+      showToast(t("webui.common.switch_failed"));
       await refreshDebug();
     }
   } finally {
@@ -33,43 +38,47 @@ async function onDebugToggle(v: boolean) {
 async function onClearCache() {
   try {
     await showConfirmDialog({
-      title: "清除开关缓存",
-      message:
-        "将删除 list_switch / device.profile，重启后重新探测。用于升级后出现充电反复启停或停充无效。",
+      title: t("webui.config.switch_tools.clear_title"),
+      message: t("webui.config.switch_tools.clear_message"),
     });
   } catch {
     return;
   }
-  if (await api.clearSwitchCache()) showSuccessToast("已清除，请重启设备");
-  else showToast("清除失败");
+  if (await api.clearSwitchCache())
+    showSuccessToast(t("webui.config.switch_tools.cleared_restart"));
+  else showToast(t("webui.common.clear_failed"));
 }
 
 async function onTestSwitch(full: boolean) {
   try {
     await showConfirmDialog({
-      title: full ? "完整测开关" : "快速测开关",
+      title: full
+        ? t("webui.config.switch_tools.full_test")
+        : t("webui.config.switch_tools.quick_test"),
       message: full
-        ? "请保持插电。将逐条测试候选节点，耗时可能较长，测完会恢复充电。"
-        : "请保持插电。快速模式最多测约 12 条候选；完整测试请选下方完整测开关。",
+        ? t("webui.config.switch_tools.full_message")
+        : t("webui.config.switch_tools.quick_message"),
     });
   } catch {
     return;
   }
   testing.value = true;
-  showToast("已后台启动测开关，请保持插电…");
+  showToast(t("webui.config.switch_tools.started"));
   try {
     const r = await api.runTestSwitch(full);
     if (!r.ok && !/started|already/.test(r.output)) {
-      showToast("启动测开关失败");
+      showToast(t("webui.config.switch_tools.start_failed"));
       return;
     }
     const { status, summary } = await api.waitSwitchTestDone(full ? 300_000 : 120_000);
     const msg = (summary || status || "").slice(0, 900);
     try {
       await showConfirmDialog({
-        title: /^done/.test(status) ? "测开关完成" : "测开关状态",
-        message: msg || status || "无详细输出，可查看 data/switch_test.log",
-        confirmButtonText: "知道了",
+        title: /^done/.test(status)
+          ? t("webui.config.switch_tools.done")
+          : t("webui.config.switch_tools.status"),
+        message: msg || status || t("webui.config.switch_tools.no_output"),
+        confirmButtonText: t("webui.common.got_it"),
         showCancelButton: false,
       });
     } catch {
@@ -83,35 +92,40 @@ async function onTestSwitch(full: boolean) {
 onMounted(() => {
   void refreshDebug();
 });
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <SectionHead title="测开关与缓存" hint="排障用；日常用上方首选开关即可" />
+  <SectionHead
+    :title="t('webui.config.switch_tools.title')"
+    :hint="t('webui.config.switch_tools.hint')"
+  />
   <ThemedCard>
     <SwitchCell
-      title="详细调试日志"
-      label="插电/停充/涓流/电流/qscd 等写入 log.log；随开随关"
+      :title="t('webui.config.switch_tools.debug')"
+      :label="t('webui.config.switch_tools.debug_hint')"
       :model-value="debugOn"
       :disabled="debugBusy"
       @update:model-value="onDebugToggle"
     />
     <van-cell
-      title="快速测开关"
-      label="插电 · 约 12 条候选"
+      :title="t('webui.config.switch_tools.quick_test')"
+      :label="t('webui.config.switch_tools.quick_label')"
       is-link
       :disabled="testing"
       @click="onTestSwitch(false)"
     />
     <van-cell
-      title="完整测开关"
-      label="插电 · 全部候选（较慢）"
+      :title="t('webui.config.switch_tools.full_test')"
+      :label="t('webui.config.switch_tools.full_label')"
       is-link
       :disabled="testing"
       @click="onTestSwitch(true)"
     />
     <van-cell
-      title="清除开关缓存并提示重启"
-      label="删除 list_switch / device.profile"
+      :title="t('webui.config.switch_tools.clear_cell')"
+      :label="t('webui.config.switch_tools.clear_label')"
       is-link
       @click="onClearCache"
     />

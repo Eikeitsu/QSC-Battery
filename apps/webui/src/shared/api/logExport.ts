@@ -1,9 +1,25 @@
 import { APP } from "@/shared/config/app";
 import { PATHS } from "@/shared/config/paths";
+import { i18n } from "@/shared/i18n";
 import { exec } from "./ksu";
 
 export type LogExportResult =
   { ok: true; path: string; kind: "tar" | "dir" } | { ok: false; message: string };
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
+
+const EXPORT_ERR_KEYS: Record<string, string> = {
+  cannot_create_download: "webui.log.export.err.cannot_create_download",
+  cannot_create_dir: "webui.log.export.err.cannot_create_dir",
+  no_files: "webui.log.export.err.no_files",
+};
+
+function exportErrMessage(code: string): string {
+  const key = EXPORT_ERR_KEYS[code];
+  if (key) return t(key);
+  return code;
+}
 
 /**
  * 收集排障材料到 /sdcard/Download。
@@ -16,11 +32,11 @@ DATADIR='${PATHS.DATADIR}'
 STAMP="$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)"
 OUT_DIR=/sdcard/Download
 [ -d "$OUT_DIR" ] || OUT_DIR=/sdcard
-mkdir -p "$OUT_DIR" 2>/dev/null || { echo 'ERR=无法创建 Download'; exit 1; }
+mkdir -p "$OUT_DIR" 2>/dev/null || { echo 'ERR=cannot_create_download'; exit 1; }
 NAME="QSC-Battery_logs_$STAMP"
 ST="$OUT_DIR/$NAME"
 rm -rf "$ST" 2>/dev/null
-mkdir -p "$ST" 2>/dev/null || { echo 'ERR=无法创建导出目录'; exit 1; }
+mkdir -p "$ST" 2>/dev/null || { echo 'ERR=cannot_create_dir'; exit 1; }
 
 if [ -f '${PATHS.LOG_FILE}' ]; then
   tail -c 4194304 '${PATHS.LOG_FILE}' >"$ST/log.log" 2>/dev/null || true
@@ -83,7 +99,7 @@ HU=/data/adb/qsc/runtime/diagnostics/hot_update.log
 
 chmod -R a+r "$ST" 2>/dev/null || true
 n="$(find "$ST" -type f 2>/dev/null | wc -l | tr -d ' ')"
-case "$n" in ""|0) echo 'ERR=未收集到任何文件'; exit 1 ;; esac
+case "$n" in ""|0) echo 'ERR=no_files'; exit 1 ;; esac
 
 TAR="$OUT_DIR/$NAME.tar.gz"
 rm -f "$TAR" 2>/dev/null
@@ -100,13 +116,16 @@ echo "OK=dir:$ST"
   const r = await exec(script, 60_000);
   const out = `${r.stdout || ""}\n${r.stderr || ""}`;
   const err = out.match(/ERR=([^\n\r]+)/);
-  if (err) return { ok: false, message: err[1].trim() };
+  if (err) return { ok: false, message: exportErrMessage(err[1].trim()) };
   const ok = out.match(/OK=(tar|dir):([^\n\r]+)/);
   if (!ok) {
-    if (r.errno === -2) return { ok: false, message: "保存超时" };
+    if (r.errno === -2) return { ok: false, message: t("webui.log.export.timeout") };
     return {
       ok: false,
-      message: r.errno !== 0 ? `导出失败 (rc=${r.errno})` : "导出失败：无有效输出",
+      message:
+        r.errno !== 0
+          ? t("webui.log.export.failed_rc", { code: r.errno })
+          : t("webui.log.export.failed_empty"),
     };
   }
   return {

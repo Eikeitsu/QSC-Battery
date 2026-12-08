@@ -42,8 +42,9 @@ if [ -f "$DATADIR/power_switch" ] && [ "$module_off" != "1" ]; then
 	if [ "$battery_level" -le "$QSC_EMERGENCY_LEVEL" ] 2>/dev/null; then
 		if [ "$temp_ready" = "0" ] || [ "$app_ready" = "0" ]; then
 			qsc_log_once emerg_resume warn \
-				"电量$battery_level 已低于安全线 ${QSC_EMERGENCY_LEVEL}%，忽略温控/应用停充，强制恢复充电"
-			qsc_notify qsc_resume "充电控制" "电量过低（${battery_level}%），已强制恢复充电"
+				"$(qsc_t log.emergency_resume "battery_level=$battery_level" "emergency_level=$QSC_EMERGENCY_LEVEL")"
+			qsc_notify qsc_resume "$(qsc_t notify.title)" \
+				"$(qsc_t notify.resume_low "battery_level=$battery_level")"
 			type qsc_event_warn >/dev/null 2>&1 &&
 				qsc_event_warn "低电量紧急恢复（≤${QSC_EMERGENCY_LEVEL}%）"
 		fi
@@ -63,17 +64,19 @@ if [ -f "$DATADIR/power_switch" ] && [ "$module_off" != "1" ]; then
 		else
 			# 还原失败在这里原先完全静默：标记留着、节点还停着、用户只看到充不进电
 			touch "$DATADIR/resume_fail_hint"
-			qsc_log_once resume_fail error "已满足恢复条件但还原充电节点失败，将持续重试"
+			qsc_log_once resume_fail error "$(qsc_t log.resume_failed)"
 		fi
 		if [ "$log_log2" = "1" ]; then
 			if [ "$cpu_log2" = "1" ]; then
-				qsc_log info "电量$battery_level 触发开关温控：恢复充电 温度$temperature [$start_node <- $start_val]"
-				qsc_notify qsc_resume "充电控制" "温度恢复充电 ${temperature}°C · 电量 ${battery_level}%"
+				qsc_log info "$(qsc_t log.resume_temp "battery_level=$battery_level" "temperature=$temperature" "node=$start_node" "value=$start_val")"
+				qsc_notify qsc_resume "$(qsc_t notify.title)" \
+					"$(qsc_t notify.resume_temp "temperature=$temperature" "battery_level=$battery_level")"
 				type qsc_event_start >/dev/null 2>&1 &&
 					qsc_event_start "温度恢复 ${temperature}°C"
 			else
-				qsc_log info "电量$battery_level 恢复充电 [$start_node <- $start_val]"
-				qsc_notify qsc_resume "充电控制" "已恢复充电 · 电量 ${battery_level}%"
+				qsc_log info "$(qsc_t log.resume_level "battery_level=$battery_level" "node=$start_node" "value=$start_val")"
+				qsc_notify qsc_resume "$(qsc_t notify.title)" \
+					"$(qsc_t notify.resume_ok "battery_level=$battery_level")"
 				type qsc_event_start >/dev/null 2>&1 &&
 					qsc_event_start "恢复充电"
 			fi

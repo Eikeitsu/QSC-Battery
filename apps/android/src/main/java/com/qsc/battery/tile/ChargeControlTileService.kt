@@ -3,6 +3,7 @@ package com.qsc.battery.tile
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.qsc.battery.QscApp
 import com.qsc.battery.R
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
@@ -19,6 +20,8 @@ import kotlinx.coroutines.launch
 class ChargeControlTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val root = RootBridge()
+    private fun t(key: String) =
+        (application as? QscApp)?.container?.localeRepository?.messages?.value?.t(key) ?: key
 
     override fun onStartListening() {
         scope.launch { refresh() }
@@ -29,7 +32,7 @@ class ChargeControlTileService : TileService() {
             if (!root.isRootAvailable() || !root.exists(ModulePaths.MODULE_PROP)) {
                 qsTile?.apply {
                     state = Tile.STATE_UNAVAILABLE
-                    subtitle = "需要模块与 Root"
+                    subtitle = t("android.tile.module_root_required")
                     updateTile()
                 }
                 return@launch
@@ -50,19 +53,19 @@ class ChargeControlTileService : TileService() {
         tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_tile)
         if (!root.isRootAvailable()) {
             tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = "无 Root"
+            tile.subtitle = t("android.tile.no_root")
             tile.updateTile()
             return
         }
         if (!root.exists(ModulePaths.MODULE_PROP)) {
             tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = "未装模块"
+            tile.subtitle = t("android.tile.module_missing")
             tile.updateTile()
             return
         }
         val off = root.exists(ModulePaths.MODULE_OFF_FLAG)
         tile.state = if (off) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-        tile.subtitle = if (off) "已关闭" else "运行中"
+        tile.subtitle = t(if (off) "android.tile.disabled" else "android.tile.running")
         tile.updateTile()
     }
 }

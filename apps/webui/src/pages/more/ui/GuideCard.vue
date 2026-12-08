@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { useRouter } from "vue-router";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import ThemedCard from "@/shared/ui/ThemedCard.vue";
@@ -13,31 +14,35 @@ function goSwitches() {
 function goDevice() {
   void router.push({ name: SubRouteName.MoreDevice });
 }
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <SectionHead title="使用说明" hint="路径与常见用法" />
+  <SectionHead :title="t('webui.more.guide.title')" :hint="t('webui.more.guide.hint')" />
   <ThemedCard>
     <div class="guide">
       <p>
-        配置目录：
+        {{ t("webui.more.guide.config_dir") }}
         <code>{{ PATHS.MODDIR }}/config/</code>
       </p>
       <p>
-        运行数据：
+        {{ t("webui.more.guide.data_dir") }}
         <code>{{ PATHS.DATADIR }}</code>
       </p>
-      <p>过夜建议停止 80–90%；与其它限流模块同装时开启兼容模式。</p>
+      <p>{{ t("webui.more.guide.overnight") }}</p>
       <p>
-        停充节点问题请到
+        {{ t("webui.more.guide.switch_problem") }}
         <button type="button" class="link" @click="goSwitches">
-          策略 → 供电开关与排障
+          {{ t("webui.more.guide.switch_link") }}
         </button>
-        ；机型分享见
-        <button type="button" class="link" @click="goDevice">机型与社区</button>
+        {{ t("webui.more.guide.community_prefix") }}
+        <button type="button" class="link" @click="goDevice">
+          {{ t("webui.routes.more_device") }}
+        </button>
         。
       </p>
-      <p>详细说明见在线文档。</p>
+      <p>{{ t("webui.more.guide.docs") }}</p>
     </div>
   </ThemedCard>
 </template>

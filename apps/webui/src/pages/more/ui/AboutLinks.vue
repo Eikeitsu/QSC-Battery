@@ -1,18 +1,37 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import { useI18n } from "@/shared/i18n";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import ThemedCard from "@/shared/ui/ThemedCard.vue";
 import { ABOUT_NAV_LINKS } from "@/shared";
 import { useAboutActions } from "../composables/useAboutActions";
 
+const { t } = useI18n();
 const { tipOpen, open, tipAuthor } = useAboutActions();
 const base = import.meta.env.BASE_URL;
+
+const navLinks = computed(() =>
+  ABOUT_NAV_LINKS.map((item) => ({
+    url: item.url,
+    title: t(item.titleKey),
+    label:
+      "labelKey" in item && item.labelKey
+        ? t(item.labelKey)
+        : "label" in item
+          ? item.label
+          : "",
+  })),
+);
 </script>
 
 <template>
-  <SectionHead title="链接与打赏" hint="文档、仓库与支持原作者" />
+  <SectionHead
+    :title="t('webui.more.about.links_title')"
+    :hint="t('webui.more.about.links_hint')"
+  />
   <ThemedCard>
     <van-cell
-      v-for="item in ABOUT_NAV_LINKS"
+      v-for="item in navLinks"
       :key="item.url"
       :title="item.title"
       :label="item.label"
@@ -20,20 +39,24 @@ const base = import.meta.env.BASE_URL;
       @click="open(item.url)"
     />
     <van-cell
-      title="投币捐赠"
-      label="支持原作者 top大佬（微信）"
+      :title="t('webui.more.about.donate_wechat')"
+      :label="t('webui.more.about.donate_wechat_label')"
       is-link
       @click="tipAuthor"
     />
     <van-cell
-      title="打赏"
-      label="许小墨"
+      :title="t('webui.more.about.tip')"
+      :label="t('webui.more.about.tip_label')"
       is-link
       :arrow-direction="tipOpen ? 'up' : 'down'"
       @click="tipOpen = !tipOpen"
     />
     <div v-show="tipOpen" class="tip-box">
-      <img class="tip-qr" :src="`${base}assets/tip.png`" alt="打赏码" />
+      <img
+        class="tip-qr"
+        :src="`${base}assets/tip.png`"
+        :alt="t('webui.more.about.tip_alt')"
+      />
     </div>
   </ThemedCard>
 </template>

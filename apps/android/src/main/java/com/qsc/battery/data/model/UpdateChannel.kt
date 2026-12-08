@@ -1,9 +1,9 @@
 package com.qsc.battery.data.model
 
-enum class UpdateChannel(val wire: String, val label: String) {
-    Stable("stable", "正式"),
-    Prerelease("prerelease", "预发布"),
-    Ci("ci", "CI"),
+enum class UpdateChannel(val wire: String, val labelKey: String) {
+    Stable("stable", "android.updates.channel.stable"),
+    Prerelease("prerelease", "android.updates.channel.prerelease"),
+    Ci("ci", "android.updates.channel.ci"),
     ;
 
     companion object {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "@/shared/i18n";
 import { showConfirmDialog } from "vant";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import ThemedCard from "@/shared/ui/ThemedCard.vue";
@@ -8,6 +9,7 @@ import { highlightPowerSwitch } from "@/shared";
 import { looksLikePolicySwitch } from "@/shared/lib/policySwitch";
 import { useConfigFormContext } from "@/composables";
 
+const { t } = useI18n();
 const { powerSwitchText, savePowerSwitches } = useConfigFormContext();
 const editorOpen = ref(false);
 
@@ -32,9 +34,8 @@ async function onConfirm(text: string) {
   if (hasPolicy) {
     try {
       await showConfirmDialog({
-        title: "策略类节点警告",
-        message:
-          "内容含 night_charging / cool_mode 等策略节点，小米等机型易出现充电反复启停。确认仍要保存？",
+        title: t("webui.config.power_switch.policy_title"),
+        message: t("webui.config.power_switch.policy_message"),
       });
     } catch {
       return;
@@ -46,7 +47,10 @@ async function onConfirm(text: string) {
 </script>
 
 <template>
-  <SectionHead title="自定义供电开关" hint="自动扫描无效时可按下列格式填写，每行一个" />
+  <SectionHead
+    :title="t('webui.config.power_switch.title')"
+    :hint="t('webui.config.power_switch.hint')"
+  />
   <ThemedCard>
     <div
       class="preview"
@@ -59,25 +63,23 @@ async function onConfirm(text: string) {
       <!-- eslint-disable-next-line vue/no-v-html -->
       <pre v-if="!empty" class="preview-code qsc-code" v-html="previewHtml"></pre>
       <span v-else class="ph">/sys/.../node start=1 stop=0</span>
-      <span class="preview-tag">点击编辑</span>
+      <span class="preview-tag">{{ t("webui.config.power_switch.edit") }}</span>
     </div>
     <p class="field-hint pad-x">
-      格式：路径 start=开值 stop=关值。空格可用
-      ::。保存后优先于全量扫描；留空则仅用自动探测。
+      {{ t("webui.config.power_switch.format") }}
     </p>
     <p v-if="policyWarn" class="field-hint pad-x warn">
-      当前含策略类节点，可能引起充电反复启停；优先用「首选停充开关」或测开关结果。
+      {{ t("webui.config.power_switch.policy_warn") }}
     </p>
     <p class="field-hint pad-x warn">
-      升级后若出现充电反复启停或停充无效：到下方「测开关与缓存」清除并重启，或插电后
-      Action 音量下测开关。
+      {{ t("webui.config.power_switch.upgrade_warn") }}
     </p>
   </ThemedCard>
 
   <CodeEditorPopup
     v-model:show="editorOpen"
-    title="自定义供电开关"
-    hint="每行一个节点 · 完成即保存"
+    :title="t('webui.config.power_switch.title')"
+    :hint="t('webui.config.power_switch.editor_hint')"
     :text="powerSwitchText"
     :highlight="highlightPowerSwitch"
     @confirm="onConfirm"

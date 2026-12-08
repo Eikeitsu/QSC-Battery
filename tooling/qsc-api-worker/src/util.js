@@ -1,5 +1,5 @@
 export const PATH_OK = /^\/(sys|proc)\//;
-export const UA = "qsc-device-db-worker";
+export const UA = "qsc-api-worker";
 export const DIAG_FILE_MAX = 512 * 1024;
 /** 与模块 INLINE_MAX 对齐 */
 export const DIAG_INLINE_MAX = 48000;

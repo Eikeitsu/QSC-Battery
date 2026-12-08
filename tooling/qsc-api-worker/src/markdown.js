@@ -38,7 +38,7 @@ export function issueMarkdown(body) {
   const pref = body.preferred || {};
   const active = body.active || {};
   const lines = [
-    "<!-- qsc-device-db auto -->",
+    "<!-- qsc-api auto -->",
     `<!-- dedupe_key=${body.dedupe_key} device=${id.device} model=${id.model} kind=${body.kind} -->`,
     "",
     "## 机型",
@@ -141,7 +141,7 @@ export function commentMarkdown(body) {
   const pref = body.preferred || {};
   const active = body.active || {};
   const lines = [
-    "<!-- qsc-device-db auto-comment -->",
+    "<!-- qsc-api auto-comment -->",
     `<!-- dedupe_key=${body.dedupe_key} device=${id.device} model=${id.model} kind=${body.kind} -->`,
     "",
     "> 机器人无法在 Issue 里跟人对话；同机型新材料追加于此，便于人工与自动汇合。",

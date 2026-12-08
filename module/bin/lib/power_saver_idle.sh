@@ -215,7 +215,7 @@ qsc_ps_wait() {
 		fi
 		if [ "$_race" = "1" ] && [ "$_race_rc" -eq 0 ] 2>/dev/null; then
 			if [ "$QSC_PS_WAIT_FAILURES" -gt 0 ] 2>/dev/null; then
-				qsc_log info "事件等待器已恢复（${QSC_PS_NATIVE_MODE:-wait}）"
+				qsc_log info "$(qsc_t log.daemon_recovered "mode=${QSC_PS_NATIVE_MODE:-wait}")"
 			fi
 			QSC_PS_WAIT_HELPER_OK=1
 			QSC_PS_WAIT_FAILURES=0
@@ -238,7 +238,7 @@ qsc_ps_wait() {
 		fi
 		if [ "$rc" -eq 0 ]; then
 			if [ "$QSC_PS_WAIT_FAILURES" -gt 0 ] 2>/dev/null; then
-				qsc_log info "事件等待器已恢复（${QSC_PS_NATIVE_MODE:-wait}）"
+				qsc_log info "$(qsc_t log.daemon_recovered "mode=${QSC_PS_NATIVE_MODE:-wait}")"
 			fi
 			QSC_PS_WAIT_HELPER_OK=1
 			QSC_PS_WAIT_FAILURES=0
@@ -267,7 +267,8 @@ qsc_ps_wait() {
 		type qsc_runtime_trace >/dev/null 2>&1 &&
 			qsc_runtime_trace "H9" "failure_marker_exit" "$?"
 		# endregion
-		qsc_log_once qscd warn "事件等待器不可用（${QSC_PS_NATIVE_MODE:-?} rc=${rc} reason=${QSC_PS_NATIVE_ERROR}），已退回定时轮询"
+		qsc_log_once qscd warn "$(qsc_t log.daemon_unavailable \
+			"mode=${QSC_PS_NATIVE_MODE:-?}" "result=$rc" "reason=$QSC_PS_NATIVE_ERROR")"
 		# region agent log
 		type qsc_runtime_trace >/dev/null 2>&1 &&
 			qsc_runtime_trace "H9" "failure_log_exit" "$?"

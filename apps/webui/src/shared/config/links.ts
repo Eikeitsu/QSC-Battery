@@ -22,27 +22,73 @@ export const LINKS = {
 export const DEVICE_REPORT_API_URLS = [
   "https://qsc.angelxyj.dpdns.org/v1/report",
   "https://qsc.angelxyj.ds5.net/v1/report",
-  "https://qsc-device-db.xuxiaomo.workers.dev/v1/report",
+  "https://qsc-api.xuxiaomo.workers.dev/v1/report",
 ] as const;
 
 /** 预设查询 URL 优先级（与上报同域名） */
 export const DEVICE_PRESET_API_URLS = [
   "https://qsc.angelxyj.dpdns.org/v1/preset",
   "https://qsc.angelxyj.ds5.net/v1/preset",
-  "https://qsc-device-db.xuxiaomo.workers.dev/v1/preset",
+  "https://qsc-api.xuxiaomo.workers.dev/v1/preset",
 ] as const;
 
 export const DEVICE_PRESETS_URLS = [LINKS.devicePresets, LINKS.devicePresetsRaw] as const;
 
+/** i18n Worker API 优先级：org → net → workers.dev。 */
+export const I18N_API_URLS = [
+  "https://qsc.angelxyj.dpdns.org/v1/i18n",
+  "https://qsc.angelxyj.ds5.net/v1/i18n",
+  "https://qsc-api.xuxiaomo.workers.dev/v1/i18n",
+] as const;
+
+/** 静态语言包回退：Pages → raw → jsDelivr。 */
+export const I18N_CATALOG_URLS = [
+  "https://eikeitsu.github.io/QSC-Battery/i18n/catalog.json",
+  "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/i18n/catalog.json",
+  "https://cdn.jsdelivr.net/gh/Eikeitsu/QSC-Battery@main/docs/public/i18n/catalog.json",
+] as const;
+
+const I18N_DOCUMENT_BASE_URLS = [
+  "https://eikeitsu.github.io/QSC-Battery/i18n",
+  "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/i18n",
+  "https://cdn.jsdelivr.net/gh/Eikeitsu/QSC-Battery@main/docs/public/i18n",
+] as const;
+
+export function i18nLocaleDocumentUrls(file: string): string[] {
+  const safeFile = /^[A-Za-z0-9._-]+\.json$/.test(file) ? file : "";
+  if (!safeFile) return [];
+  return I18N_DOCUMENT_BASE_URLS.map((base) => `${base}/${safeFile}`);
+}
+
 export const ABOUT_NAV_LINKS = [
-  { title: "本仓库", label: "GitHub · Releases", url: LINKS.repo },
-  { title: "使用文档", label: "安装、配置与常见问题", url: LINKS.docs },
-  { title: "QSC 定量停充", label: "top大佬 · GitHub", url: LINKS.origin },
+  {
+    titleKey: "webui.more.links.repo_title",
+    label: "GitHub · Releases",
+    url: LINKS.repo,
+  },
+  {
+    titleKey: "webui.more.links.docs_title",
+    labelKey: "webui.more.links.docs_label",
+    url: LINKS.docs,
+  },
+  {
+    titleKey: "webui.more.links.origin_title",
+    labelKey: "webui.more.links.origin_label",
+    url: LINKS.origin,
+  },
 ] as const;
 
 export const CREDITS = [
-  { name: "top大佬", role: "原作者", url: LINKS.coolapkAuthor },
-  { name: "许小墨", role: "WebUI 维护", url: LINKS.coolapkMaintainer },
+  {
+    name: "top大佬",
+    roleKey: "webui.more.credits.author",
+    url: LINKS.coolapkAuthor,
+  },
+  {
+    name: "许小墨",
+    roleKey: "webui.more.credits.maintainer",
+    url: LINKS.coolapkMaintainer,
+  },
 ] as const;
 
 /** 兼容旧导入名 */

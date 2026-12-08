@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import ThemeSwitch from "@/shared/ui/ThemeSwitch.vue";
 import { useAppStore } from "@/stores";
 
 const store = useAppStore();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -16,7 +19,7 @@ const store = useAppStore();
       </div>
     </div>
     <div class="md3-status__switch">
-      <span class="md3-status__switch-label">模块总开关</span>
+      <span class="md3-status__switch-label">{{ t("webui.home.module_switch") }}</span>
       <ThemeSwitch
         :model-value="store.status.moduleOn"
         @update:model-value="store.toggleModule"

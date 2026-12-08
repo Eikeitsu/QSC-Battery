@@ -21,6 +21,7 @@ export const POWER_CONF_KEYS = [
   "native_impl",
   "description_enable",
   "stop_hold_wakelock",
+  "ui_locale",
 ] as const;
 
 export const NOTIFY_CONF_KEYS = [

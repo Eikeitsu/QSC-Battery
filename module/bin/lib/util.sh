@@ -471,7 +471,7 @@ qsc_notify() {
 	if [ "$tag" != "qsc_fail" ] && qsc_notify_quiet_now; then
 		return 0
 	fi
-	title="${title:-充电控制}"
+	title="${title:-$(qsc_t notify.title)}"
 	tag="$(printf '%s' "$tag" | tr -d "'\"\r\n")"
 	title="$(printf '%s' "$title" | tr -d "'\"\r\n")"
 	body="$(printf '%s' "$body" | tr -d "'\"\r\n")"
@@ -549,31 +549,31 @@ qsc_notify_power_status() {
 			;;
 	esac
 	if [ -f "$DATADIR/power_switch" ]; then
-		flow="已停充"
+		flow="$(qsc_t notify.power_flow_stopped)"
 	else
 		case "$batt_status" in
-			Charging|Full) flow="充电中" ;;
-			Discharging) flow="放电中" ;;
-			"Not charging") flow="未在充电" ;;
+			Charging|Full) flow="$(qsc_t notify.power_flow_charging)" ;;
+			Discharging) flow="$(qsc_t notify.power_flow_discharging)" ;;
+			"Not charging") flow="$(qsc_t notify.power_flow_not_charging)" ;;
 			*)
 				if [ "$ma" != "--" ] && [ "$ua" != "${ua#-}" ]; then
-					flow="放电中"
+					flow="$(qsc_t notify.power_flow_discharging)"
 				elif [ "$ma" != "--" ]; then
-					flow="充电中"
+					flow="$(qsc_t notify.power_flow_charging)"
 				else
-					flow="监测中"
+					flow="$(qsc_t notify.power_flow_monitoring)"
 				fi
 				;;
 		esac
 	fi
 	if [ "$ma" = "--" ]; then
-		body="电量 ${level}% · ${temp}°C · ${flow}"
+		body="$(qsc_t notify.power_body "battery_level=$level" "temperature=$temp" "flow=$flow")"
 	elif [ "$watts" = "--" ]; then
-		body="电量 ${level}% · ${temp}°C · ${flow} ${ma}mA"
+		body="$(qsc_t notify.power_body_current "battery_level=$level" "temperature=$temp" "flow=$flow" "current=$ma")"
 	else
-		body="电量 ${level}% · ${temp}°C · ${flow} ${ma}mA · ${watts}"
+		body="$(qsc_t notify.power_body_watts "battery_level=$level" "temperature=$temp" "flow=$flow" "current=$ma" "watts=$watts")"
 	fi
-	title="电池功耗"
+	title="$(qsc_t notify.power_title)"
 	prev="$(cat "$DATADIR/power_status_notify_body" 2>/dev/null | tr -d '\r\n')"
 	now="$(date +%s 2>/dev/null)"
 	case "$now" in ""|*[!0-9]*) now=0 ;; esac

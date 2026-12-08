@@ -56,7 +56,7 @@ export async function handleReport(request, env, ctx) {
   }
 
   // —— 自动资料：入队，满阈值可冲刷 ——
-  if (!env.QUEUE) return bad("QUEUE KV not bound", 500);
+  if (!env.STORE) return bad("STORE KV not bound", 500);
 
   const base = env.GITHUB_BASE || "main";
   const index = await loadIndexFromRepo(repo, token, base);
@@ -64,7 +64,7 @@ export async function handleReport(request, env, ctx) {
     return json({ ok: false, error: "duplicate", dedupe_key: body.dedupe_key }, 409);
   }
 
-  const q = await enqueueReport(env.QUEUE, body);
+  const q = await enqueueReport(env.STORE, body);
   const threshold = Math.max(1, parseInt(String(env.BATCH_THRESHOLD || "25"), 10) || 25);
   let flushResult = null;
   if (q.queue_size >= threshold) {

@@ -2,8 +2,12 @@
 import { exec } from "./ksu";
 import { PATHS } from "@/shared/config/paths";
 import { APP } from "@/shared/config/app";
+import { i18n } from "@/shared/i18n";
 import { toChannelAssetUrl } from "@/shared/lib/githubCdn";
 import { silentUnlinkFile } from "./silentUnlink";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 export interface LocalModuleInfo {
   version: string;
@@ -289,12 +293,14 @@ export async function downloadAndOpenModuleInstaller(zipUrl: string): Promise<{
 
 export function moduleInstallErrorText(code: string): string {
   const map: Record<string, string> = {
-    no_url: "没有模块下载地址",
-    download_failed: "下载失败，请检查网络或切换「使用 CDN」后重试",
-    download_empty: "下载文件为空",
-    open_manager_failed: "已下载，但未能打开模块管理器，请到 Download 目录手动刷入 zip",
-    install_failed: "无人值守刷入失败，且未能打开管理器；请到 Download 目录手动安装 zip",
-    no_ksu_bridge: "当前不在 KernelSU 等 WebUI 环境，无法自动刷入",
+    no_url: "webui.module_update.error.no_url",
+    download_failed: "webui.module_update.error.download_failed",
+    download_empty: "webui.module_update.error.download_empty",
+    open_manager_failed: "webui.module_update.error.open_manager_failed",
+    install_failed: "webui.module_update.error.install_failed",
+    no_ksu_bridge: "webui.module_update.error.no_ksu_bridge",
   };
-  return map[code] || `操作失败（${code || "未知"}）`;
+  const key = map[code];
+  if (key) return t(key);
+  return t("webui.module_update.error.generic", { code: code || "unknown" });
 }

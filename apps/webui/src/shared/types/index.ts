@@ -50,7 +50,8 @@ export type ConfigKey =
   | "loop_interval_near_window"
   | "native_daemon"
   | "native_impl"
-  | "chart_show";
+  | "chart_show"
+  | "ui_locale";
 
 export type Settings = Record<ConfigKey, string>;
 

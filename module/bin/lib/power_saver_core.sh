@@ -38,7 +38,7 @@ qsc_ps_native_impl_label() {
 	case "$(cat "$DATADIR/native_impl_used" 2>/dev/null | tr -d ' \r\n')" in
 		c|C) echo "C" ;;
 		rust|Rust) echo "Rust" ;;
-		*) echo "未知" ;;
+		*) echo "unknown" ;;
 	esac
 }
 
@@ -46,13 +46,13 @@ qsc_ps_native_impl_label() {
 qsc_ps_log_startup() {
 	local mode impl
 	if [ ! -x "$BINDIR/qscd" ]; then
-		qsc_log info "事件等待器未安装，主循环使用定时轮询"
+		qsc_log info "$(qsc_t log.daemon_polling)"
 		return 0
 	fi
 	impl="$(qsc_ps_native_impl_label)"
 	mode="wait-event"
 	qsc_ps_watch_supported && mode="watch"
-	qsc_log info "事件等待器已启用（${impl} 版，${mode}）"
+	qsc_log info "$(qsc_t log.daemon_enabled "implementation=$impl" "mode=$mode")"
 }
 
 qsc_ps_native_parse_stderr() {

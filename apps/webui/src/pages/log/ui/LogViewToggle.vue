@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
+
 defineProps<{
   modelValue: "flat" | "session";
 }>();
@@ -6,10 +8,12 @@ defineProps<{
 defineEmits<{
   "update:modelValue": [v: "flat" | "session"];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <div class="view-toggle" role="radiogroup" aria-label="日志视图">
+  <div class="view-toggle" role="radiogroup" :aria-label="t('webui.log.view_aria')">
     <button
       type="button"
       role="radio"
@@ -18,7 +22,7 @@ defineEmits<{
       :aria-checked="modelValue === 'flat'"
       @click="$emit('update:modelValue', 'flat')"
     >
-      平铺
+      {{ t("webui.log.flat") }}
     </button>
     <button
       type="button"
@@ -28,7 +32,7 @@ defineEmits<{
       :aria-checked="modelValue === 'session'"
       @click="$emit('update:modelValue', 'session')"
     >
-      会话
+      {{ t("webui.log.session_mode") }}
     </button>
   </div>
 </template>

@@ -34,6 +34,9 @@
     "format": "prettier --write \"apps/webui/**/*.{ts,vue,scss,css,json,html,md}\" \"tooling/**/*.{mjs,md,js}\" \"docs/**/*.{md,mjs}\" \"*.{md,json,yml,js,cjs,mjs}\" \".github/**/*.{yml,yaml}\" \".markdownlint-cli2.jsonc\" \".lintstagedrc.json\" \".prettierrc\"",
     "format:check": "prettier --check \"apps/webui/**/*.{ts,vue,scss,css,json,html,md}\" \"tooling/**/*.{mjs,md,js}\" \"docs/**/*.{md,mjs}\" \"*.{md,json,yml,js,cjs,mjs}\" \".github/**/*.{yml,yaml}\" \".markdownlint-cli2.jsonc\" \".lintstagedrc.json\" \".prettierrc\"",
     "format:all": "npm run format && npm run lint:fix",
+    "check:i18n": "node tooling/scripts/check-i18n.mjs",
+    "sync:i18n": "node tooling/scripts/sync-i18n-public.mjs",
+    "split:i18n": "node tooling/scripts/split-i18n-locales.mjs",
     "check": "npm run typecheck:web && npm run test:unit && npm run test:shell && npm run test:service-recovery && npm run test:hot-update && npm run test:stamp-ci && npm run test:version-code && npm run test:release-version && node tooling/scripts/check-frozen-contracts.mjs && npm run lint && npm run format:check",
     "test:unit": "vitest run --config apps/webui/vitest.config.ts",
     "test:shell": "node tooling/scripts/test-shell.mjs",
@@ -60,6 +63,7 @@
     "pinia": "^4.0.2",
     "vant": "^4.9.19",
     "vue": "^3.5.13",
+    "vue-i18n": "^11.4.2",
     "vue-router": "^4.6.4"
   },
   "devDependencies": {

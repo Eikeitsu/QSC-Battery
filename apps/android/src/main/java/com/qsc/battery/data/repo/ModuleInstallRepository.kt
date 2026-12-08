@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
+import com.qsc.battery.data.i18n.I18nMessages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -22,7 +23,10 @@ class ModuleInstallRepository(
     private val context: Context,
     private val root: RootBridge,
     private val updates: UpdateRepository? = null,
+    private val messages: () -> I18nMessages = { I18nMessages.Empty },
 ) {
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        messages().t(key, replacements)
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
@@ -71,7 +75,10 @@ class ModuleInstallRepository(
                     Intent.FLAG_ACTIVITY_NEW_TASK,
             )
         }
-        val chooser = Intent.createChooser(view, "用模块管理器安装").apply {
+        val chooser = Intent.createChooser(
+            view,
+            t("android.module_install.open_with_manager"),
+        ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -109,14 +116,16 @@ class ModuleInstallRepository(
             "${ModulePaths.MODDIR}/apk/app-release.apk",
         )
         val path = candidates.firstOrNull { root.exists(it) }
-            ?: return@withContext Result.failure(IllegalStateException("模块内未找到伴侣 APK"))
+            ?: return@withContext Result.failure(
+                IllegalStateException(t("android.module_install.apk_missing")),
+            )
         if (root.isRootAvailable()) {
             val escaped = path.replace("'", "'\\''")
             val r = root.exec("pm install -r '$escaped'")
             if (r.ok) return@withContext Result.success("installed")
             return@withContext Result.failure(IllegalStateException(r.err.ifBlank { r.out }.ifBlank { "pm install failed" }))
         }
-        Result.failure(IllegalStateException("需要 Root 才能从模块安装"))
+        Result.failure(IllegalStateException(t("android.module_install.root_required")))
     }
 
     /**
@@ -125,7 +134,9 @@ class ModuleInstallRepository(
      */
     suspend fun installCompanionApkOnline(): Result<String> = withContext(Dispatchers.IO) {
         val apkUrl = resolveApkUrl()
-            ?: return@withContext Result.failure(IllegalStateException("无法解析 apkUrl"))
+            ?: return@withContext Result.failure(
+                IllegalStateException(t("android.module_install.apk_url_invalid")),
+            )
         val apk = if (updates != null) {
             updates.downloadToCache(apkUrl, "QSC-Battery-online.apk")
         } else {

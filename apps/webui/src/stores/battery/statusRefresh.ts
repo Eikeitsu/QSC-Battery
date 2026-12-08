@@ -1,7 +1,11 @@
 import { showSuccessToast, showToast } from "vant";
+import { i18n } from "@/shared/i18n";
 import { BinaryFlag, BadgeType, type StatusState } from "@/shared";
 import * as api from "@/shared/api";
 import type { Ref } from "vue";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 export type StatusRefreshCtx = {
   bridgeOk: Ref<boolean>;
@@ -18,8 +22,8 @@ export async function refreshStatusInternal(
 
   if (!api.hasBridge()) {
     bridgeOk.value = false;
-    deviceName.value = "未检测到 WebUI 桥接";
-    status.badge = "请用 KernelSU 等支持 WebUI 的管理器打开";
+    deviceName.value = t("webui.store.status.no_bridge");
+    status.badge = t("webui.store.status.open_manager_ksu");
     status.badgeType = BadgeType.Danger;
     return false;
   }
@@ -27,7 +31,7 @@ export async function refreshStatusInternal(
   const { value: bundle, result: statusResult } = await api.loadStatusBundle(priority);
 
   if (statusResult.errno === -2) {
-    status.badge = "状态读取超时，下拉重试";
+    status.badge = t("webui.store.status.read_timeout_badge");
     status.badgeType = BadgeType.Warning;
     return false;
   }
@@ -69,34 +73,33 @@ export async function refreshStatusInternal(
 
   let badgeType: BadgeType = BadgeType.Primary;
   if (moduleOff) {
-    status.badge = majorDesc || "模块已关闭";
+    status.badge = majorDesc || t("webui.store.status.module_off");
     badgeType = BadgeType.Danger;
   } else if (chargingStopped) {
-    status.badge = majorDesc || "已停充，等待恢复";
+    status.badge = majorDesc || t("webui.store.status.stopped_waiting");
     badgeType = BadgeType.Warning;
   } else if (bundle.failed === BinaryFlag.On) {
-    status.badge = majorDesc || "停充可能未生效";
+    status.badge = majorDesc || t("webui.store.status.stop_maybe_failed");
     badgeType = BadgeType.Warning;
-    status.desc =
-      "请插电后 Action 音量下→音量下测开关，或到「策略 → 测开关与缓存」清除后重启";
+    status.desc = t("webui.store.status.test_switch_hint");
   } else if (chargeStatus === "Charging" || chargeStatus === "Full") {
-    status.badge = majorDesc || "充电中";
+    status.badge = majorDesc || t("webui.store.status.charging");
     badgeType = BadgeType.Success;
   } else {
-    status.badge = majorDesc || "未充电";
+    status.badge = majorDesc || t("webui.store.status.not_charging");
     badgeType = BadgeType.Primary;
   }
   status.badgeType = badgeType;
 
   const statusMap: Record<string, string> = {
-    Charging: "充电中",
-    Full: "已充满",
-    Discharging: "未充电",
-    "Not charging": "未充电",
-    Unknown: "未知",
+    Charging: t("webui.store.status.charging"),
+    Full: t("webui.store.status.full"),
+    Discharging: t("webui.store.status.not_charging"),
+    "Not charging": t("webui.store.status.not_charging"),
+    Unknown: t("webui.store.status.unknown"),
   };
-  if (moduleOff) status.chargeLabel = "模块关";
-  else if (chargingStopped) status.chargeLabel = "已停充";
+  if (moduleOff) status.chargeLabel = t("webui.store.status.module_off_short");
+  else if (chargingStopped) status.chargeLabel = t("webui.store.status.stopped_short");
   else status.chargeLabel = statusMap[chargeStatus] || chargeStatus || "--";
 
   const voltRaw = parseInt(bundle.voltage, 10);
@@ -164,13 +167,17 @@ export function createStatusRefresh(ctx: StatusRefreshCtx) {
         const ok = await request;
         if (refreshTipPending) {
           refreshTipPending = false;
-          if (ok) showSuccessToast({ message: "状态已刷新", duration: 1200 });
-          else showToast("状态读取超时");
+          if (ok)
+            showSuccessToast({
+              message: t("webui.store.status.refreshed"),
+              duration: 1200,
+            });
+          else showToast(t("webui.store.status.read_timeout"));
         }
       } catch {
         if (refreshTipPending) {
           refreshTipPending = false;
-          showToast("状态读取失败");
+          showToast(t("webui.store.status.read_failed"));
         }
       } finally {
         if (refreshInFlight === request) refreshInFlight = null;

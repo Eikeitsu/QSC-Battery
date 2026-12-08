@@ -91,6 +91,9 @@ jobs:
       - name: Device-db index / dedupe
         run: node tooling/scripts/check-device-db.mjs
 
+      - name: i18n catalogs
+        run: npm run check:i18n
+
   rust:
     name: Rust (fmt / clippy / test)
     runs-on: ubuntu-latest

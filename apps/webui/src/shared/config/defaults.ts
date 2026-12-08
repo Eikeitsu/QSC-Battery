@@ -52,6 +52,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   "native_daemon",
   "native_impl",
   "chart_show",
+  "ui_locale",
 ] as const;
 
 export const DEFAULTS: Settings = {
@@ -105,6 +106,7 @@ export const DEFAULTS: Settings = {
   native_daemon: BinaryFlag.On,
   native_impl: "rust",
   chart_show: BinaryFlag.On,
+  ui_locale: "system",
 };
 
 export const CURRENT_DEFAULTS: CurrentConfig = {

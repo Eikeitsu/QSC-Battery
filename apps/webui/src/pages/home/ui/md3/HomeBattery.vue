@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import BatteryGlyph from "@/shared/ui/BatteryGlyph.vue";
 import { useBatteryInfo } from "@/composables";
 
@@ -12,6 +13,8 @@ const {
   barPct,
   hasBar,
 } = useBatteryInfo();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -24,11 +27,11 @@ const {
           :size="28"
           variant="md3"
         />
-        <div class="md3-batt__title">电池健康</div>
+        <div class="md3-batt__title">{{ t("webui.home.battery.title") }}</div>
       </div>
       <div class="md3-batt__soh">
         <span class="md3-batt__soh-num">{{ sohText }}</span>
-        <span class="md3-batt__soh-label">健康度</span>
+        <span class="md3-batt__soh-label">{{ t("webui.home.battery.health") }}</span>
       </div>
     </div>
 
@@ -38,19 +41,19 @@ const {
 
     <div class="md3-batt__meta">
       <div class="md3-batt__chip">
-        <div class="md3-batt__k">状态</div>
+        <div class="md3-batt__k">{{ t("webui.home.battery.status") }}</div>
         <div class="md3-batt__v">{{ healthText }}</div>
       </div>
       <div class="md3-batt__chip">
-        <div class="md3-batt__k">额定容量</div>
+        <div class="md3-batt__k">{{ t("webui.home.battery.rated_capacity") }}</div>
         <div class="md3-batt__v">{{ designMahText }}</div>
       </div>
       <div class="md3-batt__chip">
-        <div class="md3-batt__k">满充容量</div>
+        <div class="md3-batt__k">{{ t("webui.home.battery.full_capacity_short") }}</div>
         <div class="md3-batt__v">{{ fullMahText }}</div>
       </div>
       <div class="md3-batt__chip">
-        <div class="md3-batt__k">循环计数</div>
+        <div class="md3-batt__k">{{ t("webui.home.battery.cycle_count_short") }}</div>
         <div class="md3-batt__v">{{ store.status.cycleCount }}</div>
       </div>
     </div>

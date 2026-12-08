@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { readStorageFlag, STORAGE_KEYS, writeStorageFlag } from "@/shared";
+import { useI18n } from "@/shared/i18n";
 
 const props = withDefaults(
   defineProps<{
@@ -14,7 +15,7 @@ const props = withDefaults(
   }>(),
   {
     show: false,
-    title: "编辑",
+    title: undefined,
     hint: "",
     text: "",
     showEol: true,
@@ -27,6 +28,9 @@ const emit = defineEmits<{
   "update:show": [v: boolean];
   confirm: [text: string];
 }>();
+
+const { t: tr } = useI18n();
+const editorTitle = computed(() => props.title || tr("webui.common.edit"));
 
 const LINE_H = 22;
 
@@ -213,7 +217,7 @@ function syncCaret() {
       <header class="ed-head">
         <button type="button" class="link" @click="close">取消</button>
         <div class="titles">
-          <div class="title">{{ title }}</div>
+          <div class="title">{{ editorTitle }}</div>
           <div v-if="hint" class="sub">{{ hint }}</div>
         </div>
         <button type="button" class="link primary" @click="confirm">完成</button>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import { useStrategyRows } from "@/composables";
 
@@ -7,16 +8,21 @@ defineEmits<{
 }>();
 
 const rows = useStrategyRows();
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <SectionHead title="当前策略" hint="点按可前往策略页调整" />
+  <SectionHead
+    :title="t('webui.home.strategy.title')"
+    :hint="t('webui.home.strategy.hint')"
+  />
   <section class="card strategy" @click="$emit('openConfig')">
     <div v-for="row in rows" :key="row.id" class="strategy-row">
       <span class="k">{{ row.label }}</span>
       <span class="v">{{ row.value }}</span>
     </div>
-    <div class="go">前往策略 →</div>
+    <div class="go">{{ t("webui.home.strategy.open") }}</div>
   </section>
 </template>
 

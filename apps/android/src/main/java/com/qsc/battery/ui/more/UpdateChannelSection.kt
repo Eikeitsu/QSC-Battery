@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeSection
@@ -31,7 +32,7 @@ internal fun UpdateChannelSection(
     onPendingCi: () -> Unit,
     session: UpdatesSession,
 ) {
-    ChargeSection(title = "更新通道") {
+    ChargeSection(title = t("android.updates.channel")) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
@@ -59,16 +60,22 @@ internal fun UpdateChannelSection(
                 ) {
                     Text(
                         text = when (channel) {
-                            UpdateChannel.Stable -> "推荐大多数用户"
-                            UpdateChannel.Prerelease -> "尝鲜功能，可能不稳定"
-                            UpdateChannel.Ci -> "开发构建，风险较高"
+                            UpdateChannel.Stable -> t("android.updates.channel.stable_hint")
+                            UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_hint")
+                            UpdateChannel.Ci -> t("android.updates.channel.ci_hint")
                         },
                         style = ChargeTheme.typography.caption,
                         color = ChargeTheme.colors.muted,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = if (showTech) "收起" else "了解通道",
+                        text = t(
+                            if (showTech) {
+                                "android.updates.channel.collapse"
+                            } else {
+                                "android.updates.channel.learn"
+                            },
+                        ),
                         style = ChargeTheme.typography.caption,
                         color = ChargeTheme.colors.accent,
                         fontWeight = FontWeight.Medium,
@@ -80,14 +87,9 @@ internal fun UpdateChannelSection(
                 if (showTech) {
                     Text(
                         text = when (channel) {
-                            UpdateChannel.Stable ->
-                                "正式：updates/stable；包地址通常指向 Pages。"
-
-                            UpdateChannel.Prerelease ->
-                                "预发布：updates/prerelease → GitHub Release。"
-
-                            UpdateChannel.Ci ->
-                                "CI：updates/ci → ci-dist（jsDelivr）产物。"
+                            UpdateChannel.Stable -> t("android.updates.channel.stable_tech")
+                            UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_tech")
+                            UpdateChannel.Ci -> t("android.updates.channel.ci_tech")
                         },
                         style = ChargeTheme.typography.caption,
                         color = ChargeTheme.colors.muted,
@@ -97,9 +99,9 @@ internal fun UpdateChannelSection(
             if (channel == UpdateChannel.Ci) {
                 ChargeDivider()
                 ChargeToggleRow(
-                    title = "使用 CDN",
+                    title = t("android.updates.cdn"),
                     checked = preferCdn,
-                    summary = "开启后 CI 走 jsDelivr（有缓存，刚发版检不到可关或稍后再试）；关闭则走 GitHub raw",
+                    summary = t("android.updates.cdn_summary"),
                     enabled = !busy,
                     onCheckedChange = { session.setPreferCdn(it) },
                 )

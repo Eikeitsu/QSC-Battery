@@ -122,12 +122,12 @@ qsc_merge_config() {
 	if [ "$power_stop" != "110" ] && [ "$power_stop" -le "$power_start" ]; then
 		power_stop="$default_power_stop"
 		power_start="$default_power_start"
-		ui_print "- 旧版电量阈值关系无效，已保留新版默认值"
+		ui_print "$(qsc_ti install.merge_invalid_level)"
 	fi
 	if [ "$temperature_stop" -le "$temperature_start" ]; then
 		temperature_stop="$default_temperature_stop"
 		temperature_start="$default_temperature_start"
-		ui_print "- 旧版温控阈值关系无效，已保留新版默认值"
+		ui_print "$(qsc_ti install.merge_invalid_temp)"
 	fi
 
 	cp -f "$target" "$merged" 2>/dev/null || return 1
@@ -176,8 +176,8 @@ qsc_merge_config() {
 		_core_migrated=$((_core_migrated + 1))
 	done
 
-	ui_print "- 核心停充配置已保留；省电默认见 power.conf"
-	[ "$_core_migrated" -gt 0 ] && ui_print "- 另迁移 ${_core_migrated} 项运行偏好"
+	ui_print "$(qsc_ti install.merge_core_kept)"
+	[ "$_core_migrated" -gt 0 ] && ui_print "$(qsc_ti install.merge_runtime_preferences "count=$_core_migrated")"
 
 	# 迁移用户自定义供电开关与停充时段（多行）；跳过策略类节点以免闪充
 	qsc_install_conf_delete_keys "$merged" \
@@ -202,15 +202,15 @@ qsc_merge_config() {
 $(grep '^power_switch=' "$source" 2>/dev/null)
 EOF
 		if [ "$kept_ps" -gt 0 ]; then
-			ui_print "- 已迁移自定义 power_switch（${kept_ps} 条）"
+			ui_print "$(qsc_ti install.merge_power_switch_kept "count=$kept_ps")"
 		fi
 		if [ "$skip_ps" -gt 0 ]; then
-			ui_print "- 已跳过 ${skip_ps} 条策略类 power_switch（易导致闪充）"
+			ui_print "$(qsc_ti install.merge_power_switch_skipped "count=$skip_ps")"
 		fi
 	fi
 	if grep -q '^power_stop_schedule=' "$source" 2>/dev/null; then
 		grep '^power_stop_schedule=' "$source" >>"$merged" 2>/dev/null
-		ui_print "- 已迁移停充时段 power_stop_schedule"
+		ui_print "$(qsc_ti install.merge_schedule)"
 	fi
 	mv -f "$merged" "$target"
 }
@@ -254,7 +254,7 @@ qsc_merge_side_confs() {
 	if grep -q '^notify_quiet_schedule=' "$source" 2>/dev/null; then
 		qsc_install_conf_delete_keys "$notify" notify_quiet_schedule
 		grep '^notify_quiet_schedule=' "$source" >>"$notify" 2>/dev/null
-		ui_print "- 已迁移通知勿扰时段到 notify.conf"
+		ui_print "$(qsc_ti install.merge_quiet_schedule)"
 	fi
-	ui_print "- 省电/通知侧配置已写入 power.conf / notify.conf"
+	ui_print "$(qsc_ti install.merge_side_configs)"
 }

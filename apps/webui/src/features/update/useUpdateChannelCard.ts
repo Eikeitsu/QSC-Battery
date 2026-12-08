@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { showConfirmDialog, showToast } from "vant";
 import * as api from "@/shared/api";
+import { i18n } from "@/shared/i18n";
 import {
   STORAGE_KEYS,
   UPDATE_CHANNEL_HINT,
@@ -18,6 +19,7 @@ import { actionBusyLabel } from "./actionLabels";
 import { useDaemonProgress } from "./useDaemonProgress";
 
 export function useUpdateChannelCard() {
+  const t = i18n.global.t;
   const channel = ref<UpdateChannel>(
     parseUpdateChannel(readStorage(STORAGE_KEYS.updateChannel)),
   );
@@ -31,11 +33,11 @@ export function useUpdateChannelCard() {
 
   const { progress, startProgress, stopProgress } = useDaemonProgress(actionBusy);
 
-  const hint = computed(() => UPDATE_CHANNEL_HINT[channel.value]);
-  const tech = computed(() => UPDATE_CHANNEL_TECH[channel.value]);
+  const hint = computed(() => t(UPDATE_CHANNEL_HINT[channel.value]));
+  const tech = computed(() => t(UPDATE_CHANNEL_TECH[channel.value]));
   const daemonTitle = computed(() => {
     const impl = result.value?.daemonImpl === "c" ? "C" : "Rust";
-    return `守护 · ${impl}`;
+    return t("webui.update.daemon_title", { impl });
   });
   const actionBusyLabelText = computed(() =>
     actionBusyLabel(actionBusy.value, progress.value),
@@ -49,8 +51,8 @@ export function useUpdateChannelCard() {
     if (next === "ci") {
       try {
         await showConfirmDialog({
-          title: "切换到 CI？",
-          message: "开发构建可能不稳定，仅建议排查问题或尝鲜时使用。确认切换？",
+          title: t("webui.update.confirm.ci_title"),
+          message: t("webui.update.confirm.ci_message"),
         });
       } catch {
         return;
@@ -74,8 +76,9 @@ export function useUpdateChannelCard() {
       result.value = r;
       if (r.error) showToast(r.error);
       else if (!silent) {
-        if (!r.module && !r.app && !r.daemon) showToast("未获取到远端信息");
-        else showToast("检查完成");
+        if (!r.module && !r.app && !r.daemon)
+          showToast(t("webui.update.toast.no_remote"));
+        else showToast(t("webui.update.toast.check_done"));
       }
     } catch (e) {
       showToast(e instanceof Error ? e.message : String(e));
@@ -87,14 +90,16 @@ export function useUpdateChannelCard() {
   async function updateModule() {
     const url = result.value?.module?.zipUrl;
     if (!url) {
-      showToast("无模块下载地址");
+      showToast(t("webui.update.toast.no_module_url"));
       return;
     }
     if (result.value?.moduleCanSwitch) {
       try {
         await showConfirmDialog({
-          title: "切回通道模块？",
-          message: `本地模块高于当前通道，将无人值守刷入 ${result.value.module?.version || "通道版"}（跳过音量键）。失败则打开管理器。`,
+          title: t("webui.update.confirm.module_title"),
+          message: t("webui.update.confirm.module_message", {
+            version: result.value.module?.version || t("webui.update.channel_version"),
+          }),
         });
       } catch {
         return;
@@ -104,9 +109,8 @@ export function useUpdateChannelCard() {
     if (localCode > 0 && localCode < api.CLEAN_CUTOVER_CODE) {
       try {
         await showConfirmDialog({
-          title: "需完整重装",
-          message:
-            "当前安装与本版不兼容：将清空配置与 data 后按全新安装（无人值守同样生效），完成后请重启并重新设置。",
+          title: t("webui.update.confirm.clean_title"),
+          message: t("webui.update.confirm.clean_message"),
         });
       } catch {
         return;
@@ -120,7 +124,7 @@ export function useUpdateChannelCard() {
       if (r.ok) {
         progress.value = { percent: 100, stage: "done" };
         if (r.mode === "cli") {
-          showToast("模块已无人值守刷入，正在刷新界面…");
+          showToast(t("webui.update.toast.module_installed"));
           await check(true);
           setTimeout(() => {
             const href = window.location.href.split("#")[0] || window.location.href;
@@ -129,7 +133,7 @@ export function useUpdateChannelCard() {
             );
           }, 800);
         } else {
-          showToast("CLI 失败，已打开模块管理器，请确认刷写");
+          showToast(t("webui.update.toast.cli_fallback"));
           await check(true);
         }
       } else {
@@ -146,14 +150,16 @@ export function useUpdateChannelCard() {
   async function updateApp() {
     const url = result.value?.app?.apkUrl;
     if (!url) {
-      showToast("无 APP 下载地址");
+      showToast(t("webui.update.toast.no_app_url"));
       return;
     }
     if (result.value?.appCanSwitch) {
       try {
         await showConfirmDialog({
-          title: "切回通道 APP？",
-          message: `本地 APP 高于当前通道。系统可能拒绝降级，失败请先卸载再装（${result.value.app?.version || "通道版"}）。`,
+          title: t("webui.update.confirm.app_title"),
+          message: t("webui.update.confirm.app_message", {
+            version: result.value.app?.version || t("webui.update.channel_version"),
+          }),
         });
       } catch {
         return;
@@ -166,7 +172,11 @@ export function useUpdateChannelCard() {
       const r = await api.downloadAndInstallApp(url);
       if (r.ok) {
         progress.value = { percent: 100, stage: "done" };
-        showToast(r.mode === "pm" ? "APP 已安装" : "已打开系统安装界面，请完成安装");
+        showToast(
+          r.mode === "pm"
+            ? t("webui.update.toast.app_installed")
+            : t("webui.update.toast.app_installer_opened"),
+        );
         await check(true);
       } else {
         const msg = api.appInstallErrorText(r.error);
@@ -186,14 +196,16 @@ export function useUpdateChannelCard() {
   async function updateDaemon() {
     const d = result.value?.daemon;
     if (!d?.manifestUrl && !d?.baseUrl) {
-      showToast("无守护清单");
+      showToast(t("webui.update.toast.no_daemon_manifest"));
       return;
     }
     if (result.value?.daemonCanSwitch) {
       try {
         await showConfirmDialog({
-          title: "切回通道守护？",
-          message: `本地守护高于当前通道，将热切换为 ${d.version || "通道版"}。`,
+          title: t("webui.update.confirm.daemon_title"),
+          message: t("webui.update.confirm.daemon_message", {
+            version: d.version || t("webui.update.channel_version"),
+          }),
         });
       } catch {
         return;
@@ -213,7 +225,11 @@ export function useUpdateChannelCard() {
       });
       if (r.ok) {
         progress.value = { percent: 100, stage: "done" };
-        showToast(r.version ? `守护已切换至 ${r.version}` : "守护已切换");
+        showToast(
+          r.version
+            ? t("webui.update.toast.daemon_switched_version", { version: r.version })
+            : t("webui.update.toast.daemon_switched"),
+        );
         await check(true);
       } else {
         const msg = api.daemonErrorText(r.error);

@@ -1,5 +1,7 @@
 package com.qsc.battery.ui.theme
 
+import com.qsc.battery.data.i18n.I18nMessages
+
 /** 颜色模式（含动态取色 / 纯黑）。 */
 enum class ColorMode(val value: Int) {
     SYSTEM(0),
@@ -103,30 +105,44 @@ data class ChargeAnimConfig(
         return this
     }
 
-    fun summaryLabel(): String = when (shape) {
-        ChargeAnimShape.Battery -> {
-            val orient = when (batteryOrientation) {
-                BatteryOrientation.Vertical -> "竖"
-                BatteryOrientation.Horizontal -> "横"
-            }
-            val fill = when (normalized().batteryFill) {
-                BatteryFillStyle.Liquid -> "液体"
-                BatteryFillStyle.Blocks -> "电量块"
-                BatteryFillStyle.Solid -> "普通填充"
-            }
-            "电池 · $orient · $fill"
-        }
+    fun summaryLabel(messages: I18nMessages = I18nMessages.Empty): String {
+        val cfg = normalized()
+        return when (cfg.shape) {
+            ChargeAnimShape.Battery -> messages.t(
+                "android.appearance.anim.battery_summary",
+                mapOf(
+                    "orientation" to messages.t(
+                        if (cfg.batteryOrientation == BatteryOrientation.Vertical) {
+                            "android.appearance.anim.vertical"
+                        } else {
+                            "android.appearance.anim.horizontal"
+                        },
+                    ),
+                    "fill" to messages.t(
+                        when (cfg.batteryFill) {
+                            BatteryFillStyle.Liquid -> "android.appearance.anim.liquid"
+                            BatteryFillStyle.Blocks -> "android.appearance.anim.blocks"
+                            BatteryFillStyle.Solid -> "android.appearance.anim.solid"
+                        },
+                    ),
+                ),
+            )
 
-        ChargeAnimShape.Ring -> {
-            val fx = when (ringEffect) {
-                RingEffect.SoftPulse -> "柔光脉冲"
-                RingEffect.ArcOrbit -> "弧光流转"
-                RingEffect.NeonMinimal -> "极简霓虹"
-                RingEffect.LiquidRise -> "液体上涌"
-                RingEffect.Concentric -> "同心科技"
-                RingEffect.PlasmaWave -> "等离子波"
-            }
-            "圆环 · $fx"
+            ChargeAnimShape.Ring -> messages.t(
+                "android.appearance.anim.ring_summary",
+                mapOf(
+                    "effect" to messages.t(
+                        when (cfg.ringEffect) {
+                            RingEffect.SoftPulse -> "android.appearance.anim.effect.soft_pulse"
+                            RingEffect.ArcOrbit -> "android.appearance.anim.effect.arc_orbit"
+                            RingEffect.NeonMinimal -> "android.appearance.anim.effect.neon"
+                            RingEffect.LiquidRise -> "android.appearance.anim.effect.liquid_rise"
+                            RingEffect.Concentric -> "android.appearance.anim.effect.concentric"
+                            RingEffect.PlasmaWave -> "android.appearance.anim.effect.plasma"
+                        },
+                    ),
+                ),
+            )
         }
     }
 

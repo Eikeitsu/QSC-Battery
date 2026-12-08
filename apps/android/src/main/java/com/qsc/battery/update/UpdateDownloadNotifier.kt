@@ -12,25 +12,21 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.qsc.battery.MainActivity
+import com.qsc.battery.data.i18n.I18nMessages
 
 /**
  * 更新下载进度通知（无权限时静默跳过，页内进度仍可用）。
  */
-class UpdateDownloadNotifier(private val context: Context) {
+class UpdateDownloadNotifier(
+    context: Context,
+    private val messages: () -> I18nMessages,
+) {
     private val nm = NotificationManagerCompat.from(context)
     private val appContext = context.applicationContext
 
     init {
         if (Build.VERSION.SDK_INT >= 26) {
-            val ch = NotificationChannel(
-                CHANNEL_ID,
-                "软件更新",
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = "模块 / APP / 守护下载与安装进度"
-            }
-            (appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                .createNotificationChannel(ch)
+            createChannel()
         }
     }
 
@@ -91,6 +87,7 @@ class UpdateDownloadNotifier(private val context: Context) {
     }
 
     private fun base(title: String, text: String): NotificationCompat.Builder {
+        createChannel()
         val open = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -108,6 +105,20 @@ class UpdateDownloadNotifier(private val context: Context) {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT < 26) return
+        val i18n = messages()
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            i18n.t("android.update.channel_name"),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = i18n.t("android.update.channel_description")
+        }
+        (appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .createNotificationChannel(channel)
     }
 
     companion object {

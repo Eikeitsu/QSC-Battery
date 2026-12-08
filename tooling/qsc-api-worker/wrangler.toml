@@ -1,4 +1,6 @@
-name = "qsc-device-db"
+# QSC API Worker；实际能力含：
+# device report 队列、preset 目录、i18n 语言包镜像。勿仅为 i18n 新建 Worker/域名。
+name = "qsc-api"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
 
@@ -14,10 +16,13 @@ GITHUB_BASE = "main"
 #   wrangler secret put GITHUB_TOKEN   # issues + contents + pull_requests
 #   wrangler secret put FLUSH_SECRET   # 手动冲刷 / 查队列
 
-# 先创建 KV，再把 id 填到下面：
-#   npx wrangler kv namespace create qsc-device-db-queue
+# 共用同一 KV namespace：
+#   控制台显示名（规范）：qsc-api-store
+#   Worker binding 名：STORE（代码 env.STORE）
+#   内容：device-report 队列、preset:catalog、i18n:catalog / i18n:locale:*
+#   npx wrangler kv namespace create qsc-api-store
 [[kv_namespaces]]
-binding = "QUEUE"
+binding = "STORE"
 id = "73b4e8eef568491d9c199d218ab05020"
 
 [triggers]

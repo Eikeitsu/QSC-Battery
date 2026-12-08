@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
@@ -69,8 +70,10 @@ fun ConfigScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         ChargeTopBar(
-            title = if (advancedOnly) "进阶策略" else "策略",
-            subtitle = if (advancedOnly) null else "常用项一屏搞定，细节放进阶",
+            title = t(
+                if (advancedOnly) "android.config.advanced_title" else "android.config.title",
+            ),
+            subtitle = if (advancedOnly) null else t("android.config.subtitle"),
             onBack = onBack,
         )
         Column(
@@ -91,9 +94,9 @@ fun ConfigScreen(
                     ChargeSkeletonBox(height = 80.dp)
                 }
 
-                !rootOk -> ChargeBanner("需要 Root 才能修改配置", BannerTone.Warn)
+                !rootOk -> ChargeBanner(t("android.config.root_required"), BannerTone.Warn)
 
-                !moduleOk -> ChargeBanner("模块未安装", BannerTone.Warn)
+                !moduleOk -> ChargeBanner(t("android.config.module_missing"), BannerTone.Warn)
 
                 !advancedOnly -> {
                     ConfigPowerSection(
@@ -106,10 +109,10 @@ fun ConfigScreen(
                         setLocal = vm::setLocal,
                         onEdit = { edit = it },
                     )
-                    ChargeSection(title = "更多") {
+                    ChargeSection(title = t("android.config.more")) {
                         ChargeListRow(
-                            title = "进阶策略",
-                            summary = "循环间隔、电流控制、守护与通知",
+                            title = t("android.config.advanced_title"),
+                            summary = t("android.config.advanced_summary"),
                             onClick = { onOpenAdvanced?.invoke() },
                         )
                     }
@@ -130,7 +133,9 @@ fun ConfigScreen(
         if (showSave) {
             ChargeStickyActionBar(clearSystemNav = advancedOnly) {
                 ChargePrimaryButton(
-                    text = if (advancedOnly) "保存进阶项" else "保存",
+                    text = t(
+                        if (advancedOnly) "android.config.save_advanced" else "android.common.save",
+                    ),
                     onClick = { vm.save(advancedOnly) },
                 )
             }
@@ -155,7 +160,7 @@ fun ConfigScreen(
 
     if (editNight) {
         ChargeScheduleSheet(
-            title = "夜间时段",
+            title = t("android.config.advanced.night_schedule"),
             ranges = ui.nightSchedules,
             onDismiss = { editNight = false },
             onSave = {

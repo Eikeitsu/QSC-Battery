@@ -1,4 +1,5 @@
 import { PATHS } from "@/shared/config/paths";
+import { i18n } from "@/shared/i18n";
 import {
   pagesRootForDaemon,
   rewriteManifestBody,
@@ -6,6 +7,9 @@ import {
 } from "@/shared/lib/githubCdn";
 import { exec } from "./ksu";
 import { silentUnlinkFile } from "./silentUnlink";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 /** 守护实现：Rust 为主力，C 保持基础事件唤醒兼容 */
 export type DaemonImpl = "rust" | "c";
@@ -344,20 +348,22 @@ export async function removeDaemon(): Promise<DaemonActionResult> {
   };
 }
 
-const ERROR_TEXT: Record<string, string> = {
-  unsupported_arch: "本机 CPU 架构没有可用的守护文件（仅 arm64 / armv7）",
-  manifest_download_failed: "取不到通道清单，请检查网络或切换「使用 CDN」后重试",
-  manifest_invalid_version: "远端版本号格式无效，请换通道或稍后重试",
-  manifest_no_entry: "清单里没有本机架构的文件，可能该版本尚未发布",
-  download_failed: "通道二进制下载失败，请检查网络或切换「使用 CDN」后重试",
-  no_sha256_tool: "系统缺少 sha256 工具，无法校验文件，已放弃安装",
-  sha256_mismatch: "文件校验不通过，已丢弃（请勿使用来源不明的文件）",
-  probe_failed: "文件已下载但本机自检未通过，已回滚",
-  not_bundled: "当前安装包未自带该实现，请改用下载",
-  bad_impl: "参数错误",
-  exec_failed: "脚本执行失败，请确认模块已正确安装",
+const ERROR_KEYS: Record<string, string> = {
+  unsupported_arch: "webui.daemon.error.unsupported_arch",
+  manifest_download_failed: "webui.daemon.error.manifest_download_failed",
+  manifest_invalid_version: "webui.daemon.error.manifest_invalid_version",
+  manifest_no_entry: "webui.daemon.error.manifest_no_entry",
+  download_failed: "webui.daemon.error.download_failed",
+  no_sha256_tool: "webui.daemon.error.no_sha256_tool",
+  sha256_mismatch: "webui.daemon.error.sha256_mismatch",
+  probe_failed: "webui.daemon.error.probe_failed",
+  not_bundled: "webui.daemon.error.not_bundled",
+  bad_impl: "webui.daemon.error.bad_impl",
+  exec_failed: "webui.daemon.error.exec_failed",
 };
 
 export function daemonErrorText(code: string): string {
-  return ERROR_TEXT[code] || `操作失败（${code || "未知原因"}）`;
+  const key = ERROR_KEYS[code];
+  if (key) return t(key);
+  return t("webui.daemon.error.generic", { code: code || "unknown" });
 }

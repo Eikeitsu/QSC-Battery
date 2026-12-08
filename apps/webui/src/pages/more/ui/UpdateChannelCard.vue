@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import ThemedCard from "@/shared/ui/ThemedCard.vue";
 import UpdateActionProgress from "@/features/update/UpdateActionProgress.vue";
@@ -27,10 +28,15 @@ const {
   updateApp,
   updateDaemon,
 } = useUpdateChannelCard();
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <SectionHead title="更新通道" hint="正式 / 预发布 / CI 三通道检测与安装" />
+  <SectionHead
+    :title="t('webui.update.channel.title')"
+    :hint="t('webui.update.channel.hint')"
+  />
   <ThemedCard>
     <div class="channel-wrap">
       <UpdateChannelToolbar
@@ -57,7 +63,7 @@ const {
 
       <div v-if="busy && !result" class="loading" role="status">
         <span class="loading-spin" aria-hidden="true"></span>
-        <span>正在检查更新…</span>
+        <span>{{ t("webui.update.channel.checking") }}</span>
       </div>
 
       <UpdateActionProgress

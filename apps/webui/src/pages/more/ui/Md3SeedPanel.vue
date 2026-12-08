@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { THEME_DEFAULTS } from "@/shared";
 
 defineProps<{
@@ -11,17 +12,19 @@ defineEmits<{
   commit: [];
   "update:seedHex": [v: string];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <div class="pad seed-panel">
     <button type="button" class="seed-swatch" @click="$emit('pick')">
       <span class="seed-swatch__dot" :style="{ background: seed }"></span>
-      <span>点此取色</span>
+      <span>{{ t("webui.more.md3.pick_color") }}</span>
     </button>
     <van-field
       :model-value="seedHex"
-      label="色值"
+      :label="t('webui.more.md3.color_value')"
       :placeholder="THEME_DEFAULTS.md3Seed"
       input-align="right"
       maxlength="7"

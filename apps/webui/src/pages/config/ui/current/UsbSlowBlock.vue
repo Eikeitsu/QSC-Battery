@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { showToast } from "vant";
 import SwitchCell from "@/shared/ui/SwitchCell.vue";
 import { useConfigFormContext } from "@/composables";
 import { LIMITS } from "@/shared";
 
+const { t } = useI18n();
 const { store, onCurrentSwitch } = useConfigFormContext();
 
 const usbSlowOn = () => !!Number(store.current.usb_slow_block_enable);
@@ -16,7 +18,10 @@ async function onMinLevel() {
   );
   if (next !== n) {
     showToast(
-      `最低电量已限制在 ${LIMITS.usbSlowMinLevelMin}–${LIMITS.usbSlowMinLevelMax}%`,
+      t("webui.config.current.usb.min_clamped", {
+        min: LIMITS.usbSlowMinLevelMin,
+        max: LIMITS.usbSlowMinLevelMax,
+      }),
     );
   }
   store.current.usb_slow_block_min_level = next;
@@ -26,8 +31,8 @@ async function onMinLevel() {
 
 <template>
   <SwitchCell
-    title="禁止 USB / 低速充电"
-    label="电量足够时拦截电脑口等 SDP 慢充"
+    :title="t('webui.config.current.usb.title')"
+    :label="t('webui.config.current.usb.label')"
     :model-value="usbSlowOn()"
     @update:model-value="(v) => onCurrentSwitch('usb_slow_block_enable', v)"
   />
@@ -36,13 +41,13 @@ async function onMinLevel() {
       <van-field
         v-model.number="store.current.usb_slow_block_min_level"
         type="digit"
-        label="最低电量 %"
+        :label="t('webui.config.current.usb.min_level')"
         :placeholder="`${LIMITS.usbSlowMinLevelMin}–${LIMITS.usbSlowMinLevelMax}`"
         input-align="right"
         @change="onMinLevel"
       />
       <p class="field-hint">
-        电量低于此值不拦截，保证低电仍可用慢充口救急；不改温控、不关 usb/online。
+        {{ t("webui.config.current.usb.min_hint") }}
       </p>
     </div>
   </Transition>

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import BatteryGlyph from "@/shared/ui/BatteryGlyph.vue";
 import { useBatteryInfo } from "@/composables";
 
 const { store, charging } = useBatteryInfo();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -17,11 +20,11 @@ const { store, charging } = useBatteryInfo();
         />
       </div>
       <div class="md3-metric__value">{{ store.status.level }}</div>
-      <div class="md3-metric__label">电量 %</div>
+      <div class="md3-metric__label">{{ t("webui.home.metric.level_percent") }}</div>
     </section>
     <section class="md3-tonal md3-metric">
       <div class="md3-metric__value md3-metric__value--solo">{{ store.status.temp }}</div>
-      <div class="md3-metric__label">温度 °C</div>
+      <div class="md3-metric__label">{{ t("webui.home.metric.temperature_c") }}</div>
     </section>
   </div>
 </template>

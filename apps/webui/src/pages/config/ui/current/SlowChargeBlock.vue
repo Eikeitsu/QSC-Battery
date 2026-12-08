@@ -1,30 +1,32 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import PresetValue from "@/shared/ui/PresetValue.vue";
 import { DEFAULT_CURRENT_PRESETS, LEVEL_PRESETS } from "@/shared";
 import { useConfigFormContext } from "@/composables";
 
+const { t } = useI18n();
 const { store, setCurrentLevel, setCurrentUa } = useConfigFormContext();
 </script>
 
 <template>
-  <div class="block-label">慢充电量</div>
+  <div class="block-label">{{ t("webui.config.current.slow.level_block") }}</div>
   <PresetValue
     :options="LEVEL_PRESETS"
     :model-value="store.current.slow_charge"
     as-number
-    label="慢充电量 %"
-    placeholder="110=关闭"
+    :label="t('webui.config.current.slow.level')"
+    :placeholder="t('webui.config.current.slow.level_placeholder')"
     :min-display="1"
     :max-display="110"
     @update:model-value="(id) => setCurrentLevel('slow_charge', id)"
   />
-  <div class="block-label">默认电流上限</div>
+  <div class="block-label">{{ t("webui.config.current.slow.default_block") }}</div>
   <PresetValue
     :options="DEFAULT_CURRENT_PRESETS"
     :model-value="store.current.default_current_max"
     as-number
     :unit-scale="1000"
-    label="默认电流 mA"
+    :label="t('webui.config.current.slow.default')"
     placeholder="100–10000"
     :min-display="100"
     :max-display="10000"

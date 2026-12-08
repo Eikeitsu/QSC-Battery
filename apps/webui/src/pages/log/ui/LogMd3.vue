@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import type { ChargeEvent } from "@/shared/api/events";
 import type { LogEntry, LogSession } from "@/shared";
 import { useAppStore } from "@/stores";
@@ -32,11 +33,12 @@ defineEmits<{
   "update:logTab": [v: LogPageTab];
 }>();
 
+const { t } = useI18n();
 const store = useAppStore();
 </script>
 
 <template>
-  <div class="md3-tabs" role="tablist" aria-label="日志视图">
+  <div class="md3-tabs" role="tablist" :aria-label="t('webui.log.view_aria')">
     <button
       type="button"
       role="tab"
@@ -45,7 +47,7 @@ const store = useAppStore();
       :aria-selected="logTab === 'runtime'"
       @click="$emit('update:logTab', 'runtime')"
     >
-      运行日志
+      {{ t("webui.log.runtime") }}
     </button>
     <button
       type="button"
@@ -55,7 +57,7 @@ const store = useAppStore();
       :aria-selected="logTab === 'events'"
       @click="$emit('update:logTab', 'events')"
     >
-      充电事件
+      {{ t("webui.log.events") }}
     </button>
   </div>
 
@@ -63,17 +65,19 @@ const store = useAppStore();
     <section class="md3-tonal log-md3-meta">
       <div class="log-md3-meta__row">
         <div>
-          <div class="log-md3-meta__title">运行日志</div>
+          <div class="log-md3-meta__title">{{ t("webui.log.runtime") }}</div>
           <div class="log-md3-meta__sub">
-            最近 {{ store.logLines }} 行 · {{ store.logSize }}
+            {{
+              t("webui.log.recent_lines", { lines: store.logLines, size: store.logSize })
+            }}
           </div>
         </div>
         <div class="log-md3-meta__actions">
           <van-button size="small" round type="primary" @click="$emit('refresh')">
-            刷新
+            {{ t("webui.log.refresh") }}
           </van-button>
           <van-button size="small" round plain type="danger" @click="$emit('clear')">
-            清空
+            {{ t("webui.log.clear") }}
           </van-button>
           <van-button
             size="small"
@@ -82,7 +86,7 @@ const store = useAppStore();
             :loading="exporting"
             @click="$emit('export')"
           >
-            导出
+            {{ t("webui.log.export") }}
           </van-button>
         </div>
       </div>
@@ -91,7 +95,7 @@ const store = useAppStore();
         @update:model-value="$emit('update:levelFilter', $event)"
       />
       <div class="toolbar">
-        <span class="toolbar-label">内容视图</span>
+        <span class="toolbar-label">{{ t("webui.log.content_view") }}</span>
         <LogViewToggle
           :model-value="viewMode"
           @update:model-value="$emit('update:viewMode', $event)"
@@ -112,15 +116,15 @@ const store = useAppStore();
     <section class="md3-tonal log-md3-meta">
       <div class="log-md3-meta__row">
         <div>
-          <div class="log-md3-meta__title">充电事件</div>
+          <div class="log-md3-meta__title">{{ t("webui.log.events") }}</div>
           <div class="log-md3-meta__sub">{{ eventSummary }}</div>
         </div>
         <div class="log-md3-meta__actions">
           <van-button size="small" round type="primary" @click="$emit('refresh-events')">
-            刷新
+            {{ t("webui.log.refresh") }}
           </van-button>
           <van-button size="small" round plain type="danger" @click="$emit('clear')">
-            清空
+            {{ t("webui.log.clear") }}
           </van-button>
           <van-button
             size="small"
@@ -129,7 +133,7 @@ const store = useAppStore();
             :loading="exporting"
             @click="$emit('export')"
           >
-            导出
+            {{ t("webui.log.export") }}
           </van-button>
         </div>
       </div>

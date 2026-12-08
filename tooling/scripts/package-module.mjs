@@ -285,6 +285,15 @@ const libFiles = listLibScripts();
 if (variantOpts.webui) ensureBuiltWeb();
 else log("lite: skip WebUI build");
 ensureNative();
+// 打包前保证 module/i18n 与根目录 i18n/ 一致（权威源只维护一份）
+try {
+  execSync("node tooling/scripts/sync-i18n-public.mjs", {
+    cwd: repoRoot,
+    stdio: "inherit",
+  });
+} catch (error) {
+  throw new Error(`i18n sync failed before packaging: ${error.message || error}`);
+}
 validateSources(libFiles);
 
 rmSync(staging, { recursive: true, force: true });
@@ -297,6 +306,7 @@ mkdirSync(join(staging, "bin"), { recursive: true });
 for (const file of ROOT_FILES) copyFromModule(file);
 copyDirFromModule("META-INF");
 copyDirFromModule("config");
+copyDirFromModule("i18n");
 // customize.sh sources install/*.sh；拆分后必须打进 zip，否则 Magisk 安装会 abort
 copyDirFromModule("install");
 normalizeCurrentJsonInStaging();

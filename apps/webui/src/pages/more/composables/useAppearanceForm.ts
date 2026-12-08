@@ -1,8 +1,10 @@
 import { computed, ref, watch } from "vue";
 import { MD3_CUSTOM_ID, MD3_SEED_PRESETS, PACK_HINT, THEME_DEFAULTS } from "@/shared";
+import { useI18n } from "@/shared/i18n";
 import { useTheme } from "@/stores";
 
 export function useAppearanceForm() {
+  const { t } = useI18n();
   const theme = useTheme();
   const fontDraft = ref(Number(theme.fontScale));
   const md3ForceCustom = ref(false);
@@ -24,7 +26,7 @@ export function useAppearanceForm() {
     { immediate: true },
   );
 
-  const packLabel = computed(() => PACK_HINT[theme.themePack]);
+  const packLabel = computed(() => t(PACK_HINT[theme.themePack]));
 
   const md3ChipValue = computed(() => {
     if (md3ForceCustom.value) return MD3_CUSTOM_ID;

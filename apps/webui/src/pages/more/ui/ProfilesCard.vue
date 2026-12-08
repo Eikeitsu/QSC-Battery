@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { onMounted, ref } from "vue";
 import { showConfirmDialog, showToast, showSuccessToast } from "vant";
 import SectionHead from "@/shared/ui/SectionHead.vue";
@@ -20,7 +21,7 @@ async function reloadProfiles() {
 async function saveAsProfile() {
   const name = String(nameDraft.value || "").trim();
   if (!name) {
-    showToast("请输入配置档名称");
+    showToast(t("webui.more.profiles.enter_name"));
     return;
   }
   saving.value = true;
@@ -34,11 +35,11 @@ async function saveAsProfile() {
       name,
     });
     if (!(await api.saveProfiles(list))) {
-      showToast("保存配置档失败");
+      showToast(t("webui.more.profiles.save_failed"));
       return;
     }
     nameDraft.value = "";
-    showSuccessToast(`已保存「${name}」`);
+    showSuccessToast(t("webui.more.profiles.saved", { name }));
     await reloadProfiles();
   } finally {
     saving.value = false;
@@ -48,8 +49,8 @@ async function saveAsProfile() {
 async function applyProfile(p: api.NamedProfile) {
   try {
     await showConfirmDialog({
-      title: "应用配置档",
-      message: `确认用「${p.name}」覆盖当前停充配置？`,
+      title: t("webui.more.profiles.apply_title"),
+      message: t("webui.more.profiles.apply_message", { name: p.name }),
     });
   } catch {
     return;
@@ -60,18 +61,18 @@ async function applyProfile(p: api.NamedProfile) {
 async function removeProfile(p: api.NamedProfile) {
   try {
     await showConfirmDialog({
-      title: "删除配置档",
-      message: `确认删除「${p.name}」？`,
+      title: t("webui.more.profiles.delete_title"),
+      message: t("webui.more.profiles.delete_message", { name: p.name }),
     });
   } catch {
     return;
   }
   const list = profiles.value.filter((x) => x.id !== p.id);
   if (!(await api.saveProfiles(list))) {
-    showToast("删除失败");
+    showToast(t("webui.common.delete_failed"));
     return;
   }
-  showSuccessToast("已删除");
+  showSuccessToast(t("webui.common.deleted"));
   await reloadProfiles();
 }
 
@@ -82,9 +83,8 @@ async function onExport() {
 async function onImport() {
   try {
     await showConfirmDialog({
-      title: "导入配置",
-      message:
-        "将读取 Download/qsc_battery_config.json（含 preferred/MCA 档案）并覆盖当前配置",
+      title: t("webui.more.profiles.import_title"),
+      message: t("webui.more.profiles.import_message"),
     });
   } catch {
     return;
@@ -101,19 +101,24 @@ defineExpose({
     void reloadProfiles();
   },
 });
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <SectionHead title="配置档与备份" hint="命名切换、导入导出、恢复默认" />
+  <SectionHead
+    :title="t('webui.more.profiles.title')"
+    :hint="t('webui.more.profiles.hint')"
+  />
   <ThemedCard>
     <van-field
       v-model="nameDraft"
-      label="新配置档"
-      placeholder="如：日常 / 旅行"
+      :label="t('webui.more.profiles.new')"
+      :placeholder="t('webui.more.profiles.name_hint')"
       input-align="right"
     />
     <van-cell
-      title="保存当前为配置档"
+      :title="t('webui.more.profiles.save_current')"
       is-link
       :disabled="saving"
       @click="saveAsProfile"
@@ -122,29 +127,31 @@ defineExpose({
       v-for="p in profiles"
       :key="p.id"
       :title="p.name"
-      label="点按应用"
+      :label="t('webui.more.profiles.tap_apply')"
       is-link
       @click="applyProfile(p)"
     >
       <template #right-icon>
-        <button type="button" class="del" @click.stop="removeProfile(p)">删</button>
+        <button type="button" class="del" @click.stop="removeProfile(p)">
+          {{ t("webui.common.delete_short") }}
+        </button>
       </template>
     </van-cell>
     <van-cell
-      title="导出配置"
-      label="含 preferred / MCA → Download/qsc_battery_config.json"
+      :title="t('webui.more.profiles.export')"
+      :label="t('webui.more.profiles.export_label')"
       is-link
       @click="onExport"
     />
     <van-cell
-      title="导入配置"
+      :title="t('webui.more.profiles.import')"
       label="← Download/qsc_battery_config.json"
       is-link
       @click="onImport"
     />
     <van-cell
-      title="恢复默认配置"
-      label="电量 / 温控 / 电流控制恢复初始值"
+      :title="t('webui.more.profiles.reset')"
+      :label="t('webui.more.profiles.reset_hint')"
       is-link
       @click="resetConfig"
     />

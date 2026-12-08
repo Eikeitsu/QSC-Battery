@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import SwitchCell from "@/shared/ui/SwitchCell.vue";
 import { useAppStore } from "@/stores";
 
 const store = useAppStore();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <section class="card switch-card">
     <SwitchCell
-      title="模块总开关"
-      label="关闭后不再自动停充 / 恢复"
+      :title="t('webui.home.module_switch')"
+      :label="t('webui.home.module_switch_hint')"
       :model-value="store.status.moduleOn"
       @update:model-value="store.toggleModule"
     />

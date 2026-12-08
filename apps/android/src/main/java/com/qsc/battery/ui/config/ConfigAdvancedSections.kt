@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeChip
 import com.qsc.battery.ui.design.charge.ChargeChipGroup
 import com.qsc.battery.ui.design.charge.ChargeChoiceRow
@@ -41,19 +42,19 @@ internal fun ConfigAdvancedSections(
         .toSet()
         .ifEmpty { setOf("stop", "resume", "fail") }
 
-    ChargeSection(title = "省电策略") {
-        ChargeToggleRow("省电模式", v("power_saver") != "0") {
+    ChargeSection(title = t("android.config.advanced.power_saving")) {
+        ChargeToggleRow(t("android.config.advanced.power_saver"), v("power_saver") != "0") {
             setLocal("power_saver", if (it) "1" else "0")
         }
         ChargeChoiceRow(
-            title = "档位",
+            title = t("android.config.advanced.profile"),
             chips = listOf(
-                ChargeChip("balanced", "均衡"),
-                ChargeChip("aggressive", "强力"),
-                ChargeChip("custom", "自定义"),
+                ChargeChip("balanced", t("android.config.advanced.profile_balanced")),
+                ChargeChip("aggressive", t("android.config.advanced.profile_aggressive")),
+                ChargeChip("custom", t("android.config.advanced.profile_custom")),
             ),
             selectedId = v("power_profile").ifBlank { "balanced" },
-            summary = "强力过夜更省；自定义可调秒数",
+            summary = t("android.config.advanced.profile_summary"),
             onSelect = {
                 when (it) {
                     "aggressive" -> {
@@ -79,46 +80,46 @@ internal fun ConfigAdvancedSections(
             },
         )
         ChargeDivider()
-        ChargeToggleRow("深度驻停·浅档", v("screen_off_saver") != "0") {
+        ChargeToggleRow(t("android.config.advanced.shallow_idle"), v("screen_off_saver") != "0") {
             setLocal("screen_off_saver", if (it) "1" else "0")
         }
-        ChargeToggleRow("夜间省电", v("night_saver") == "1") {
+        ChargeToggleRow(t("android.config.advanced.night_saver"), v("night_saver") == "1") {
             setLocal("night_saver", if (it) "1" else "0")
             if (it) vm.ensureDefaultNightSchedule()
         }
         if (v("night_saver") == "1") {
             ChargeListRow(
-                title = "夜间时段",
+                title = t("android.config.advanced.night_schedule"),
                 summary = if (nightSchedules.isEmpty()) {
-                    "未配置（点此添加，支持跨天）"
+                    t("android.config.advanced.night_schedule_empty")
                 } else {
-                    nightSchedules.joinToString("；")
+                    nightSchedules.joinToString(t("android.common.list_separator"))
                 },
                 onClick = { onEditNightSchedules() },
             )
         }
-        ChargeToggleRow("深度驻停·满档", v("deep_idle_enable") != "0") {
+        ChargeToggleRow(t("android.config.advanced.deep_idle"), v("deep_idle_enable") != "0") {
             setLocal("deep_idle_enable", if (it) "1" else "0")
         }
         ChargeToggleRow(
-            title = "动态简介",
+            title = t("android.config.advanced.dynamic_description"),
             checked = v("description_enable") != "0",
-            summary = "开：模块列表显示实时电量；关：固定文案更省。看区别→管理器模块列表本模块那一行",
+            summary = t("android.config.advanced.dynamic_description_summary"),
             onCheckedChange = {
                 setLocal("description_enable", if (it) "1" else "0")
             },
         )
         listOf(
-            Triple("未插电间隔", "loop_interval_idle_sec", "秒"),
-            Triple("未插电·有守护", "loop_interval_idle_native_sec", "秒"),
-            Triple("插电远阈值", "loop_interval_plugged_sec", "秒"),
-            Triple("插电·有守护", "loop_interval_plugged_native_sec", "秒"),
-            Triple("近阈值间隔", "loop_interval_sec", "秒"),
-            Triple("维持间隔", "loop_interval_maintain_sec", "秒"),
-            Triple("近窗口", "loop_interval_near_window", "%"),
-            Triple("满档等待", "deep_after_sec", "秒"),
-            Triple("深度驻停 idle", "deep_idle_sec", "秒(可达小时)"),
-            Triple("心跳写盘节流", "heartbeat_sec", "秒"),
+            Triple(t("android.config.advanced.idle_interval"), "loop_interval_idle_sec", t("android.common.seconds")),
+            Triple(t("android.config.advanced.idle_native_interval"), "loop_interval_idle_native_sec", t("android.common.seconds")),
+            Triple(t("android.config.advanced.plugged_interval"), "loop_interval_plugged_sec", t("android.common.seconds")),
+            Triple(t("android.config.advanced.plugged_native_interval"), "loop_interval_plugged_native_sec", t("android.common.seconds")),
+            Triple(t("android.config.advanced.near_interval"), "loop_interval_sec", t("android.common.seconds")),
+            Triple(t("android.config.advanced.maintain_interval"), "loop_interval_maintain_sec", t("android.common.seconds")),
+            Triple(t("android.config.advanced.near_window"), "loop_interval_near_window", "%"),
+            Triple(t("android.config.advanced.deep_wait"), "deep_after_sec", t("android.common.seconds")),
+            Triple(t("android.config.advanced.deep_idle_interval"), "deep_idle_sec", t("android.config.advanced.seconds_hours")),
+            Triple(t("android.config.advanced.heartbeat_interval"), "heartbeat_sec", t("android.common.seconds")),
         ).forEach { (title, key, unit) ->
             ChargeListRow(
                 title = title,
@@ -129,62 +130,62 @@ internal fun ConfigAdvancedSections(
             )
         }
         Text(
-            text = "进档可参考息屏/夜间；退档不跟亮屏。叫醒=插拔与打开管理器。非绝对零耗电。",
+            text = t("android.config.advanced.power_saving_note"),
             style = ChargeTheme.typography.caption,
             color = ChargeTheme.colors.muted,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 
-    ChargeSection(title = "停充行为") {
+    ChargeSection(title = t("android.config.advanced.stop_behavior")) {
         ChargeChoiceRow(
-            title = "停充后保持唤醒锁",
+            title = t("android.config.advanced.wake_lock"),
             chips = ChargePresets.wakeLock,
             selectedId = v("stop_hold_wakelock").ifBlank { "auto" },
-            summary = "自动：仅息屏/夜间持锁，亮屏释放；强制开会持续挡 Doze",
+            summary = t("android.config.advanced.wake_lock_summary"),
             onSelect = { setLocal("stop_hold_wakelock", it) },
         )
         ChargeDivider()
         ChargeChoiceRow(
-            title = "无线充电策略",
+            title = t("android.config.advanced.wireless_policy"),
             chips = ChargePresets.wireless,
             selectedId = v("wireless_policy").ifBlank { "same" },
             onSelect = { setLocal("wireless_policy", it) },
         )
         ChargeDivider()
         ChargeToggleRow(
-            title = "拔线立刻还原节点",
+            title = t("android.config.advanced.unplug_restore"),
             checked = v("unplug_restore") != "0",
-            summary = "例：80%停充后拔线——开=立刻可再充；关=再插上仍停到恢复电量",
+            summary = t("android.config.advanced.unplug_restore_summary"),
             onCheckedChange = {
                 setLocal("unplug_restore", if (it) "1" else "0")
             },
         )
         ChargeDivider()
         ChargeToggleRow(
-            title = "全量盲写停充节点",
+            title = t("android.config.advanced.blind_write"),
             checked = v("switch_batch_blind") != "0",
-            summary = "开=全量写+每轮重申；关=首成功后仅重申",
+            summary = t("android.config.advanced.blind_write_summary"),
             onCheckedChange = {
                 setLocal("switch_batch_blind", if (it) "1" else "0")
             },
         )
         ChargeDivider()
         ChargeToggleRow(
-            title = "事后电流硬复核",
+            title = t("android.config.advanced.hard_verify"),
             checked = v("switch_hard_verify") == "1",
-            summary = "默认关（0814）；开=MCA 写后看电流，失败拉黑改试其它节点",
+            summary = t("android.config.advanced.hard_verify_summary"),
             onCheckedChange = {
                 setLocal("switch_hard_verify", if (it) "1" else "0")
             },
         )
     }
 
-    ChargeSection(title = "通知与行为") {
-        ChargeToggleRow("充电事件通知", v("notify_charge_event") == "1") {
+    ChargeSection(title = t("android.config.advanced.notifications")) {
+        ChargeToggleRow(t("android.config.advanced.charge_notifications"), v("notify_charge_event") == "1") {
             setLocal("notify_charge_event", if (it) "1" else "0")
         }
-        ChargeToggleRow("常显功耗通知", v("notify_power_status") == "1") {
+        ChargeToggleRow(t("android.config.advanced.power_notification"), v("notify_power_status") == "1") {
             setLocal("notify_power_status", if (it) "1" else "0")
         }
         Column(
@@ -194,7 +195,7 @@ internal fun ConfigAdvancedSections(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "通知种类",
+                text = t("android.config.advanced.notification_types"),
                 style = ChargeTheme.typography.body,
                 color = ChargeTheme.colors.ink,
             )
@@ -214,15 +215,15 @@ internal fun ConfigAdvancedSections(
                 },
             )
         }
-        ChargeToggleRow("按 App 停充", v("app_stop") == "1") {
+        ChargeToggleRow(t("android.config.advanced.app_stop"), v("app_stop") == "1") {
             setLocal("app_stop", if (it) "1" else "0")
         }
         ChargeListRow(
-            title = "App 停充列表",
-            summary = v("app_stop_list").ifBlank { "空 · 包名用逗号分隔" },
+            title = t("android.config.advanced.app_stop_list"),
+            summary = v("app_stop_list").ifBlank { t("android.config.advanced.app_stop_list_empty") },
             onClick = {
                 onEdit(
-                    ConfigEditField("App 停充列表", "", false, null, { v("app_stop_list") }) {
+                    ConfigEditField(t("android.config.advanced.app_stop_list"), "", false, null, { v("app_stop_list") }) {
                         setLocal("app_stop_list", it)
                     },
                 )
@@ -230,16 +231,16 @@ internal fun ConfigAdvancedSections(
         )
     }
 
-    ChargeSection(title = "低电防护（冷门）") {
+    ChargeSection(title = t("android.config.advanced.low_battery")) {
         Text(
-            text = "默认全关。建议：提醒 15% / 关机 5% / 过温 55°C。低电仅未插电；过温插电也生效。",
+            text = t("android.config.advanced.low_battery_note"),
             style = ChargeTheme.typography.caption,
             color = ChargeTheme.colors.muted,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
         ChargeListRow(
-            title = "填入建议值",
-            summary = "15 / 5 / 55°C · 倒计时 60s · 开机满 900s",
+            title = t("android.config.advanced.fill_recommended"),
+            summary = t("android.config.advanced.fill_recommended_summary"),
             onClick = {
                 setLocal("low_batt_warn", "15")
                 setLocal("low_batt_shutdown", "5")
@@ -249,26 +250,26 @@ internal fun ConfigAdvancedSections(
             },
         )
         ChargeListRow(
-            title = "低电提醒 %",
+            title = t("android.config.advanced.low_warning"),
             summary = v("low_batt_warn").ifBlank { "0" }.let {
-                if (it == "0") "关" else "≤$it% 提醒"
+                if (it == "0") t("android.common.off") else t("android.config.advanced.warning_value", mapOf("value" to it))
             },
             onClick = {
                 onEdit(
-                    ConfigEditField("低电提醒", "% · 0=关，建议 15", true, 1, { v("low_batt_warn") }) {
+                    ConfigEditField(t("android.config.advanced.low_warning_edit"), t("android.config.advanced.low_warning_unit"), true, 1, { v("low_batt_warn") }) {
                         setLocal("low_batt_warn", it)
                     },
                 )
             },
         )
         ChargeListRow(
-            title = "自动关机 %",
+            title = t("android.config.advanced.auto_shutdown"),
             summary = v("low_batt_shutdown").ifBlank { "0" }.let {
-                if (it == "0") "关" else "≤$it% 关机"
+                if (it == "0") t("android.common.off") else t("android.config.advanced.shutdown_value", mapOf("value" to it))
             },
             onClick = {
                 onEdit(
-                    ConfigEditField("自动关机", "% · 0=关，建议 5", true, 1, {
+                    ConfigEditField(t("android.config.advanced.auto_shutdown_edit"), t("android.config.advanced.auto_shutdown_unit"), true, 1, {
                         v("low_batt_shutdown")
                     }) {
                         setLocal("low_batt_shutdown", it)
@@ -277,13 +278,13 @@ internal fun ConfigAdvancedSections(
             },
         )
         ChargeListRow(
-            title = "过温关机 °C",
+            title = t("android.config.advanced.overheat_shutdown"),
             summary = v("low_batt_temp_shutdown").ifBlank { "0" }.let {
-                if (it == "0") "关" else "≥$it°C 关机"
+                if (it == "0") t("android.common.off") else t("android.config.advanced.overheat_value", mapOf("value" to it))
             },
             onClick = {
                 onEdit(
-                    ConfigEditField("过温关机", "°C · 0=关，建议 55", true, 1, {
+                    ConfigEditField(t("android.config.advanced.overheat_shutdown_edit"), t("android.config.advanced.overheat_unit"), true, 1, {
                         v("low_batt_temp_shutdown")
                     }) {
                         setLocal("low_batt_temp_shutdown", it)
@@ -292,11 +293,11 @@ internal fun ConfigAdvancedSections(
             },
         )
         ChargeListRow(
-            title = "关机倒计时",
-            summary = "${v("low_batt_shutdown_delay_sec").ifBlank { "60" }} 秒",
+            title = t("android.config.advanced.shutdown_delay"),
+            summary = t("android.common.seconds_value", mapOf("value" to v("low_batt_shutdown_delay_sec").ifBlank { "60" })),
             onClick = {
                 onEdit(
-                    ConfigEditField("关机倒计时", "秒", true, 1, {
+                    ConfigEditField(t("android.config.advanced.shutdown_delay"), t("android.common.seconds"), true, 1, {
                         v("low_batt_shutdown_delay_sec")
                     }) {
                         setLocal("low_batt_shutdown_delay_sec", it)
@@ -305,13 +306,13 @@ internal fun ConfigAdvancedSections(
             },
         )
         ChargeListRow(
-            title = "开机满秒才关",
+            title = t("android.config.advanced.minimum_uptime"),
             summary = v("low_batt_shutdown_min_uptime_sec").ifBlank { "900" }.let {
-                if (it == "0") "不限制" else "${it}s"
+                if (it == "0") t("android.common.unlimited") else t("android.common.seconds_compact", mapOf("value" to it))
             },
             onClick = {
                 onEdit(
-                    ConfigEditField("开机满秒才关", "秒 · 默认 900，0=不限", true, 1, {
+                    ConfigEditField(t("android.config.advanced.minimum_uptime"), t("android.config.advanced.minimum_uptime_unit"), true, 1, {
                         v("low_batt_shutdown_min_uptime_sec")
                     }) {
                         setLocal("low_batt_shutdown_min_uptime_sec", it)
@@ -321,42 +322,42 @@ internal fun ConfigAdvancedSections(
         )
     }
 
-    ChargeSection(title = "日程摘要") {
+    ChargeSection(title = t("android.config.advanced.schedule_summary")) {
         ChargeListRow(
-            title = "停充时段",
-            summary = if (stopSchedules.isEmpty()) "未配置" else stopSchedules.joinToString("；"),
+            title = t("android.config.advanced.stop_schedule"),
+            summary = if (stopSchedules.isEmpty()) t("android.common.not_configured") else stopSchedules.joinToString(t("android.common.list_separator")),
         )
         ChargeListRow(
-            title = "免打扰通知时段",
-            summary = if (quietSchedules.isEmpty()) "未配置" else quietSchedules.joinToString("；"),
+            title = t("android.config.advanced.quiet_schedule"),
+            summary = if (quietSchedules.isEmpty()) t("android.common.not_configured") else quietSchedules.joinToString(t("android.common.list_separator")),
         )
         Text(
-            text = "完整日程编辑请用模块 WebUI；此处仅展示。",
+            text = t("android.config.advanced.schedule_note"),
             style = ChargeTheme.typography.caption,
             color = ChargeTheme.colors.muted,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 
-    ChargeSection(title = "采样与曲线") {
-        ChargeToggleRow("记录充放电历史", v("history_enable") == "1") {
+    ChargeSection(title = t("android.config.advanced.sampling")) {
+        ChargeToggleRow(t("android.config.advanced.history"), v("history_enable") == "1") {
             setLocal("history_enable", if (it) "1" else "0")
         }
-        ChargeToggleRow("首页显示曲线（WebUI）", v("chart_show") == "1") {
+        ChargeToggleRow(t("android.config.advanced.chart"), v("chart_show") == "1") {
             setLocal("chart_show", if (it) "1" else "0")
         }
     }
 
-    ChargeSection(title = "充电调速") {
-        ChargeToggleRow("启用充电调速", current.current_control == 1) {
+    ChargeSection(title = t("android.config.advanced.current_control")) {
+        ChargeToggleRow(t("android.config.advanced.current_control_enable"), current.current_control == 1) {
             vm.updateCurrent { c -> c.copy(current_control = if (it) 1 else 0) }
         }
-        ChargeToggleRow("旁路供电", current.bypass_enable == 1) {
+        ChargeToggleRow(t("android.config.advanced.bypass"), current.bypass_enable == 1) {
             vm.updateCurrent { c -> c.copy(bypass_enable = if (it) 1 else 0) }
         }
         if (current.bypass_enable == 1) {
             ChargeChoiceRow(
-                title = "旁路方式",
+                title = t("android.config.advanced.bypass_mode"),
                 chips = ChargePresets.bypassMode,
                 selectedId = current.bypass_mode.ifBlank { "sim" },
                 onSelect = { mode ->
@@ -371,16 +372,16 @@ internal fun ConfigAdvancedSections(
                 },
             )
         }
-        ChargeToggleRow("禁止 USB / 低速充电", current.usb_slow_block_enable == 1) {
+        ChargeToggleRow(t("android.config.advanced.block_usb"), current.usb_slow_block_enable == 1) {
             vm.updateCurrent { c -> c.copy(usb_slow_block_enable = if (it) 1 else 0) }
         }
         if (current.usb_slow_block_enable == 1) {
             ChargeListRow(
-                title = "禁 USB 最低电量",
+                title = t("android.config.advanced.block_usb_level"),
                 value = "${current.usb_slow_block_min_level} %",
                 onClick = {
                     onEdit(
-                        ConfigEditField("禁 USB 最低电量", "%", true, 1, {
+                        ConfigEditField(t("android.config.advanced.block_usb_level"), "%", true, 1, {
                             current.usb_slow_block_min_level.toString()
                         }) {
                             val n = it.toIntOrNull() ?: current.usb_slow_block_min_level
@@ -392,15 +393,15 @@ internal fun ConfigAdvancedSections(
                 },
             )
         }
-        ChargeToggleRow("温度限流", current.temperature_current == 1) {
+        ChargeToggleRow(t("android.config.advanced.temperature_current"), current.temperature_current == 1) {
             vm.updateCurrent { c -> c.copy(temperature_current = if (it) 1 else 0) }
         }
         ChargeListRow(
-            title = "安全温度上限",
+            title = t("android.config.advanced.safe_temperature"),
             value = "${current.safety_temp_max} °C",
             onClick = {
                 onEdit(
-                    ConfigEditField("安全温度上限", "°C", true, 1, {
+                    ConfigEditField(t("android.config.advanced.safe_temperature"), "°C", true, 1, {
                         current.safety_temp_max.toString()
                     }) {
                         vm.updateCurrent { c ->
@@ -411,7 +412,7 @@ internal fun ConfigAdvancedSections(
             },
         )
         ChargeChoiceRow(
-            title = "默认限流",
+            title = t("android.config.advanced.default_current"),
             chips = ChargePresets.currentA,
             selectedId = current.default_current_max_limit.toString(),
             summary = String.format("%.1f A", current.default_current_max_limit / 1_000_000.0),
@@ -425,7 +426,7 @@ internal fun ConfigAdvancedSections(
             },
             onCustom = {
                 onEdit(
-                    ConfigEditField("默认限流 (µA)", "µA", true, 100_000, {
+                    ConfigEditField(t("android.config.advanced.default_current_ua"), "µA", true, 100_000, {
                         current.default_current_max_limit.toString()
                     }) {
                         vm.updateCurrent { c ->
@@ -440,17 +441,20 @@ internal fun ConfigAdvancedSections(
         )
     }
 
-    ChargeSection(title = "事件唤醒守护") {
-        ChargeToggleRow("启用守护", v("native_daemon") == "1") {
+    ChargeSection(title = t("android.config.advanced.daemon")) {
+        ChargeToggleRow(t("android.config.advanced.daemon_enable"), v("native_daemon") == "1") {
             setLocal("native_daemon", if (it) "1" else "0")
         }
         ChargeChoiceRow(
-            title = "实现偏好",
+            title = t("android.config.advanced.daemon_preference"),
             chips = ChargePresets.nativeImpl,
             selectedId = v("native_impl").ifBlank { "rust" },
             onSelect = { setLocal("native_impl", it) },
         )
-        ChargeListRow(title = "守护状态", summary = daemonStatus.ifBlank { "未知" })
+        ChargeListRow(
+            title = t("android.config.advanced.daemon_status"),
+            summary = daemonStatus.ifBlank { t("android.common.unknown") },
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -458,12 +462,12 @@ internal fun ConfigAdvancedSections(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ChargeSecondaryButton(
-                text = "检查守护更新",
+                text = t("android.config.advanced.daemon_check"),
                 equalHeight = true,
                 onClick = { vm.checkDaemon() },
             )
             ChargeSecondaryButton(
-                text = "下载并安装守护",
+                text = t("android.config.advanced.daemon_install"),
                 equalHeight = true,
                 onClick = {
                     vm.installDaemon(v("native_impl").ifBlank { "rust" })

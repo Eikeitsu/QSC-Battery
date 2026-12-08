@@ -7,7 +7,7 @@
 # 默认三域名：org → net → workers.dev
 QSC_DEVICE_REPORT_URL_ORG="https://qsc.angelxyj.dpdns.org/v1/report"
 QSC_DEVICE_REPORT_URL_NET="https://qsc.angelxyj.ds5.net/v1/report"
-QSC_DEVICE_REPORT_URL_DEV="https://qsc-device-db.xuxiaomo.workers.dev/v1/report"
+QSC_DEVICE_REPORT_URL_DEV="https://qsc-api.xuxiaomo.workers.dev/v1/report"
 
 # 输出待尝试的上报 URL（每行一个）
 qsc_device_report_urls() {

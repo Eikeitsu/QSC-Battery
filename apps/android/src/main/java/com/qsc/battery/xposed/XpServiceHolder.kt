@@ -2,6 +2,7 @@ package com.qsc.battery.xposed
 
 import android.content.SharedPreferences
 import com.qsc.battery.core.RootBridge
+import com.qsc.battery.data.i18n.I18nMessages
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import kotlinx.coroutines.CompletableDeferred
@@ -97,7 +98,7 @@ object XpServiceHolder : XposedServiceHelper.OnServiceListener {
      * 请求系统框架作用域（虚拟包名 `system` → system_server）。
      * @return 结果说明；null 表示服务不可用
      */
-    suspend fun requestSystemScope(): String? {
+    suspend fun requestSystemScope(messages: I18nMessages): String? {
         val svc = awaitService(2000L) ?: return null
         return suspendCancellableCoroutine { cont ->
             val listener = object : XposedService.OnScopeEventListener {
@@ -108,22 +109,47 @@ object XpServiceHolder : XposedServiceHelper.OnServiceListener {
                     }
                     cont.resume(
                         if (ok) {
-                            "已批准 ${XpPrefs.scopeLabel(XpPrefs.PRIMARY_SCOPE)}；请重启完成注入"
+                            messages.t(
+                                "android.xp.request.approved",
+                                mapOf(
+                                    "scope" to XpPrefs.scopeLabel(XpPrefs.PRIMARY_SCOPE, messages),
+                                ),
+                            )
                         } else {
-                            "请求完成，返回：${approved.joinToString().ifBlank { "(空)" }}。" +
-                                "请确认勾选系统框架 (system)"
+                            messages.t(
+                                "android.xp.request.completed",
+                                mapOf(
+                                    "scopes" to approved.joinToString().ifBlank {
+                                        messages.t("android.common.empty_parenthesized")
+                                    },
+                                ),
+                            )
                         },
                     )
                 }
 
                 override fun onScopeRequestFailed(message: String) {
-                    if (cont.isActive) cont.resume("请求失败：$message")
+                    if (cont.isActive) {
+                        cont.resume(
+                            messages.t(
+                                "android.xp.request.failed",
+                                mapOf("error" to message),
+                            ),
+                        )
+                    }
                 }
             }
             try {
                 svc.requestScope(listOf(XpPrefs.PRIMARY_SCOPE), listener)
             } catch (e: Throwable) {
-                if (cont.isActive) cont.resume("请求异常：${e.message}")
+                if (cont.isActive) {
+                    cont.resume(
+                        messages.t(
+                            "android.xp.request.exception",
+                            mapOf("error" to (e.message ?: "")),
+                        ),
+                    )
+                }
             }
         }
     }

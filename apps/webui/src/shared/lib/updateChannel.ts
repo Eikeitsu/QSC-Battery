@@ -2,27 +2,31 @@
 
 import { readLocalModule } from "@/shared/api/moduleUpdate";
 import { readLocalApp } from "@/shared/api/appUpdate";
+import { i18n } from "@/shared/i18n";
 import { updatesMetaBase, toChannelAssetUrl } from "@/shared/lib/githubCdn";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 export const UPDATE_CHANNELS = ["stable", "prerelease", "ci"] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
 export const UPDATE_CHANNEL_LABEL: Record<UpdateChannel, string> = {
-  stable: "正式",
-  prerelease: "预发布",
-  ci: "CI",
+  stable: "webui.update.channel.stable",
+  prerelease: "webui.update.channel.prerelease",
+  ci: "webui.update.channel.ci",
 };
 
 export const UPDATE_CHANNEL_HINT: Record<UpdateChannel, string> = {
-  stable: "推荐大多数用户",
-  prerelease: "尝鲜功能，可能不稳定",
-  ci: "开发构建，风险较高",
+  stable: "webui.update.channel.stable_hint",
+  prerelease: "webui.update.channel.prerelease_hint",
+  ci: "webui.update.channel.ci_hint",
 };
 
 export const UPDATE_CHANNEL_TECH: Record<UpdateChannel, string> = {
-  stable: "正式：updates/stable 检测；模块/APP/守护下载 Pages",
-  prerelease: "预发布：updates/prerelease 检测；下载对应预发布 Release 资产",
-  ci: "CI：updates/ci 检测；下载 ci-dist 产物",
+  stable: "webui.update.channel.stable_tech",
+  prerelease: "webui.update.channel.prerelease_tech",
+  ci: "webui.update.channel.ci_tech",
 };
 
 export function channelUpdateUrls(channel: UpdateChannel = "stable") {
@@ -85,7 +89,7 @@ export function parseUpdateChannel(raw: string | null | undefined): UpdateChanne
 
 /** 展示用：空本地显示「未知」 */
 export function versionLine(local?: string | null, remote?: string | null): string {
-  const l = (local || "").trim() || "未知";
+  const l = (local || "").trim() || t("webui.update.version_unknown");
   const r = (remote || "").trim() || "--";
   return l === r ? l : `${l} → ${r}`;
 }

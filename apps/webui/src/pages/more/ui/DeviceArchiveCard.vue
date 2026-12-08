@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import { onMounted, ref } from "vue";
 import { showConfirmDialog, showToast, showSuccessToast } from "vant";
 import SectionHead from "@/shared/ui/SectionHead.vue";
@@ -25,18 +26,18 @@ async function reloadArchives() {
 async function saveArchive() {
   const slug = String(archiveNameDraft.value || "").trim();
   if (!slug) {
-    showToast("请输入档案名");
+    showToast(t("webui.more.archive.enter_name"));
     return;
   }
   archiveBusy.value = true;
   try {
     const ok = await api.saveDeviceArchive(slug);
     if (!ok) {
-      showToast("保存档案失败（需 device.profile 已就绪）");
+      showToast(t("webui.more.archive.save_failed"));
       return;
     }
     archiveNameDraft.value = "";
-    showSuccessToast("已保存设备档案");
+    showSuccessToast(t("webui.more.archive.saved"));
     await reloadArchives();
   } finally {
     archiveBusy.value = false;
@@ -46,8 +47,8 @@ async function saveArchive() {
 async function applyArchive(a: DeviceArchiveItem) {
   try {
     await showConfirmDialog({
-      title: "应用设备档案",
-      message: `用「${a.name}」覆盖本机 device.profile（已测出的首选开关会保留）`,
+      title: t("webui.more.archive.apply_title"),
+      message: t("webui.more.archive.apply_message", { name: a.name }),
     });
   } catch {
     return;
@@ -56,10 +57,10 @@ async function applyArchive(a: DeviceArchiveItem) {
   try {
     const ok = await api.applyDeviceArchive(a.id);
     if (!ok) {
-      showToast("应用失败");
+      showToast(t("webui.common.apply_failed"));
       return;
     }
-    showSuccessToast("已应用，下一轮主循环生效");
+    showSuccessToast(t("webui.more.archive.applied"));
     await store.refreshStatus(true);
   } finally {
     archiveBusy.value = false;
@@ -69,8 +70,8 @@ async function applyArchive(a: DeviceArchiveItem) {
 async function deleteArchive(a: DeviceArchiveItem) {
   try {
     await showConfirmDialog({
-      title: "删除设备档案",
-      message: `确认删除「${a.name}」？`,
+      title: t("webui.more.archive.delete_title"),
+      message: t("webui.more.archive.delete_message", { name: a.name }),
     });
   } catch {
     return;
@@ -79,10 +80,10 @@ async function deleteArchive(a: DeviceArchiveItem) {
   try {
     const ok = await api.deleteDeviceArchive(a.id);
     if (!ok) {
-      showToast("删除失败");
+      showToast(t("webui.common.delete_failed"));
       return;
     }
-    showSuccessToast("已删除");
+    showSuccessToast(t("webui.common.deleted"));
     await reloadArchives();
   } finally {
     archiveBusy.value = false;
@@ -93,8 +94,8 @@ function archiveSubtitle(a: DeviceArchiveItem): string {
   const parts: string[] = [];
   if (a.model) parts.push(a.model);
   if (a.marketName) parts.push(a.marketName);
-  if (a.mca) parts.push("MCA 兼容");
-  if (a.preferredSwitch) parts.push("已保存首选开关");
+  if (a.mca) parts.push(t("webui.more.archive.mca"));
+  if (a.preferredSwitch) parts.push(t("webui.more.archive.preferred"));
   if (a.savedAt) parts.push(a.savedAt);
   return parts.join(" · ");
 }
@@ -108,23 +109,29 @@ defineExpose({
     void reloadArchives();
   },
 });
+
+const { t } = useI18n();
 </script>
 
 <template>
   <SectionHead
-    title="多设备档案库"
-    :hint="archiveLoading ? '读取中…' : `已保存 ${archives.length} 份设备档案`"
+    :title="t('webui.more.archive.title')"
+    :hint="
+      archiveLoading
+        ? t('webui.common.reading')
+        : t('webui.more.archive.count', { count: archives.length })
+    "
   />
   <ThemedCard>
     <van-field
       v-model="archiveNameDraft"
-      label="设备档案名"
-      placeholder="如：K90U / 小米17"
+      :label="t('webui.more.archive.name')"
+      :placeholder="t('webui.more.archive.name_hint')"
       input-align="right"
     />
     <van-cell
-      title="归档当前 device.profile"
-      label="含首选开关、MCA 路径、机型名"
+      :title="t('webui.more.archive.save_current')"
+      :label="t('webui.more.archive.contents')"
       is-link
       :disabled="archiveBusy"
       @click="saveArchive"
@@ -139,11 +146,13 @@ defineExpose({
       @click="applyArchive(a)"
     >
       <template #right-icon>
-        <button type="button" class="del" @click.stop="deleteArchive(a)">删</button>
+        <button type="button" class="del" @click.stop="deleteArchive(a)">
+          {{ t("webui.common.delete_short") }}
+        </button>
       </template>
     </van-cell>
     <div v-if="!archives.length" class="archive-empty">
-      暂无档案。归档后可在同型号不同设备、或重装模块后一键还原 device.profile。
+      {{ t("webui.more.archive.empty") }}
     </div>
   </ThemedCard>
 </template>

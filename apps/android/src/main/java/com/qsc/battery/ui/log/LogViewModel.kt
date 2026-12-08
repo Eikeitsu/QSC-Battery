@@ -110,11 +110,32 @@ class LogViewModel(
             result.fold(
                 onSuccess = { file ->
                     runCatching { container.logRepository.shareExportedLogs(file) }
-                        .onFailure { _toast.tryEmit("分享失败：${it.message ?: "未知错误"}") }
-                        .onSuccess { _toast.tryEmit("已打开分享：${file.name}") }
+                        .onFailure {
+                            _toast.tryEmit(
+                                t(
+                                    "android.more.share_failed",
+                                    mapOf("error" to (it.message ?: t("android.common.unknown_error"))),
+                                ),
+                            )
+                        }
+                        .onSuccess {
+                            _toast.tryEmit(
+                                t("android.more.share_opened", mapOf("name" to file.name)),
+                            )
+                        }
                 },
-                onFailure = { _toast.tryEmit("导出失败：${it.message ?: "未知错误"}") },
+                onFailure = {
+                    _toast.tryEmit(
+                        t(
+                            "android.more.export_failed",
+                            mapOf("error" to (it.message ?: t("android.common.unknown_error"))),
+                        ),
+                    )
+                },
             )
         }
     }
+
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        container.localeRepository.messages.value.t(key, replacements)
 }

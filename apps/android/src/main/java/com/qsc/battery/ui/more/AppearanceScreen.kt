@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeSection
@@ -52,7 +53,7 @@ fun AppearanceScreen(
     var showAnimSheet by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = "主题设置", onBack = onBack)
+        ChargeTopBar(title = t("android.appearance.title"), onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -65,26 +66,26 @@ fun AppearanceScreen(
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
             Text(
-                text = "选择颜色模式预览块，一键切换明暗与取色。",
+                text = t("android.appearance.description"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
             )
 
             Text(
-                text = "颜色模式",
+                text = t("android.appearance.color_mode"),
                 style = ChargeTheme.typography.label,
                 color = ChargeTheme.colors.accent,
                 fontWeight = FontWeight.SemiBold,
             )
 
             val modes = listOf(
-                ColorMode.SYSTEM to "跟随系统",
-                ColorMode.LIGHT to "浅色",
-                ColorMode.DARK to "深色",
-                ColorMode.DARK_AMOLED to "纯黑 AMOLED",
-                ColorMode.MONET_SYSTEM to "动态 · 系统",
-                ColorMode.MONET_LIGHT to "动态 · 浅色",
-                ColorMode.MONET_DARK to "动态 · 深色",
+                ColorMode.SYSTEM to t("android.appearance.mode.system"),
+                ColorMode.LIGHT to t("android.appearance.mode.light"),
+                ColorMode.DARK to t("android.appearance.mode.dark"),
+                ColorMode.DARK_AMOLED to t("android.appearance.mode.amoled"),
+                ColorMode.MONET_SYSTEM to t("android.appearance.mode.monet_system"),
+                ColorMode.MONET_LIGHT to t("android.appearance.mode.monet_light"),
+                ColorMode.MONET_DARK to t("android.appearance.mode.monet_dark"),
             )
             modes.chunked(2).forEach { row ->
                 Row(
@@ -133,54 +134,54 @@ fun AppearanceScreen(
             }
 
             Text(
-                text = "首页充电动画",
+                text = t("android.appearance.charge_animation"),
                 style = ChargeTheme.typography.label,
                 color = ChargeTheme.colors.accent,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "电池或圆环、方向与填充效果；插电时可见动效差异。",
+                text = t("android.appearance.charge_animation_summary"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
             )
 
             ChargeSection {
                 ChargeListRow(
-                    title = "充电动画样式",
-                    summary = settings.chargeAnim.summaryLabel(),
+                    title = t("android.appearance.charge_animation_style"),
+                    summary = chargeAnimSummary(settings.chargeAnim),
                     onClick = { showAnimSheet = true },
                 )
             }
 
-            ChargeSection(title = "更多") {
+            ChargeSection(title = t("android.config.more")) {
                 ChargeListRow(
-                    title = "调色板",
-                    summary = "种子色与配色风格",
+                    title = t("android.appearance.palette"),
+                    summary = t("android.appearance.palette_summary"),
                     onClick = onOpenPalette,
                 )
                 ChargeDivider()
                 ChargeToggleRow(
-                    title = "备用桌面图标",
+                    title = t("android.appearance.alternative_icon"),
                     checked = settings.alternativeIcon,
-                    summary = "环形充电风格（可与动态电量同时使用）",
+                    summary = t("android.appearance.alternative_icon_summary"),
                     onCheckedChange = {
                         scope.launch { container.settingsRepository.setAlternativeIcon(it) }
                     },
                 )
                 ChargeDivider()
                 ChargeToggleRow(
-                    title = "动态电量图标",
+                    title = t("android.appearance.dynamic_icon"),
                     checked = settings.dynamicBatteryIcon,
-                    summary = "默认关闭。按约 10% 分档；打开应用或插拔电时刷新（切入口可能闪一下）",
+                    summary = t("android.appearance.dynamic_icon_summary"),
                     onCheckedChange = {
                         scope.launch { container.settingsRepository.setDynamicBatteryIcon(it) }
                     },
                 )
                 ChargeDivider()
                 ChargeToggleRow(
-                    title = "首页显示配置档",
+                    title = t("android.appearance.home_profile"),
                     checked = settings.homeProfileSwitcher,
-                    summary = "在首页展示当前配置档，点按可快捷切换",
+                    summary = t("android.appearance.home_profile_summary"),
                     onCheckedChange = {
                         scope.launch { container.settingsRepository.setHomeProfileSwitcher(it) }
                     },

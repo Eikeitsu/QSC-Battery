@@ -65,24 +65,28 @@ hu_stage_ready() {
 		[ -f "$NEW/bin/common.sh" ] && [ -f "$NEW/hotinstall.sh" ]
 }
 hu_fallback() {
-	_why="${1:-服务接管校验失败}"
+	if [ -f "$OLD/bin/common.sh" ]; then
+		MODDIR="$OLD"
+		. "$OLD/bin/common.sh" 2>/dev/null || true
+	fi
+	_reason_key="${1:-hot_update.reason.takeover_failed}"
+	shift
+	_why="$(qsc_t "$_reason_key" "$@")"
 	hu_txn_state fallback
 	rm -f "$OLD/data/hot_update_at" 2>/dev/null
 	if hu_stage_ready; then
 		touch "$OLD/data/hot_update_fallback_reboot" "$OLD/update" 2>/dev/null
-		_desc="$_why，已保留标准更新流程"
+		_desc="$(qsc_t status.outer.hot_update_fallback_reason "reason=$_why")"
 	else
 		# 没有完整 modules_update 时留下 update，管理器开关会一直不可点
 		rm -f "$OLD/update" "$OLD/data/hot_update_fallback_reboot" 2>/dev/null
 		rm -rf "$(dirname "$TXN")" 2>/dev/null
-		_desc="$_why，更新包不完整，模块开关已恢复，请重新安装"
+		_desc="$(qsc_t status.outer.hot_update_incomplete_reason "reason=$_why")"
 	fi
 	if [ -f "$OLD/bin/common.sh" ]; then
-		MODDIR="$OLD"
-		. "$OLD/bin/common.sh" 2>/dev/null || true
 		type qsc_write_module_description >/dev/null 2>&1 &&
-			qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
-				"$_desc"
+			qsc_write_module_description "$(qsc_t status.hot_update_fallback_major)" \
+				"$(qsc_t status.hot_update_fallback_inner)" "$_desc"
 	fi
 	hu_log "fallback: $_why"
 	rm -f "$SELF" /data/adb/qsc/hot_update/worker.sh 2>/dev/null
@@ -91,12 +95,13 @@ TARGET_VERSION="$(sed -n 's/^target_version=//p' "$TXN" 2>/dev/null | head -n1 |
 CURRENT_VERSION="$(sed -n 's/^versionCode=//p' "$OLD/module.prop" 2>/dev/null | head -n1 | tr -d ' \r')"
 case "$TARGET_VERSION:$CURRENT_VERSION" in
 	*[!0-9:]*|*:|:*)
-		hu_fallback "版本号无效"
+		hu_fallback hot_update.reason.invalid_version
 		exit 1
 		;;
 esac
 [ "$TARGET_VERSION" = "$CURRENT_VERSION" ] || {
-	hu_fallback "运行版本与目标不一致（当前 $CURRENT_VERSION，目标 $TARGET_VERSION）"
+	hu_fallback hot_update.reason.version_mismatch \
+		"current=$CURRENT_VERSION" "target=$TARGET_VERSION"
 	exit 1
 }
 _i=0
@@ -193,22 +198,22 @@ if [ "$_verified" -ne 1 ]; then
 	_alive=0
 	hu_pid_alive "$_pid" && _alive=1
 	hu_log "verify_fail: pid=${_pid:-?} alive=$_alive loops=${_loops:-?} hb=${_hb:-?} now=${_now:-?} file_pid=$(cat "$OLD/data/service_pid" 2>/dev/null | tr -d ' \r\n') procs=$(hu_stray_service_pids) restarted=$_restarted sh=$(readlink /proc/$$/exe 2>/dev/null) err=$(tail -c 300 "$OLD/data/service_start.err" 2>/dev/null | tr '\n' ' ')"
-	hu_fallback "服务接管校验失败"
+	hu_fallback hot_update.reason.takeover_failed
 	exit 1
 fi
 hu_txn_state commit || {
-	hu_fallback "事务提交失败"
+	hu_fallback hot_update.reason.commit_failed
 	exit 1
 }
 rm -rf "$NEW" 2>/dev/null
 if [ -e "$NEW" ]; then
-	hu_fallback "无法移除暂存目录"
+	hu_fallback hot_update.reason.remove_staging_failed
 	exit 1
 fi
 rm -f "$OLD/update" "$OLD/remove" \
 	"$OLD/data/hot_update_fallback_reboot" "$OLD/data/hot_update_at" 2>/dev/null
 [ ! -e "$OLD/update" ] || {
-	hu_fallback "无法清除 update 标记"
+	hu_fallback hot_update.reason.clear_update_failed
 	exit 1
 }
 rm -rf /data/adb/qsc/hot_update/payload/"$MODID" 2>/dev/null
@@ -238,7 +243,7 @@ hot_update_request() {
 	_target_version="$(hot_update_versioncode "$MODPATH/module.prop")"
 	[ -n "$_modid" ] || return 1
 	[ -f "$MODPATH/$_script" ] || {
-		ui_print "! 缺少 $_script，无法免重启更新"
+		ui_print "$(qsc_ti hot_update.missing_script "script=$_script")"
 		return 1
 	}
 
@@ -248,7 +253,7 @@ hot_update_request() {
 		""|*[!0-9]*) ;;
 		*)
 			if [ "$_source_version" -lt "$_cutover" ] 2>/dev/null; then
-				ui_print "- 与旧版不兼容，需完整重装，已跳过热更新"
+				ui_print "$(qsc_ti hot_update.incompatible)"
 				return 1
 			fi
 			;;
@@ -261,7 +266,7 @@ hot_update_request() {
 		*)
 			if [ "$_source_version" -lt "$_hot_cut" ] 2>/dev/null &&
 				[ "$_target_version" -ge "$_hot_cut" ] 2>/dev/null; then
-				ui_print "- 热更新切断线 versionCode=$_hot_cut：需完整更新并重启"
+				ui_print "$(qsc_ti hot_update.cutover_reboot "version_code=$_hot_cut")"
 				return 1
 			fi
 			;;
@@ -274,18 +279,18 @@ hot_update_request() {
 
 	if [ "$MOUNTIFY_HAS_HOT_INSTALL" = "true" ] || [ "$NOMOUNT_HAS_HOT_INSTALL" = "true" ]; then
 		if ! hot_update_snapshot_payload "$MODPATH" "$_modid"; then
-			ui_print "- 无法保存热更新副本，保留标准重启更新"
+			ui_print "$(qsc_ti hot_update.snapshot_failed)"
 			return 1
 		fi
 		hot_update_transaction_write "$_modid" prepare \
 			"$_source_version" "$_target_version" \
 			"$HOT_UPDATE_PAYLOAD" || {
 			rm -rf "$HOT_UPDATE_PAYLOAD" 2>/dev/null
-			ui_print "- 无法记录热更新事务，保留标准重启更新"
+			ui_print "$(qsc_ti hot_update.transaction_failed)"
 			return 1
 		}
-		ui_print "- 已请求管理器免重启热更新"
-		ui_print "- 安装完成后请刷新模块列表，无需重启"
+		ui_print "$(qsc_ti hot_update.requested)"
+		ui_print "$(qsc_ti hot_update.update_no_reboot)"
 		return 0
 	fi
 
@@ -297,25 +302,25 @@ hot_update_request() {
 	# 普通 `( ... ) &` 会被连带杀掉，表现就是 modules_update 残留 + modules 下留着 update。
 	# 副本准备或热切换失败时不碰 update/modules_update，交给重启流程兜底。
 	if ! hot_update_snapshot_payload "$MODPATH" "$_modid"; then
-		ui_print "- 热更新副本创建失败：保留标准更新流程，请重启后生效"
+		ui_print "$(qsc_ti hot_update.copy_failed)"
 		return 1
 	fi
 	hot_update_transaction_write "$_modid" prepare \
 		"$_source_version" "$_target_version" "$HOT_UPDATE_PAYLOAD" || {
 		rm -rf "$HOT_UPDATE_PAYLOAD" 2>/dev/null
-		ui_print "- 无法记录热更新事务，保留标准重启更新"
+		ui_print "$(qsc_ti hot_update.transaction_failed)"
 		return 1
 	}
 	hot_update_spawn_worker "$_modid" "$_script" "$HOT_UPDATE_PAYLOAD" || {
 		hot_update_transaction_write "$_modid" fallback \
 			"$_source_version" "$_target_version" "$HOT_UPDATE_PAYLOAD" || true
 		touch "$_old/data/hot_update_fallback_reboot" 2>/dev/null
-		ui_print "- 热更新任务启动失败：保留标准更新流程，请重启后生效"
+		ui_print "$(qsc_ti hot_update.task_failed)"
 		return 1
 	}
 
-	ui_print "- 已安排免重启热更新（无需重启）"
-	ui_print "- 服务会立即重启；模块列表残留标记会在后台清理"
+	ui_print "$(qsc_ti hot_update.scheduled)"
+	ui_print "$(qsc_ti hot_update.restart_immediately)"
 	return 0
 }
 
@@ -392,25 +397,29 @@ hu_stage_ready() {
 		[ -f "$NEW/bin/common.sh" ] && [ -f "$NEW/hotinstall.sh" ]
 }
 hu_fallback() {
-	_why="${1:-热更新失败}"
+	if [ -f "$OLD/bin/common.sh" ]; then
+		MODDIR="$OLD"
+		. "$OLD/bin/common.sh" 2>/dev/null || true
+	fi
+	_reason_key="${1:-hot_update.reason.failed}"
+	shift
+	_why="$(qsc_t "$_reason_key" "$@")"
 	hu_txn_set fallback
 	rm -f "$OLD/data/hot_update_at" 2>/dev/null
 	# 只有完整暂存目录才允许留下 update。否则管理器开机不会替换模块，
 	# 开关却会因为 update 一直不可点。
 	if hu_stage_ready; then
 		touch "$OLD/data/hot_update_fallback_reboot" "$OLD/update" 2>/dev/null
-		_desc="$_why，已保留标准更新流程"
+		_desc="$(qsc_t status.outer.hot_update_fallback_reason "reason=$_why")"
 	else
 		rm -f "$OLD/update" "$OLD/data/hot_update_fallback_reboot" 2>/dev/null
 		rm -rf "$TXN_DIR" 2>/dev/null
-		_desc="$_why，更新包不完整，模块开关已恢复，请重新安装"
+		_desc="$(qsc_t status.outer.hot_update_incomplete_reason "reason=$_why")"
 	fi
 	if [ -f "$OLD/bin/common.sh" ]; then
-		MODDIR="$OLD"
-		. "$OLD/bin/common.sh" 2>/dev/null || true
 		if type qsc_write_module_description >/dev/null 2>&1; then
-			qsc_write_module_description "⚠️热更新未完成" "请重启设备完成更新" \
-				"$_desc"
+			qsc_write_module_description "$(qsc_t status.hot_update_fallback_major)" \
+				"$(qsc_t status.hot_update_fallback_inner)" "$_desc"
 		fi
 	fi
 	hu_log "fallback: $_why"
@@ -466,21 +475,21 @@ else
 	SRC="$NEW"
 	if ! hu_wait_stable; then
 		hu_log "abort: modules_update 未在 60s 内稳定，保留标准更新标记"
-		hu_fallback "暂存目录未稳定"
+		hu_fallback hot_update.reason.staging_unstable
 		exit 1
 	fi
 fi
 
-[ -d "$SRC" ] || { hu_log "abort: 无更新源 $SRC，保留标准更新标记"; hu_fallback "无更新源"; exit 1; }
-[ -d "$OLD" ] || { hu_log "abort: 无 $OLD"; hu_fallback "模块目录不存在"; exit 1; }
-[ -f "$OLD/disable" ] && { hu_log "abort: 模块已禁用"; hu_fallback "模块已禁用"; exit 1; }
-[ -f "$OLD/remove" ] && { hu_log "abort: 模块待卸载"; hu_fallback "模块待卸载"; exit 1; }
+[ -d "$SRC" ] || { hu_log "abort: 无更新源 $SRC，保留标准更新标记"; hu_fallback hot_update.reason.source_missing; exit 1; }
+[ -d "$OLD" ] || { hu_log "abort: 无 $OLD"; hu_fallback hot_update.reason.module_missing; exit 1; }
+[ -f "$OLD/disable" ] && { hu_log "abort: 模块已禁用"; hu_fallback hot_update.reason.module_disabled; exit 1; }
+[ -f "$OLD/remove" ] && { hu_log "abort: 模块待卸载"; hu_fallback hot_update.reason.module_pending_removal; exit 1; }
 # 关键文件齐全才敢覆盖：暂存被中断时不能拿半个包盖掉正在用的模块
 for f in module.prop service.sh bin/common.sh hotinstall.sh; do
-	[ -f "$SRC/$f" ] || { hu_log "abort: 更新源缺少 $f，保留标准更新标记"; hu_fallback "更新源缺少 $f"; exit 1; }
+	[ -f "$SRC/$f" ] || { hu_log "abort: 更新源缺少 $f，保留标准更新标记"; hu_fallback hot_update.reason.source_file_missing "file=$f"; exit 1; }
 done
 RUN_VERSION="$(hu_version "$SRC/module.prop")"
-case "$RUN_VERSION" in "" | *[!0-9]*) hu_log "abort: 更新源版本号无效，保留标准更新标记"; hu_fallback "版本号无效"; exit 1 ;; esac
+case "$RUN_VERSION" in "" | *[!0-9]*) hu_log "abort: 更新源版本号无效，保留标准更新标记"; hu_fallback hot_update.reason.invalid_version; exit 1 ;; esac
 hu_txn_set apply
 
 # 复制新文件前先停止旧 service 与简介 worker，避免旧进程在半更新文件上
@@ -560,18 +569,18 @@ _cp_err="$(cp -rfp "$SRC"/. "$OLD"/ 2>&1)"
 _cp_rc=$?
 if [ "$_cp_rc" -ne 0 ]; then
 	hu_log "fail: 覆盖 $OLD 失败 rc=$_cp_rc err=${_cp_err:-无输出}，保留标准更新标记"
-	hu_fallback "覆盖模块失败"
+	hu_fallback hot_update.reason.copy_failed
 	exit 1
 fi
 for f in module.prop service.sh bin/common.sh hotinstall.sh; do
 	[ -f "$OLD/$f" ] || {
 		hu_log "fail: 覆盖后校验缺少 $f，保留标准更新标记"
-		hu_fallback "覆盖后缺少 $f"
+		hu_fallback hot_update.reason.copied_file_missing "file=$f"
 		exit 1
 	}
 	hu_verify_file "$SRC/$f" "$OLD/$f" || {
 		hu_log "fail: 覆盖后校验不一致 $f，保留标准更新标记"
-		hu_fallback "覆盖后校验不一致 $f"
+		hu_fallback hot_update.reason.copied_file_mismatch "file=$f"
 		exit 1
 	}
 done
@@ -591,7 +600,7 @@ if [ -f "$OLD/$SCRIPT" ]; then
 	hu_log "ok: 已启动 $SCRIPT（立即生效，pid $!）"
 else
 	hu_log "fail: 缺少 $SCRIPT，无法启动新服务"
-	hu_fallback "缺少 $SCRIPT"
+	hu_fallback hot_update.reason.script_missing "script=$SCRIPT"
 	exit 1
 fi
 

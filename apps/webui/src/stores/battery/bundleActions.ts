@@ -1,7 +1,11 @@
 import { showSuccessToast, showToast } from "vant";
+import { i18n } from "@/shared/i18n";
 import { DEFAULTS, type CurrentConfig, type Settings } from "@/shared";
 import * as api from "@/shared/api";
 import type { Ref } from "vue";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 export type BundleActionsCtx = {
   settings: Settings;
@@ -51,7 +55,7 @@ export function createBundleActions(ctx: BundleActionsCtx) {
       Object.assign(current, bundle.current);
       const saved = await api.saveCurrentJsonc(current);
       if (!saved.ok) {
-        showToast("电流配置导入失败");
+        showToast(t("webui.store.config.current_import_failed"));
         return false;
       }
       Object.assign(current, saved.value);
@@ -59,22 +63,22 @@ export function createBundleActions(ctx: BundleActionsCtx) {
     if (bundle.device_profile) {
       await api.applyDeviceProfileExport(bundle.device_profile);
     }
-    if (toast) showSuccessToast("配置已应用");
+    if (toast) showSuccessToast(t("webui.store.config.applied"));
     await refreshStatus();
     return true;
   }
 
   async function exportConfig(): Promise<boolean> {
     const ok = await api.exportConfigBundle(await snapshotBundleAsync());
-    if (ok) showSuccessToast("已导出到 Download/qsc_battery_config.json");
-    else showToast("导出失败");
+    if (ok) showSuccessToast(t("webui.store.config.exported"));
+    else showToast(t("webui.store.config.export_failed"));
     return ok;
   }
 
   async function importConfig(): Promise<boolean> {
     const bundle = await api.importConfigBundle();
     if (!bundle) {
-      showToast("未找到 Download/qsc_battery_config.json");
+      showToast(t("webui.store.config.import_missing"));
       return false;
     }
     return applyBundle(bundle);

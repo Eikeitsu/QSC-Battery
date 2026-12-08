@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeTextField
@@ -43,7 +44,7 @@ internal fun normalizeScheduleRange(raw: String): String? {
 internal fun ChargeScheduleSheet(
     title: String,
     ranges: List<String>,
-    hint: String = "格式 HH:MM-HH:MM，支持跨天（如 23:00-07:00）",
+    hint: String? = null,
     defaultRange: String = "23:00-07:00",
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit,
@@ -54,6 +55,8 @@ internal fun ChargeScheduleSheet(
     var endText by remember { mutableStateOf("07:00") }
     var error by remember { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val resolvedHint = hint ?: t("android.config.schedule.hint")
+    val invalidFormat = t("android.config.schedule.invalid")
 
     fun openAdd() {
         editing = -1
@@ -75,7 +78,7 @@ internal fun ChargeScheduleSheet(
     fun confirmRange() {
         val normalized = normalizeScheduleRange("$startText-$endText")
         if (normalized == null) {
-            error = "时间格式无效"
+            error = invalidFormat
             return
         }
         val idx = editing ?: return
@@ -100,11 +103,11 @@ internal fun ChargeScheduleSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(text = title, style = ChargeTheme.typography.title, color = ChargeTheme.colors.ink)
-            Text(text = hint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
+            Text(text = resolvedHint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
 
             if (draft.isEmpty()) {
                 Text(
-                    text = "暂无时段，点击下方添加",
+                    text = t("android.config.schedule.empty"),
                     style = ChargeTheme.typography.caption,
                     color = ChargeTheme.colors.muted,
                 )
@@ -122,7 +125,7 @@ internal fun ChargeScheduleSheet(
                         onClick = { openEdit(i) },
                     )
                     TextButton(onClick = { draft = draft.filterIndexed { idx, _ -> idx != i } }) {
-                        Text("删除", color = ChargeTheme.colors.danger)
+                        Text(t("android.config.schedule.delete"), color = ChargeTheme.colors.danger)
                     }
                 }
             }
@@ -135,13 +138,13 @@ internal fun ChargeScheduleSheet(
                     ChargeTextField(
                         value = startText,
                         onValueChange = { startText = it },
-                        label = "开始",
+                        label = t("android.config.schedule.start"),
                         modifier = Modifier.weight(1f),
                     )
                     ChargeTextField(
                         value = endText,
                         onValueChange = { endText = it },
-                        label = "结束",
+                        label = t("android.config.schedule.end"),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -150,20 +153,26 @@ internal fun ChargeScheduleSheet(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ChargeSecondaryButton(
-                        text = "取消",
+                        text = t("android.common.cancel"),
                         equalHeight = true,
                         modifier = Modifier.weight(1f),
                         onClick = { editing = null },
                     )
                     ChargePrimaryButton(
-                        text = if (editing!! < 0) "添加" else "更新",
+                        text = t(
+                            if (editing!! < 0) {
+                                "android.config.schedule.add"
+                            } else {
+                                "android.common.update"
+                            },
+                        ),
                         modifier = Modifier.weight(1f),
                         onClick = { confirmRange() },
                     )
                 }
             } else {
                 ChargeSecondaryButton(
-                    text = "添加时段",
+                    text = t("android.config.schedule.add_range"),
                     equalHeight = true,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { openAdd() },
@@ -172,7 +181,7 @@ internal fun ChargeScheduleSheet(
 
             Spacer(modifier = Modifier.height(4.dp))
             ChargePrimaryButton(
-                text = "保存",
+                text = t("android.common.save"),
                 onClick = { onSave(draft) },
             )
         }

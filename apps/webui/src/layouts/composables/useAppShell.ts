@@ -11,12 +11,14 @@ import {
   type SubRouteName,
 } from "@/shared";
 import { preloadTab } from "@/router/loaders";
+import { softRefreshRemoteI18n, useI18n } from "@/shared/i18n";
 
 export function useAppShell() {
   const store = useAppStore();
   const { theme, packClass: shellClass } = useThemePackClass("shell");
   const route = useRoute();
   const router = useRouter();
+  const { t } = useI18n();
   const refreshing = ref(false);
   const routeLoading = ref(false);
   const pendingTab = ref<TabName | null>(null);
@@ -33,7 +35,7 @@ export function useAppShell() {
   const isSubPage = computed(() => Boolean(route.meta.parentTab));
   const pageTitle = computed(() => {
     if (isSubPage.value && typeof route.meta.title === "string") {
-      return route.meta.title;
+      return t(route.meta.title);
     }
     return "";
   });
@@ -153,6 +155,7 @@ export function useAppShell() {
     theme.load();
     theme.bindSystemListener();
     await store.init();
+    void softRefreshRemoteI18n().catch(() => undefined);
     store.setInteractiveTab(activeTab.value === TabName.Home);
     theme.syncStatusBar();
   });

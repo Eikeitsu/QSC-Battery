@@ -241,7 +241,7 @@ export async function ensureDraftPr(repo, token, base, branch) {
       base,
       draft: true,
       body: [
-        "<!-- qsc-device-db batch -->",
+        "<!-- qsc-api batch -->",
         "由 Cloudflare Worker 批量写入 `device-db/` 的**草稿 PR**。",
         "",
         "- 来源：知情同意后的 `device-report` 队列",

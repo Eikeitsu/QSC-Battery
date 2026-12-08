@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
+import { useI18n } from "@/shared/i18n";
 import { showConfirmDialog, showSuccessToast, showToast } from "vant";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import SwitchCell from "@/shared/ui/SwitchCell.vue";
@@ -7,6 +8,7 @@ import ThemedCard from "@/shared/ui/ThemedCard.vue";
 import * as api from "@/shared/api";
 import { looksLikePolicySwitch } from "@/shared/lib/policySwitch";
 
+const { t } = useI18n();
 const loading = ref(false);
 const form = reactive({
   path: "",
@@ -32,15 +34,14 @@ async function reload() {
 
 async function onSave() {
   if (!form.path.trim()) {
-    showToast("请填写节点路径");
+    showToast(t("webui.config.preferred.path_required"));
     return;
   }
   if (looksLikePolicySwitch(form.path)) {
     try {
       await showConfirmDialog({
-        title: "策略类节点警告",
-        message:
-          "该路径可能是策略/温控节点（如 night_charging），易与系统互抢导致充电反复启停。确认仍要保存为 preferred？",
+        title: t("webui.config.preferred.policy_title"),
+        message: t("webui.config.preferred.policy_message"),
       });
     } catch {
       return;
@@ -53,24 +54,24 @@ async function onSave() {
     reassert: form.reassert,
   });
   if (ok) {
-    showSuccessToast("首选开关已保存");
+    showSuccessToast(t("webui.config.preferred.saved"));
     await reload();
-  } else showToast("保存失败");
+  } else showToast(t("webui.config.preferred.save_failed"));
 }
 
 async function onClear() {
   try {
     await showConfirmDialog({
-      title: "清除首选开关",
-      message: "清除后将回退到 MCA / 扫描列表。",
+      title: t("webui.config.preferred.clear_title"),
+      message: t("webui.config.preferred.clear_message"),
     });
   } catch {
     return;
   }
   if (await api.clearPreferredSwitch()) {
-    showSuccessToast("已清除");
+    showSuccessToast(t("webui.config.preferred.cleared"));
     await reload();
-  } else showToast("清除失败");
+  } else showToast(t("webui.common.clear_failed"));
 }
 
 onMounted(() => {
@@ -79,34 +80,39 @@ onMounted(() => {
 </script>
 
 <template>
-  <SectionHead title="首选停充开关" hint="test_switch 实测结果；可手动改路径与是否重申" />
+  <SectionHead
+    :title="t('webui.config.preferred.title')"
+    :hint="t('webui.config.preferred.hint')"
+  />
   <ThemedCard>
     <van-field
       v-model="form.path"
-      label="路径"
+      :label="t('webui.config.preferred.path')"
       placeholder="/sys/.../node"
       input-align="right"
       :disabled="loading"
     />
     <van-field
       v-model="form.start"
-      label="开值 start"
-      placeholder="如 1"
+      :label="t('webui.config.preferred.start')"
+      :placeholder="t('webui.config.preferred.start_ph')"
       input-align="right"
     />
     <van-field
       v-model="form.stop"
-      label="关值 stop"
-      placeholder="如 0"
+      :label="t('webui.config.preferred.stop')"
+      :placeholder="t('webui.config.preferred.stop_ph')"
       input-align="right"
     />
     <SwitchCell
-      title="停充后重申"
-      label="系统改回节点时继续写入（MCA 机通常需要）"
+      :title="t('webui.config.preferred.reassert')"
+      :label="t('webui.config.preferred.reassert_label')"
       :model-value="form.reassert"
       @update:model-value="(v) => (form.reassert = v)"
     />
-    <p v-if="form.mcaPath" class="hint">MCA：{{ form.mcaPath }}</p>
+    <p v-if="form.mcaPath" class="hint">
+      {{ t("webui.config.preferred.mca", { path: form.mcaPath }) }}
+    </p>
     <div class="actions">
       <van-button
         size="small"
@@ -116,10 +122,10 @@ onMounted(() => {
         :loading="loading"
         @click="onSave"
       >
-        保存首选
+        {{ t("webui.config.preferred.save") }}
       </van-button>
       <van-button size="small" plain block round :disabled="loading" @click="onClear">
-        清除首选
+        {{ t("webui.config.preferred.clear") }}
       </van-button>
     </div>
   </ThemedCard>

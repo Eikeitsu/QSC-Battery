@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Charge Control</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_config">Strategy</string>
+    <string name="nav_log">Logs</string>
+    <string name="nav_more">More</string>
+    <string name="need_root">Root is required to read and write the Magisk module configuration</string>
+    <string name="module_missing">Charge Control module not detected</string>
+    <string name="settings_ui_mode">Interface style</string>
+    <string name="settings_ui_mode_summary">Switch between MIUIX and Material Design 3</string>
+    <string name="settings_theme">Color mode</string>
+    <string name="settings_color_palette">Color palette</string>
+    <string name="settings_miuix_monet">Use dynamic colors in MIUIX</string>
+    <string name="icon_switch_title">Alternative launcher icon</string>
+    <string name="icon_switch_summary">Change the icon shown for the app on the launcher</string>
+    <string name="tile_label">Charge Control</string>
+    <string name="tile_description">View or toggle the module soft switch</string>
+    <string name="tile_charge_full_label">Stop when full</string>
+    <string name="tile_charge_full_description">Toggle stop when full (Root required)</string>
+    <string name="xposed_description">Optional: system framework scope — foreground package bus (overview/game bypass/app stop); plug-edge wakeup when qscd is unavailable. Does not write charging nodes.</string>
+</resources>

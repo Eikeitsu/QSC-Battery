@@ -5,7 +5,7 @@
 qsc_notify_system() {
 	local tag="$1" title="$2" body="$3"
 	[ -n "$tag" ] && [ -n "$body" ] || return 0
-	title="${title:-充电控制}"
+	title="${title:-$(qsc_t notify.title)}"
 	tag="$(printf '%s' "$tag" | tr -d "'\"\r\n")"
 	title="$(printf '%s' "$title" | tr -d "'\"\r\n")"
 	body="$(printf '%s' "$body" | tr -d "'\"\r\n")"
@@ -133,11 +133,11 @@ qsc_low_batt_shutdown_countdown() {
 	touch "$DATADIR/low_batt_shutting" 2>/dev/null
 	delay="${QSC_LOW_BATT_DELAY:-60}"
 	if [ "$reason" = "temp" ]; then
-		title="电池过热"
-		body="当前 ${QSC_LOW_BATT_TEMP}°C · 约 ${delay} 秒后关机（降温可取消）"
+		title="$(qsc_t low_batt.overheat_title)"
+		body="$(qsc_t low_batt.overheat_body "temperature=$QSC_LOW_BATT_TEMP" "delay=$delay")"
 	else
-		title="电量过低"
-		body="当前 ${QSC_LOW_BATT_LEVEL}% · 约 ${delay} 秒后关机（插电可取消）"
+		title="$(qsc_t low_batt.low_title)"
+		body="$(qsc_t low_batt.low_body "battery_level=$QSC_LOW_BATT_LEVEL" "delay=$delay")"
 	fi
 	qsc_notify_system qsc_halt "$title" "$body"
 	left="$delay"
@@ -145,7 +145,8 @@ qsc_low_batt_shutdown_countdown() {
 		if [ "$reason" = "capacity" ]; then
 			if type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged; then
 				qsc_low_batt_clear_marks
-				qsc_notify_system qsc_halt "已取消关机" "检测到充电，已取消自动关机"
+				qsc_notify_system qsc_halt "$(qsc_t low_batt.cancel_shutdown_title)" \
+					"$(qsc_t low_batt.cancel_charge_body)"
 				return 0
 			fi
 		fi
@@ -159,7 +160,8 @@ qsc_low_batt_shutdown_countdown() {
 				[ "${QSC_LOW_BATT_TEMP_SHUT:-0}" -gt 0 ] 2>/dev/null &&
 				[ "$QSC_LOW_BATT_TEMP" -lt "$QSC_LOW_BATT_TEMP_SHUT" ] 2>/dev/null; then
 				qsc_low_batt_clear_marks
-				qsc_notify_system qsc_halt "已取消关机" "温度已下降，已取消自动关机"
+				qsc_notify_system qsc_halt "$(qsc_t low_batt.cancel_shutdown_title)" \
+					"$(qsc_t low_batt.cancel_temp_body)"
 				return 0
 			fi
 		else
@@ -168,7 +170,8 @@ qsc_low_batt_shutdown_countdown() {
 				[ "${QSC_LOW_BATT_SHUT:-0}" -gt 0 ] 2>/dev/null &&
 				[ "$QSC_LOW_BATT_LEVEL" -gt "$QSC_LOW_BATT_SHUT" ] 2>/dev/null; then
 				qsc_low_batt_clear_marks
-				qsc_notify_system qsc_halt "已取消关机" "电量已回升，已取消自动关机"
+				qsc_notify_system qsc_halt "$(qsc_t low_batt.cancel_shutdown_title)" \
+					"$(qsc_t low_batt.cancel_level_body)"
 				return 0
 			fi
 		fi
@@ -246,8 +249,8 @@ qsc_low_batt_guard() {
 		[ "$QSC_LOW_BATT_LEVEL" -le "$QSC_LOW_BATT_WARN" ] 2>/dev/null &&
 		[ ! -f "$DATADIR/low_batt_warned" ]; then
 		touch "$DATADIR/low_batt_warned" 2>/dev/null
-		qsc_notify_system qsc_low "电量偏低" \
-			"当前 ${QSC_LOW_BATT_LEVEL}%，建议接入电源"
+		qsc_notify_system qsc_low "$(qsc_t low_batt.warn_title)" \
+			"$(qsc_t low_batt.warn_body "battery_level=$QSC_LOW_BATT_LEVEL")"
 		qsc_log info "低电防护：已提醒 ${QSC_LOW_BATT_LEVEL}% ≤ ${QSC_LOW_BATT_WARN}%"
 	fi
 	return 0

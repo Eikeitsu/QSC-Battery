@@ -3,6 +3,7 @@ package com.qsc.battery.tile
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.qsc.battery.QscApp
 import com.qsc.battery.R
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
@@ -19,6 +20,8 @@ import kotlinx.coroutines.launch
 class ChargeFullTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val root = RootBridge()
+    private fun t(key: String) =
+        (application as? QscApp)?.container?.localeRepository?.messages?.value?.t(key) ?: key
 
     override fun onStartListening() {
         scope.launch { refresh() }
@@ -29,7 +32,7 @@ class ChargeFullTileService : TileService() {
             if (!ready()) {
                 qsTile?.apply {
                     state = Tile.STATE_UNAVAILABLE
-                    subtitle = "需要模块与 Root"
+                    subtitle = t("android.tile.module_root_required")
                     updateTile()
                 }
                 return@launch
@@ -58,6 +61,7 @@ class ChargeFullTileService : TileService() {
         val r = root.exec("sh '${ModulePaths.QSC_SH}' cfg get '$key' 2>/dev/null")
         return r.out.trim().lineSequence().lastOrNull().orEmpty()
             .removePrefix("(未设置)")
+            .removePrefix("(unset)")
             .trim()
     }
 
@@ -74,25 +78,25 @@ class ChargeFullTileService : TileService() {
         tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_charge_full)
         if (!root.isRootAvailable()) {
             tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = "无 Root"
+            tile.subtitle = t("android.tile.no_root")
             tile.updateTile()
             return
         }
         if (!root.exists(ModulePaths.MODULE_PROP)) {
             tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = "未装模块"
+            tile.subtitle = t("android.tile.module_missing")
             tile.updateTile()
             return
         }
         if (!root.exists(ModulePaths.QSC_SH)) {
             tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = "CLI 缺失"
+            tile.subtitle = t("android.tile.cli_missing")
             tile.updateTile()
             return
         }
         val on = isChargeFullOn()
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.subtitle = if (on) "已开启" else "已关闭"
+        tile.subtitle = t(if (on) "android.tile.enabled" else "android.tile.disabled")
         tile.updateTile()
     }
 }

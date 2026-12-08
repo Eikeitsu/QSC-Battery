@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "@/shared/i18n";
 import { showSuccessToast, showToast } from "vant";
 import SectionHead from "@/shared/ui/SectionHead.vue";
 import ThemedCard from "@/shared/ui/ThemedCard.vue";
 import { PATHS } from "@/shared";
 
+const { t } = useI18n();
 const openScript = `${PATHS.MODDIR}/打开充电控制.sh`;
 const closeScript = `${PATHS.MODDIR}/关闭充电控制.sh`;
 const open = ref<string[]>([]);
@@ -12,33 +14,35 @@ const open = ref<string[]>([]);
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    showSuccessToast("已复制路径");
+    showSuccessToast(t("webui.more.shortcuts.copied"));
   } catch {
-    showToast("复制失败，请手动长按选择");
+    showToast(t("webui.more.shortcuts.copy_failed"));
   }
 }
 </script>
 
 <template>
-  <SectionHead title="快捷开关" hint="自动化 / 第三方磁贴用，日常可忽略" />
+  <SectionHead
+    :title="t('webui.more.shortcuts.title')"
+    :hint="t('webui.more.shortcuts.hint')"
+  />
   <ThemedCard>
     <van-collapse v-model="open" accordion>
-      <van-collapse-item name="paths" title="脚本路径（点按复制）">
+      <van-collapse-item name="paths" :title="t('webui.more.shortcuts.paths')">
         <van-cell
-          title="打开充电控制"
+          :title="t('webui.more.shortcuts.open')"
           :label="openScript"
           is-link
           @click="copy(openScript)"
         />
         <van-cell
-          title="关闭充电控制"
+          :title="t('webui.more.shortcuts.close')"
           :label="closeScript"
           is-link
           @click="copy(closeScript)"
         />
         <p class="hint">
-          模块无法注册系统磁贴。路径填入 Tasker / Anywhere 等即可；多数用户用 WebUI
-          开关即可。
+          {{ t("webui.more.shortcuts.note") }}
         </p>
       </van-collapse-item>
     </van-collapse>

@@ -9,6 +9,20 @@ export default defineConfig({
     "Magisk / KernelSU / APatch 充电管理：电量与温度停充、可选电流控制、分级省电、WebUI 与伴侣 APP",
   base: `/${repoName}/`,
   lang: "zh-CN",
+  locales: {
+    root: {
+      label: "简体中文",
+      lang: "zh-CN",
+    },
+    en: {
+      label: "English",
+      lang: "en-US",
+      link: "/en/",
+      title: "Charge control",
+      description:
+        "Charging management for Magisk, KernelSU, and APatch with level and temperature controls",
+    },
+  },
   head: [
     ["link", { rel: "icon", type: "image/png", href: `/${repoName}/icon.png` }],
     [
@@ -75,6 +89,35 @@ export default defineConfig({
     footer: {
       message: "充电控制 · QSC_Battery · Magisk / KernelSU / APatch",
       copyright: "由许小墨维护",
+    },
+    locales: {
+      en: {
+        label: "English",
+        lang: "en-US",
+        siteTitle: "Charge control",
+        nav: [
+          { text: "Home", link: "/en/" },
+          { text: "Features", link: "/en/guide/features" },
+          { text: "Installation", link: "/en/guide/install" },
+          { text: "FAQ", link: "/en/guide/faq" },
+          { text: "Changelog", link: "/en/guide/changelog" },
+        ],
+        sidebar: [
+          {
+            text: "Getting started",
+            items: [
+              { text: "Features", link: "/en/guide/features" },
+              { text: "Installation", link: "/en/guide/install" },
+              { text: "FAQ", link: "/en/guide/faq" },
+              { text: "Changelog", link: "/en/guide/changelog" },
+            ],
+          },
+        ],
+        footer: {
+          message: "Charge control · QSC_Battery · Magisk / KernelSU / APatch",
+          copyright: "Maintained by Xu Xiaomo",
+        },
+      },
     },
     search: {
       provider: "local",

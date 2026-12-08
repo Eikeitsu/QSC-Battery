@@ -101,7 +101,7 @@ function assertUpdateClearedOnlyWithoutStaging(hotinstall, name) {
     const at = hotinstall.indexOf(marker, from);
     if (at < 0) break;
     clears += 1;
-    const window = hotinstall.slice(Math.max(0, at - 280), at);
+    const window = hotinstall.slice(Math.max(0, at - 480), at);
     if (!window.includes("[ -f /data/adb/modules_update/QSC_Battery/module.prop ]")) {
       throw new Error(`${name} hotinstall clears update without a staging check`);
     }
@@ -431,8 +431,8 @@ requireText(powerSaver, 'QSC_PS_DESC_SIG=""', "description write retry");
 requireText(powerSaver, "qsc_battery_snapshot_read", "status snapshot fallback");
 requireText(historyApi, ".pending", "WebUI pending history read");
 requireText(chart, "setInterval", "WebUI chart refresh timer");
-requireText(chart, "当前 ${currentLevel}%", "WebUI live chart summary");
-requireText(chart, "正在读取曲线数据", "WebUI chart loading state");
+requireText(chart, 't("webui.home.chart.summary"', "WebUI live chart summary");
+requireText(chart, 't("webui.home.chart.loading_curve")', "WebUI chart loading state");
 requireText(chart, "useChargeHistoryStore", "WebUI chart history store");
 requireText(chart, "refreshAll", "WebUI chart manual refresh");
 requireText(chargeHistoryStore, "mergeHistory", "WebUI unified history merge");
@@ -455,7 +455,11 @@ requireText(
   ':aria-busy="store.initializing || routeLoading"',
   "WebUI non-blocking data state",
 );
-requireText(appShell, "正在读取设备信息", "WebUI device information loading text");
+requireText(
+  appShell,
+  't("webui.common.reading_device")',
+  "WebUI device information loading text",
+);
 requireText(appShell, "position: fixed", "WebUI out-of-flow route loading");
 requireText(appShell, "<KeepAlive", "WebUI loaded page cache");
 if (appShell.includes("route-loading-page") || appShell.includes("display: none")) {
@@ -578,7 +582,7 @@ requireText(
 );
 requireText(powerSaver, "description_file", "description write verification");
 requireText(powerSaver, "fallback_sleep_exit", "native failure fallback completion");
-requireText(serviceSource, "正在读取实时充电状态", "hot update live status");
+requireText(serviceSource, "status.hot_update_progress_outer", "hot update live status");
 requireText(
   serviceSource,
   'qsc_ps_refresh_desc "${QSC_PS_NOW:-0}"',
@@ -619,16 +623,24 @@ requireText(
   '[ "$_legacy_found" -eq 1 ] || return 0',
   "lazy hot update workspace",
 );
-requireText(serviceSource, "外部恢复目录迁移失败", "service migration fallback");
+requireText(
+  serviceSource,
+  "qsc_t status.outer.hot_update_migration_failed",
+  "service migration fallback",
+);
 requireText(
   read(modules[0].hotinstall),
-  "外部恢复目录迁移失败",
+  "qsc_t status.outer.hot_update_migration_failed",
   "hotinstall migration fallback",
 );
 requireText(daemonApi, "snapshotFailure", "WebUI snapshot failure status");
 requireText(daemonApi, "waitFailure", "WebUI native wait failure status");
 requireText(daemonApi, "waitFailureTime", "WebUI native wait failure time");
-requireText(daemonCard, "等待器退避重试", "WebUI native wait recovery hint");
+requireText(
+  daemonCard,
+  't("webui.config.daemon.wait_retry"',
+  "WebUI native wait recovery hint",
+);
 requireText(daemonCard, "updateDaemon", "WebUI remote repair action");
 requireText(batterySnapshotApi, "MODDIR='${PATHS.MODDIR}'", "WebUI snapshot module path");
 requireText(installGuide, "Rust 版额外提供阈值事件过滤", "install guide Rust capability");

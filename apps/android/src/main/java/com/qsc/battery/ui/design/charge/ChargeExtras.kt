@@ -45,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.I18nMessages
+import com.qsc.battery.data.i18n.t
 
 data class ChargeChip(
     val id: String,
@@ -77,7 +79,7 @@ fun ChargeTopBar(
             if (onBack != null) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = t("android.common.back"),
                     tint = ChargeTheme.colors.ink,
                     modifier = Modifier
                         .size(40.dp)
@@ -192,7 +194,7 @@ fun ChargeChipGroup(
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = chip.label,
+                    text = t(chip.label),
                     style = ChargeTheme.typography.label,
                     color = if (selected) ChargeTheme.colors.accent else ChargeTheme.colors.ink,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -209,7 +211,7 @@ fun ChargeChoiceRow(
     selectedId: String?,
     onSelect: (String) -> Unit,
     summary: String? = null,
-    customLabel: String = "自定义",
+    customLabel: String = "android.common.custom",
     onCustom: (() -> Unit)? = null,
 ) {
     Column(
@@ -304,7 +306,7 @@ fun ChargeScreen(
     }
 }
 
-/** Presets aligned with WebUI. */
+/** Presets aligned with WebUI. Labels are i18n keys (or literal units). */
 object ChargePresets {
     val powerStop = listOf(
         ChargeChip("80", "80%"),
@@ -312,7 +314,7 @@ object ChargePresets {
         ChargeChip("90", "90%"),
         ChargeChip("95", "95%"),
         ChargeChip("100", "100%"),
-        ChargeChip("110", "关闭"),
+        ChargeChip("110", "android.common.close"),
     )
     val powerStart = listOf(
         ChargeChip("70", "70%"),
@@ -342,40 +344,40 @@ object ChargePresets {
         ChargeChip("8000000", "8A"),
     )
     val bypassMode = listOf(
-        ChargeChip("sim", "模拟"),
-        ChargeChip("auto", "自动节点"),
-        ChargeChip("oplus", "一加系统"),
+        ChargeChip("sim", "android.preset.bypass.sim"),
+        ChargeChip("auto", "android.preset.bypass.auto"),
+        ChargeChip("oplus", "android.preset.bypass.oplus"),
     )
     val wakeLock = listOf(
-        ChargeChip("0", "关"),
-        ChargeChip("auto", "自动"),
-        ChargeChip("1", "开"),
+        ChargeChip("0", "android.preset.wake.off"),
+        ChargeChip("auto", "android.preset.wake.auto"),
+        ChargeChip("1", "android.preset.wake.on"),
     )
     val trickleMode = listOf(
-        ChargeChip("auto", "自动"),
-        ChargeChip("current", "电流"),
-        ChargeChip("time", "时间"),
+        ChargeChip("auto", "android.preset.trickle.auto"),
+        ChargeChip("current", "android.preset.trickle.current"),
+        ChargeChip("time", "android.preset.trickle.time"),
     )
     val nativeImpl = listOf(
-        ChargeChip("rust", "Rust 版"),
-        ChargeChip("c", "C 版"),
-        ChargeChip("off", "关闭"),
+        ChargeChip("rust", "android.preset.daemon.rust"),
+        ChargeChip("c", "android.preset.daemon.c"),
+        ChargeChip("off", "android.preset.daemon.off"),
     )
     val wireless = listOf(
-        ChargeChip("same", "与有线相同"),
-        ChargeChip("ignore", "忽略无线"),
+        ChargeChip("same", "android.preset.wireless.same"),
+        ChargeChip("ignore", "android.preset.wireless.ignore"),
     )
     val notifyKinds = listOf(
-        ChargeChip("stop", "停充"),
-        ChargeChip("resume", "恢复"),
-        ChargeChip("fail", "失败"),
+        ChargeChip("stop", "android.preset.notify.stop"),
+        ChargeChip("resume", "android.preset.notify.resume"),
+        ChargeChip("fail", "android.preset.notify.fail"),
     )
     val logLevels = listOf(
-        ChargeChip("", "全部"),
-        ChargeChip("info", "信息"),
-        ChargeChip("warn", "警告"),
-        ChargeChip("error", "错误"),
-        ChargeChip("debug", "调试"),
+        ChargeChip("", "android.preset.log.all"),
+        ChargeChip("info", "android.preset.log.info"),
+        ChargeChip("warn", "android.preset.log.warn"),
+        ChargeChip("error", "android.preset.log.error"),
+        ChargeChip("debug", "android.preset.log.debug"),
     )
 }
 
@@ -383,36 +385,60 @@ fun batteryStatusLabel(
     raw: String,
     powered: Boolean = false,
     stopped: Boolean = false,
+    messages: I18nMessages = I18nMessages.Empty,
 ): String {
-    if (stopped) return "已停充"
+    if (stopped) return messages.t("android.charge.status.stopped")
     return when (raw.trim().lowercase()) {
-        "charging", "2" -> if (powered) "充电中" else "未充电"
+        "charging", "2" ->
+            if (powered) {
+                messages.t("android.charge.status.charging")
+            } else {
+                messages.t("android.charge.status.not_charging")
+            }
 
-        "full", "5" -> if (powered) "已充满" else "未充电"
+        "full", "5" ->
+            if (powered) {
+                messages.t("android.charge.status.full")
+            } else {
+                messages.t("android.charge.status.not_charging")
+            }
 
-        "discharging", "3" -> "未充电"
+        "discharging", "3" -> messages.t("android.charge.status.not_charging")
 
-        "not charging", "not_charging", "4" -> if (powered) "供电中" else "未充电"
+        "not charging", "not_charging", "4" ->
+            if (powered) {
+                messages.t("android.charge.status.powering")
+            } else {
+                messages.t("android.charge.status.not_charging")
+            }
 
-        "unknown", "1", "" -> if (powered) "已插电" else "未知"
+        "unknown", "1", "" ->
+            if (powered) {
+                messages.t("android.charge.status.plugged")
+            } else {
+                messages.t("android.charge.status.unknown")
+            }
 
         else -> when {
-            powered -> raw.ifBlank { "已插电" }
-            else -> "未充电"
+            powered -> raw.ifBlank { messages.t("android.charge.status.plugged") }
+            else -> messages.t("android.charge.status.not_charging")
         }
     }
 }
 
-fun chargeEventTypeLabel(type: String): String = when (type.uppercase()) {
-    "PLUG" -> "插电"
-    "UNPLUG" -> "拔线"
-    "CHARGE_START" -> "开始充电"
-    "CHARGE_STOP" -> "停充"
-    "MAINTAIN" -> "维持"
-    "HEALTH" -> "健康"
-    "THERMAL" -> "温度"
-    "WARNING" -> "警告"
-    "CUSTOM" -> "自定义"
+fun chargeEventTypeLabel(
+    type: String,
+    messages: I18nMessages = I18nMessages.Empty,
+): String = when (type.uppercase()) {
+    "PLUG" -> messages.t("android.charge.event.plug")
+    "UNPLUG" -> messages.t("android.charge.event.unplug")
+    "CHARGE_START" -> messages.t("android.charge.event.charge_start")
+    "CHARGE_STOP" -> messages.t("android.charge.event.charge_stop")
+    "MAINTAIN" -> messages.t("android.charge.event.maintain")
+    "HEALTH" -> messages.t("android.charge.event.health")
+    "THERMAL" -> messages.t("android.charge.event.thermal")
+    "WARNING" -> messages.t("android.charge.event.warning")
+    "CUSTOM" -> messages.t("android.charge.event.custom")
     else -> type
 }
 

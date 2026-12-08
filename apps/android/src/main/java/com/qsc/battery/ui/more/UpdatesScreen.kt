@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeTopBar
@@ -58,7 +59,7 @@ fun UpdatesScreen(
     var pendingCi by remember { mutableStateOf(false) }
     var pendingSwitch by remember { mutableStateOf<UpdateTarget?>(null) }
     val context = LocalContext.current
-    val channelOptions = remember { UpdateChannel.entries.map { it.label } }
+    val channelOptions = UpdateChannel.entries.map { t(it.labelKey) }
     val busy = work !is UpdateWork.Idle
     val checking = work is UpdateWork.Checking
 
@@ -101,13 +102,13 @@ fun UpdatesScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         ChargeTopBar(
-            title = "更新",
+            title = t("android.updates.title"),
             onBack = onBack,
-            subtitle = "检查并安装模块、伴侣 APP 与守护",
+            subtitle = t("android.updates.subtitle"),
             actions = {
                 Icon(
                     imageVector = Icons.Outlined.Refresh,
-                    contentDescription = "刷新",
+                    contentDescription = t("android.common.refresh"),
                     tint = if (busy) ChargeTheme.colors.muted else ChargeTheme.colors.accent,
                     modifier = Modifier
                         .size(40.dp)
@@ -149,7 +150,7 @@ fun UpdatesScreen(
 
             if (channel == UpdateChannel.Prerelease) {
                 UpdateInlineNotice(
-                    text = "预发布通道：功能可能不完整，重要设备建议用正式版。",
+                    text = t("android.updates.prerelease_notice"),
                     tone = UpdateNoticeTone.Info,
                 )
             }
@@ -171,7 +172,7 @@ fun UpdatesScreen(
                         color = ChargeTheme.colors.accent,
                     )
                     Text(
-                        text = "正在检查更新…",
+                        text = t("android.updates.checking"),
                         style = ChargeTheme.typography.caption,
                         color = ChargeTheme.colors.muted,
                         modifier = Modifier.padding(start = 10.dp),

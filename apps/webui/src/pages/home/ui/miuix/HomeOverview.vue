@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import ThemeSwitch from "@/shared/ui/ThemeSwitch.vue";
 import BatteryGlyph from "@/shared/ui/BatteryGlyph.vue";
 import { useBatteryInfo } from "@/composables";
 
 const { store, charging } = useBatteryInfo();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -31,19 +34,19 @@ const { store, charging } = useBatteryInfo();
           />
           <div class="miuix-inset__v">{{ store.status.level }}%</div>
         </div>
-        <div class="miuix-inset__l">电量</div>
+        <div class="miuix-inset__l">{{ t("webui.home.metric.level") }}</div>
       </div>
       <div class="miuix-inset">
         <div class="miuix-inset__v">{{ store.status.temp }}°</div>
-        <div class="miuix-inset__l">温度</div>
+        <div class="miuix-inset__l">{{ t("webui.home.metric.temperature") }}</div>
       </div>
       <div class="miuix-inset">
         <div class="miuix-inset__v">{{ store.status.chargeLabel }}</div>
-        <div class="miuix-inset__l">充电</div>
+        <div class="miuix-inset__l">{{ t("webui.home.metric.charging") }}</div>
       </div>
       <div class="miuix-inset">
         <div class="miuix-inset__v">{{ store.status.currentMa }}</div>
-        <div class="miuix-inset__l">电流 mA</div>
+        <div class="miuix-inset__l">{{ t("webui.home.metric.current_ma") }}</div>
       </div>
     </div>
   </section>

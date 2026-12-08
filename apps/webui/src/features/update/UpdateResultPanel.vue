@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import * as api from "@/shared/api";
 import { versionLine, type ChannelCheckResult } from "@/shared";
 
@@ -14,13 +15,15 @@ const emit = defineEmits<{
   updateApp: [];
   updateDaemon: [];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <div class="result">
     <div class="item">
       <div class="item-top">
-        <span class="name">模块</span>
+        <span class="name">{{ t("webui.update.component.module") }}</span>
         <span
           class="chip"
           :data-tone="
@@ -33,12 +36,12 @@ const emit = defineEmits<{
         >
           {{
             !result.module
-              ? "无数据"
+              ? t("webui.update.status.no_data")
               : result.moduleHasUpdate
-                ? "可更新"
+                ? t("webui.update.status.update_available")
                 : result.moduleCanSwitch
-                  ? "可切换"
-                  : "最新"
+                  ? t("webui.update.status.switch_available")
+                  : t("webui.update.status.latest")
           }}
         </span>
         <button
@@ -47,7 +50,7 @@ const emit = defineEmits<{
           class="link"
           @click="api.openUrl(result.module.changelog!)"
         >
-          说明
+          {{ t("webui.update.status.notes") }}
         </button>
         <button
           v-if="
@@ -65,7 +68,9 @@ const emit = defineEmits<{
             aria-hidden="true"
           ></span>
           <span>{{
-            result.moduleCanSwitch && !result.moduleHasUpdate ? "切换" : "更新"
+            result.moduleCanSwitch && !result.moduleHasUpdate
+              ? t("webui.update.action.switch")
+              : t("webui.update.action.update")
           }}</span>
         </button>
       </div>
@@ -89,14 +94,14 @@ const emit = defineEmits<{
         >
           {{
             !result.app
-              ? "无数据"
+              ? t("webui.update.status.no_data")
               : result.appMissing
-                ? "未安装"
+                ? t("webui.update.status.not_installed")
                 : result.appHasUpdate
-                  ? "可更新"
+                  ? t("webui.update.status.update_available")
                   : result.appCanSwitch
-                    ? "可切换"
-                    : "最新"
+                    ? t("webui.update.status.switch_available")
+                    : t("webui.update.status.latest")
           }}
         </span>
         <button
@@ -105,7 +110,7 @@ const emit = defineEmits<{
           class="link"
           @click="api.openUrl(result.app.changelog!)"
         >
-          说明
+          {{ t("webui.update.status.notes") }}
         </button>
         <button
           v-if="result.app?.apkUrl && (result.appHasUpdate || result.appCanSwitch)"
@@ -118,10 +123,10 @@ const emit = defineEmits<{
           <span v-if="actionBusy === 'app'" class="action-spin" aria-hidden="true"></span>
           <span>{{
             result.appMissing
-              ? "安装"
+              ? t("webui.update.action.install")
               : result.appCanSwitch && !result.appHasUpdate
-                ? "切换"
-                : "更新"
+                ? t("webui.update.action.switch")
+                : t("webui.update.action.update")
           }}</span>
         </button>
       </div>
@@ -150,14 +155,14 @@ const emit = defineEmits<{
         >
           {{
             !result.daemon
-              ? "无数据"
+              ? t("webui.update.status.no_data")
               : result.daemonMissing
-                ? "未安装"
+                ? t("webui.update.status.not_installed")
                 : result.daemonHasUpdate
-                  ? "可更新"
+                  ? t("webui.update.status.update_available")
                   : result.daemonCanSwitch
-                    ? "可切换"
-                    : "最新"
+                    ? t("webui.update.status.switch_available")
+                    : t("webui.update.status.latest")
           }}
         </span>
         <button
@@ -175,10 +180,10 @@ const emit = defineEmits<{
           ></span>
           <span>{{
             result.daemonMissing
-              ? "安装"
+              ? t("webui.update.action.install")
               : result.daemonCanSwitch && !result.daemonHasUpdate
-                ? "切换"
-                : "更新"
+                ? t("webui.update.action.switch")
+                : t("webui.update.action.update")
           }}</span>
         </button>
       </div>

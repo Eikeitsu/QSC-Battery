@@ -1,8 +1,12 @@
 /** WebUI：下载伴侣 APP 并用 pm install / 系统安装器安装 */
 import { exec } from "./ksu";
 import { APP } from "@/shared/config/app";
+import { i18n } from "@/shared/i18n";
 import { toChannelAssetUrl } from "@/shared/lib/githubCdn";
 import { silentUnlinkFile } from "./silentUnlink";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
 
 const APP_PACKAGES = ["com.qsc.battery", "com.qsc.battery.debug"] as const;
 
@@ -148,10 +152,12 @@ export async function downloadAndInstallApp(apkUrl: string): Promise<{
 
 export function appInstallErrorText(code: string): string {
   const map: Record<string, string> = {
-    no_url: "没有 APP 下载地址",
-    download_failed: "APP 下载失败，请检查网络或切换「使用 CDN」后重试",
-    install_failed: "已下载，但安装失败（降级可能被系统拒绝，可先卸载再装）",
-    no_ksu_bridge: "当前不在 KernelSU 等 WebUI 环境，无法自动安装",
+    no_url: "webui.app_update.error.no_url",
+    download_failed: "webui.app_update.error.download_failed",
+    install_failed: "webui.app_update.error.install_failed",
+    no_ksu_bridge: "webui.app_update.error.no_ksu_bridge",
   };
-  return map[code] || `操作失败（${code || "未知"}）`;
+  const key = map[code];
+  if (key) return t(key);
+  return t("webui.app_update.error.generic", { code: code || "unknown" });
 }

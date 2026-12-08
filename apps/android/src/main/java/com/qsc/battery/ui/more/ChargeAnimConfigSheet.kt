@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.theme.BatteryFillStyle
@@ -44,6 +45,49 @@ import com.qsc.battery.ui.theme.ChargeAnimConfig
 import com.qsc.battery.ui.theme.ChargeAnimShape
 import com.qsc.battery.ui.theme.RingEffect
 import kotlin.math.min
+
+@Composable
+internal fun chargeAnimSummary(config: ChargeAnimConfig): String {
+    val cfg = config.normalized()
+    return when (cfg.shape) {
+        ChargeAnimShape.Battery -> t(
+            "android.appearance.anim.battery_summary",
+            mapOf(
+                "orientation" to t(
+                    if (cfg.batteryOrientation == BatteryOrientation.Vertical) {
+                        "android.appearance.anim.vertical"
+                    } else {
+                        "android.appearance.anim.horizontal"
+                    },
+                ),
+                "fill" to t(
+                    when (cfg.batteryFill) {
+                        BatteryFillStyle.Liquid -> "android.appearance.anim.liquid"
+                        BatteryFillStyle.Blocks -> "android.appearance.anim.blocks"
+                        BatteryFillStyle.Solid -> "android.appearance.anim.solid"
+                    },
+                ),
+            ),
+        )
+
+        ChargeAnimShape.Ring -> t(
+            "android.appearance.anim.ring_summary",
+            mapOf("effect" to ringEffectTitle(cfg.ringEffect)),
+        )
+    }
+}
+
+@Composable
+private fun ringEffectTitle(effect: RingEffect): String = t(
+    when (effect) {
+        RingEffect.SoftPulse -> "android.appearance.anim.effect.soft_pulse"
+        RingEffect.ArcOrbit -> "android.appearance.anim.effect.arc_orbit"
+        RingEffect.NeonMinimal -> "android.appearance.anim.effect.neon"
+        RingEffect.LiquidRise -> "android.appearance.anim.effect.liquid_rise"
+        RingEffect.Concentric -> "android.appearance.anim.effect.concentric"
+        RingEffect.PlasmaWave -> "android.appearance.anim.effect.plasma"
+    },
+)
 
 /**
  * 宽度吃满父级、高度不限，再按高度等比缩小。
@@ -132,13 +176,13 @@ fun ChargeAnimConfigSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "充电动画",
+                text = t("android.appearance.charge_animation"),
                 style = ChargeTheme.typography.title,
                 color = ChargeTheme.colors.ink,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = cfg.summaryLabel(),
+                text = chargeAnimSummary(cfg),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
             )
@@ -160,8 +204,8 @@ fun ChargeAnimConfigSheet(
                     ChargeHero(
                         levelText = "66%",
                         percent = 0.66f,
-                        statusLine = "预览 · 充电中",
-                        subtitle = "主题设置预览",
+                        statusLine = t("android.appearance.anim.preview_charging"),
+                        subtitle = t("android.appearance.anim.preview_subtitle"),
                         charging = true,
                         currentUa = "5000000",
                         anim = cfg,
@@ -175,7 +219,7 @@ fun ChargeAnimConfigSheet(
             }
 
             Text(
-                text = "形态",
+                text = t("android.appearance.anim.shape"),
                 style = ChargeTheme.typography.label,
                 color = ChargeTheme.colors.accent,
                 fontWeight = FontWeight.SemiBold,
@@ -185,8 +229,8 @@ fun ChargeAnimConfigSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ShapeCard(
-                    title = "电池",
-                    summary = "竖/横壳体 + 填充样式",
+                    title = t("android.appearance.anim.battery"),
+                    summary = t("android.appearance.anim.battery_shape_summary"),
                     selected = cfg.shape == ChargeAnimShape.Battery,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -194,8 +238,8 @@ fun ChargeAnimConfigSheet(
                     },
                 )
                 ShapeCard(
-                    title = "圆环",
-                    summary = "进度环与能量特效",
+                    title = t("android.appearance.anim.ring"),
+                    summary = t("android.appearance.anim.ring_shape_summary"),
                     selected = cfg.shape == ChargeAnimShape.Ring,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -206,7 +250,7 @@ fun ChargeAnimConfigSheet(
 
             if (cfg.shape == ChargeAnimShape.Battery) {
                 Text(
-                    text = "方向",
+                    text = t("android.appearance.anim.orientation"),
                     style = ChargeTheme.typography.label,
                     color = ChargeTheme.colors.accent,
                     fontWeight = FontWeight.SemiBold,
@@ -216,7 +260,7 @@ fun ChargeAnimConfigSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SegmentChip(
-                        label = "竖",
+                        label = t("android.appearance.anim.vertical"),
                         selected = cfg.batteryOrientation == BatteryOrientation.Vertical,
                         modifier = Modifier.weight(1f),
                         onClick = {
@@ -224,7 +268,7 @@ fun ChargeAnimConfigSheet(
                         },
                     )
                     SegmentChip(
-                        label = "横",
+                        label = t("android.appearance.anim.horizontal"),
                         selected = cfg.batteryOrientation == BatteryOrientation.Horizontal,
                         modifier = Modifier.weight(1f),
                         onClick = {
@@ -237,7 +281,7 @@ fun ChargeAnimConfigSheet(
                 }
 
                 Text(
-                    text = "填充样式",
+                    text = t("android.appearance.anim.fill_style"),
                     style = ChargeTheme.typography.label,
                     color = ChargeTheme.colors.accent,
                     fontWeight = FontWeight.SemiBold,
@@ -245,11 +289,11 @@ fun ChargeAnimConfigSheet(
                 val liquidEnabled = cfg.batteryOrientation == BatteryOrientation.Vertical
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FillRow(
-                        title = "液体",
+                        title = t("android.appearance.anim.liquid"),
                         summary = if (liquidEnabled) {
-                            "立体水面、重力与充能气泡"
+                            t("android.appearance.anim.liquid_summary")
                         } else {
-                            "横向不支持液体"
+                            t("android.appearance.anim.liquid_unsupported")
                         },
                         selected = cfg.batteryFill == BatteryFillStyle.Liquid,
                         enabled = liquidEnabled,
@@ -258,8 +302,8 @@ fun ChargeAnimConfigSheet(
                         },
                     )
                     FillRow(
-                        title = "电量块",
-                        summary = "分段色块，充电时逐格注满",
+                        title = t("android.appearance.anim.blocks"),
+                        summary = t("android.appearance.anim.blocks_summary"),
                         selected = cfg.batteryFill == BatteryFillStyle.Blocks,
                         enabled = true,
                         onClick = {
@@ -267,8 +311,8 @@ fun ChargeAnimConfigSheet(
                         },
                     )
                     FillRow(
-                        title = "普通填充",
-                        summary = "圆角实心进度，扫光与壳体脉冲",
+                        title = t("android.appearance.anim.solid"),
+                        summary = t("android.appearance.anim.solid_summary"),
                         selected = cfg.batteryFill == BatteryFillStyle.Solid,
                         enabled = true,
                         onClick = {
@@ -278,18 +322,36 @@ fun ChargeAnimConfigSheet(
                 }
             } else {
                 Text(
-                    text = "圆环效果",
+                    text = t("android.appearance.anim.ring_effect"),
                     style = ChargeTheme.typography.label,
                     color = ChargeTheme.colors.accent,
                     fontWeight = FontWeight.SemiBold,
                 )
                 val effects = listOf(
-                    RingEffect.SoftPulse to ("柔光脉冲" to "柔光外扩波与进度拖尾"),
-                    RingEffect.ArcOrbit to ("弧光流转" to "进度环弧光拖尾旋转"),
-                    RingEffect.NeonMinimal to ("极简霓虹" to "细环进度 + 中心闪电"),
-                    RingEffect.LiquidRise to ("液体上涌" to "环内液面，底部粘团汇入"),
-                    RingEffect.Concentric to ("同心科技" to "多层同心环呼吸旋转"),
-                    RingEffect.PlasmaWave to ("等离子波" to "环缘波浪线与底缘粒子"),
+                    RingEffect.SoftPulse to (
+                        ringEffectTitle(RingEffect.SoftPulse) to
+                            t("android.appearance.anim.effect.soft_pulse_summary")
+                    ),
+                    RingEffect.ArcOrbit to (
+                        ringEffectTitle(RingEffect.ArcOrbit) to
+                            t("android.appearance.anim.effect.arc_orbit_summary")
+                    ),
+                    RingEffect.NeonMinimal to (
+                        ringEffectTitle(RingEffect.NeonMinimal) to
+                            t("android.appearance.anim.effect.neon_summary")
+                    ),
+                    RingEffect.LiquidRise to (
+                        ringEffectTitle(RingEffect.LiquidRise) to
+                            t("android.appearance.anim.effect.liquid_rise_summary")
+                    ),
+                    RingEffect.Concentric to (
+                        ringEffectTitle(RingEffect.Concentric) to
+                            t("android.appearance.anim.effect.concentric_summary")
+                    ),
+                    RingEffect.PlasmaWave to (
+                        ringEffectTitle(RingEffect.PlasmaWave) to
+                            t("android.appearance.anim.effect.plasma_summary")
+                    ),
                 )
                 effects.chunked(2).forEach { row ->
                     Row(
@@ -437,7 +499,7 @@ private fun FillRow(
         }
         if (selected) {
             Text(
-                text = "使用中",
+                text = t("android.appearance.anim.in_use"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.accent,
                 fontWeight = FontWeight.SemiBold,

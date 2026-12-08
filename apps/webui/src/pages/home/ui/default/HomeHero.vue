@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useI18n } from "@/shared/i18n";
 import BatteryGlyph from "@/shared/ui/BatteryGlyph.vue";
 import { useBatteryInfo } from "@/composables";
 import { useAppStore } from "@/stores";
 
 const store = useAppStore();
 const { charging, badgeType } = useBatteryInfo();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -21,12 +24,12 @@ const { charging, badgeType } = useBatteryInfo();
           />
           <div class="value">{{ store.status.level }}</div>
         </div>
-        <div class="label">电量 %</div>
+        <div class="label">{{ t("webui.home.metric.level_percent") }}</div>
       </div>
       <div class="divider"></div>
       <div class="metric">
         <div class="value">{{ store.status.temp }}</div>
-        <div class="label">温度 °C</div>
+        <div class="label">{{ t("webui.home.metric.temperature_c") }}</div>
       </div>
     </div>
     <div class="status-row">
