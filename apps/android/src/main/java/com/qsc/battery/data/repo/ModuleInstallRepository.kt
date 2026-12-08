@@ -25,8 +25,7 @@ class ModuleInstallRepository(
     private val updates: UpdateRepository? = null,
     private val messages: () -> I18nMessages = { I18nMessages.Empty },
 ) {
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        messages().t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages().t(key, replacements)
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)

@@ -1,7 +1,7 @@
 package com.qsc.battery.ui.config
 
 import androidx.compose.runtime.Composable
-import com.qsc.battery.data.i18n.t
+import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.ui.design.charge.ChargeChoiceRow
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargePresets
@@ -15,6 +15,8 @@ internal fun ConfigTempSection(
     onEdit: (ConfigEditField) -> Unit,
 ) {
     fun v(key: String) = conf[key].orEmpty()
+    val messages = LocalI18nMessages.current
+    fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
     val stopTitle = t("android.config.temp.stop")
     val resumeTitle = t("android.config.temp.resume")
     ChargeSection(title = t("android.config.temp.section")) {

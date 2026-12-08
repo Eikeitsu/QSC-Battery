@@ -136,6 +136,5 @@ class LogViewModel(
         }
     }
 
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        container.localeRepository.messages.value.t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = container.localeRepository.messages.value.t(key, replacements)
 }

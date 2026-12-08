@@ -32,8 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.data.i18n.LocaleRepository
-import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListRow
@@ -61,6 +61,8 @@ fun MoreScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val messages = LocalI18nMessages.current
+    fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
     val factory = remember(container) { AppViewModelFactory(container) }
     val vm: MoreViewModel = viewModel(factory = factory)
     val ui by vm.ui.collectAsStateWithLifecycle()

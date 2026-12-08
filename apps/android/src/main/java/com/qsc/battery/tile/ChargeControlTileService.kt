@@ -20,8 +20,7 @@ import kotlinx.coroutines.launch
 class ChargeControlTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val root = RootBridge()
-    private fun t(key: String) =
-        (application as? QscApp)?.container?.localeRepository?.messages?.value?.t(key) ?: key
+    private fun t(key: String) = (application as? QscApp)?.container?.localeRepository?.messages?.value?.t(key) ?: key
 
     override fun onStartListening() {
         scope.launch { refresh() }

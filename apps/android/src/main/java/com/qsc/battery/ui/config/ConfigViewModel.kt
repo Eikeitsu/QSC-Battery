@@ -35,8 +35,7 @@ class ConfigViewModel(
     private val _ui = MutableStateFlow(ConfigUiState())
     val ui: StateFlow<ConfigUiState> = _ui.asStateFlow()
 
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        container.localeRepository.messages.value.t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = container.localeRepository.messages.value.t(key, replacements)
 
     fun v(key: String): String = _ui.value.conf[key].orEmpty()
 

@@ -22,8 +22,7 @@ class DeviceReportRepository(
     private val root: RootBridge,
     private val messages: () -> I18nMessages,
 ) {
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        messages().t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages().t(key, replacements)
 
     suspend fun isConsented(): Boolean = withContext(Dispatchers.IO) {
         val r = root.exec(

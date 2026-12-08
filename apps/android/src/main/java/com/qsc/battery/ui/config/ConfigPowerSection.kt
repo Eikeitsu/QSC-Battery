@@ -1,7 +1,7 @@
 package com.qsc.battery.ui.config
 
 import androidx.compose.runtime.Composable
-import com.qsc.battery.data.i18n.t
+import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.ui.design.charge.ChargeChoiceRow
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListRow
@@ -16,6 +16,8 @@ internal fun ConfigPowerSection(
     onEdit: (ConfigEditField) -> Unit,
 ) {
     fun v(key: String) = conf[key].orEmpty()
+    val messages = LocalI18nMessages.current
+    fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
     ChargeSection(title = t("android.config.power.section")) {
         ChargeChoiceRow(
             title = t("android.config.power.stop"),

@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.data.AppContainer
-import com.qsc.battery.data.i18n.t
+import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
@@ -44,6 +44,8 @@ fun ProfilesScreen(
     var editingName by remember { mutableStateOf(false) }
     var editingBundle by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val messages = LocalI18nMessages.current
+    fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
 
     LaunchedEffect(Unit) {
         profiles = container.profilesRepository.listNames()

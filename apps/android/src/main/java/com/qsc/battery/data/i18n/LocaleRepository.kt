@@ -39,8 +39,7 @@ data class I18nMessages(
 val LocalI18nMessages = staticCompositionLocalOf { I18nMessages.Empty }
 
 @Composable
-fun t(key: String, replacements: Map<String, Any?> = emptyMap()): String =
-    LocalI18nMessages.current.t(key, replacements)
+fun t(key: String, replacements: Map<String, Any?> = emptyMap()): String = LocalI18nMessages.current.t(key, replacements)
 
 class LocaleRepository(
     context: Context,
@@ -162,8 +161,7 @@ class LocaleRepository(
         return null
     }
 
-    private fun getJson(url: String): JSONObject? =
-        getText(url)?.let { runCatching { JSONObject(it) }.getOrNull() }
+    private fun getJson(url: String): JSONObject? = getText(url)?.let { runCatching { JSONObject(it) }.getOrNull() }
 
     private fun getText(url: String): String? {
         val request = Request.Builder()
@@ -269,11 +267,9 @@ class LocaleRepository(
         return STATIC_FILE.matches(file) && parts.none { it.isBlank() || it == "." || it == ".." }
     }
 
-    private fun isValidSelection(value: String): Boolean =
-        value == SYSTEM_LOCALE || value == DEFAULT_LOCALE || value == ENGLISH_LOCALE
+    private fun isValidSelection(value: String): Boolean = value == SYSTEM_LOCALE || value == DEFAULT_LOCALE || value == ENGLISH_LOCALE
 
-    private fun JSONObject?.hasLocale(locale: String): Boolean =
-        this?.optJSONObject(locale) != null
+    private fun JSONObject?.hasLocale(locale: String): Boolean = this?.optJSONObject(locale) != null
 
     private data class RemotePack(
         val raw: String,

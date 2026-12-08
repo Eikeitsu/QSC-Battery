@@ -8,7 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.qsc.battery.data.i18n.t
+import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.ui.design.charge.ChargeChip
 import com.qsc.battery.ui.design.charge.ChargeChipGroup
 import com.qsc.battery.ui.design.charge.ChargeChoiceRow
@@ -30,6 +30,8 @@ internal fun ConfigAdvancedSections(
 ) {
     val conf = ui.conf
     fun v(key: String) = conf[key].orEmpty()
+    val messages = LocalI18nMessages.current
+    fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
     val current = ui.current
     val stopSchedules = ui.stopSchedules
     val quietSchedules = ui.quietSchedules

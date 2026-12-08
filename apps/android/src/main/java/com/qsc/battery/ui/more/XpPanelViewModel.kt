@@ -32,8 +32,7 @@ class XpPanelViewModel(
     private val _ui = MutableStateFlow(XpPanelUiState())
     val ui: StateFlow<XpPanelUiState> = _ui.asStateFlow()
 
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        container.localeRepository.messages.value.t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = container.localeRepository.messages.value.t(key, replacements)
 
     private fun messages() = container.localeRepository.messages.value
 

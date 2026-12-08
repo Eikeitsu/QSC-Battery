@@ -46,8 +46,7 @@ class UpdatesSession(
     private val messages: () -> I18nMessages,
     private val scope: CoroutineScope,
 ) {
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        messages().t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages().t(key, replacements)
 
     private val _channel = MutableStateFlow(UpdateChannel.Stable)
     val channel: StateFlow<UpdateChannel> = _channel.asStateFlow()

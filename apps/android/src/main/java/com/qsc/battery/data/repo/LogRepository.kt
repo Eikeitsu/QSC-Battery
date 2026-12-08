@@ -25,8 +25,7 @@ class LogRepository(
     private val root: RootBridge,
     private val messages: () -> I18nMessages = { I18nMessages.Empty },
 ) {
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        messages().t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages().t(key, replacements)
     private val eventRe =
         Regex("""^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+\[EVENT\]\s+([A-Z_]+)\s+(\d+|--)%\s+(\d+|--|-?\d+)°C\s*(.*)$""")
 

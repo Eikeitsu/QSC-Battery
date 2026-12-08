@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { i18n } from "@/shared/i18n";
 import { LogLevel } from "@/shared/config/enums";
 import {
   deriveSessionBadges,
@@ -7,6 +8,14 @@ import {
   groupLogSessions,
   parseLogText,
 } from "@/shared/lib/log";
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
+
+beforeAll(() => {
+  // 日志样例仍是中文；展示文案走 i18n，单测固定 zh-CN 避免 CI 语言环境影响
+  i18n.global.locale.value = "zh-CN";
+});
 
 describe("parseLogText", () => {
   it("parses leveled lines", () => {
@@ -38,19 +47,30 @@ describe("groupLogSessions", () => {
     expect(sessions).toHaveLength(3);
     expect(sessions[0]!.open).toBe(true);
     expect(sessions[0]!.outcome).toBe("ongoing");
-    expect(sessions[0]!.title).toMatch(/11:00.*停止充电.*停充中/);
-    expect(sessions[0]!.badges).toEqual(["停充中", "已停充", "电量停充"]);
+    expect(sessions[0]!.title).toMatch(
+      new RegExp(`11:00.*停止充电.*${t("webui.log.outcome.ongoing")}`),
+    );
+    expect(sessions[0]!.badges).toEqual([
+      t("webui.log.outcome.ongoing"),
+      t("webui.log.badge.stopped"),
+      t("webui.log.badge.level_stop"),
+    ]);
     expect(sessions[0]!.entries.some((e) => /停止充电/.test(e.raw))).toBe(true);
     expect(sessions[1]!.open).toBe(false);
     expect(sessions[1]!.outcome).toBe("resumed");
     expect(sessions[1]!.entries).toHaveLength(3);
     expect(sessions[1]!.hasWarn).toBe(true);
-    expect(sessions[1]!.badges).toEqual(["已恢复", "已停充", "电量停充", "有警告"]);
+    expect(sessions[1]!.badges).toEqual([
+      t("webui.log.outcome.resumed"),
+      t("webui.log.badge.stopped"),
+      t("webui.log.badge.level_stop"),
+      t("webui.log.badge_warn"),
+    ]);
     expect(sessions[1]!.title).toMatch(/10:01.*停止充电.*→.*10:05.*恢复/);
     expect(sessions[2]!.id).toBe("orphan");
     expect(sessions[2]!.outcome).toBe("misc");
-    expect(sessions[2]!.title).toBe("其它日志");
-    expect(sessions[2]!.badges).toEqual(["杂项"]);
+    expect(sessions[2]!.title).toBe(t("webui.log.other"));
+    expect(sessions[2]!.badges).toEqual([t("webui.log.outcome.misc")]);
     expect(sessions[2]!.entries).toHaveLength(1);
   });
 
@@ -65,8 +85,15 @@ describe("groupLogSessions", () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]!.open).toBe(false);
     expect(sessions[0]!.outcome).toBe("unplugged");
-    expect(sessions[0]!.title).toMatch(/12:00.*按 App 停充.*→.*12:10.*拔线/);
-    expect(sessions[0]!.badges).toEqual(["已拔线", "已停充", "App停充", "拔线清除"]);
+    expect(sessions[0]!.title).toMatch(
+      new RegExp(`12:00.*按 App 停充.*→.*12:10.*${t("webui.log.close.unplug")}`),
+    );
+    expect(sessions[0]!.badges).toEqual([
+      t("webui.log.outcome.unplugged"),
+      t("webui.log.badge.stopped"),
+      t("webui.log.badge.app_stop"),
+      t("webui.log.badge.unplug_clear"),
+    ]);
   });
 
   it("does not treat threshold hint as stop/resume", () => {
@@ -82,14 +109,18 @@ describe("groupLogSessions", () => {
 describe("formatSessionTitle", () => {
   it("builds open and closed titles", () => {
     const open = parseLogText("2026-08-26_10:01:00 [INFO] 电量80 停止充电 [/sys/x]");
-    expect(formatSessionTitle(open, true)).toMatch(/10:01.*停止充电.*· 停充中/);
+    expect(formatSessionTitle(open, true)).toMatch(
+      new RegExp(`10:01.*停止充电.*${t("webui.log.outcome.ongoing")}`),
+    );
     const closed = parseLogText(
       [
         "2026-08-26_10:01:00 [INFO] 电量80 停止充电 [/sys/x]",
         "2026-08-26_10:05:00 [INFO] 电量75 恢复充电 [/sys/x]",
       ].join("\n"),
     );
-    expect(formatSessionTitle(closed, false)).toMatch(/10:01.*→.*10:05 恢复/);
+    expect(formatSessionTitle(closed, false)).toMatch(
+      new RegExp(`10:01.*→.*10:05 ${t("webui.log.close.resume")}`),
+    );
   });
 });
 
@@ -104,10 +135,10 @@ describe("deriveSessionBadges", () => {
       ),
     )[0]!;
     expect(deriveSessionBadges(temp)).toEqual([
-      "已恢复",
-      "已停充",
-      "温控停充",
-      "温控恢复",
+      t("webui.log.outcome.resumed"),
+      t("webui.log.badge.stopped"),
+      t("webui.log.badge.thermal_stop"),
+      t("webui.log.badge.thermal_resume"),
     ]);
 
     const forced = groupLogSessions(
@@ -119,10 +150,10 @@ describe("deriveSessionBadges", () => {
       ),
     )[0]!;
     expect(deriveSessionBadges(forced)).toEqual([
-      "已恢复",
-      "已停充",
-      "温控停充",
-      "强制恢复",
+      t("webui.log.outcome.resumed"),
+      t("webui.log.badge.stopped"),
+      t("webui.log.badge.thermal_stop"),
+      t("webui.log.badge.force_resume"),
     ]);
   });
 });

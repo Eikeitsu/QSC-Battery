@@ -38,8 +38,7 @@ class MoreViewModel(
     private val checker = PermissionChecker(container.appContext)
     private val _ui = MutableStateFlow(MoreUiState())
     val ui: StateFlow<MoreUiState> = _ui.asStateFlow()
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
-        container.localeRepository.messages.value.t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = container.localeRepository.messages.value.t(key, replacements)
 
     fun refreshMeta() {
         viewModelScope.launch {
