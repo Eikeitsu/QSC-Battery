@@ -2,6 +2,7 @@ import type { App } from "vue";
 import { createI18n, useI18n as useVueI18n } from "vue-i18n";
 import zhCN from "@i18n/locales/zh-CN.json";
 import enUS from "@i18n/locales/en-US.json";
+import { bindAppNameResolver } from "@/shared/config/app";
 import {
   getStoredUiLocale,
   resolveUiLocale,
@@ -71,6 +72,8 @@ export const i18n = createI18n({
     "en-US": messagesFor("en-US"),
   },
 });
+
+bindAppNameResolver(() => i18n.global.t("app.name") as string);
 
 export function setupI18n(app: App): void {
   app.use(i18n);

@@ -3,12 +3,14 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(root, "../..");
 
 export default defineConfig({
   root,
   resolve: {
     alias: {
       "@": resolve(root, "src"),
+      "@i18n": resolve(repoRoot, "i18n"),
     },
   },
   test: {
