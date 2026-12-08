@@ -59,50 +59,26 @@ qsc_i18n_paths() {
 }
 
 qsc_i18n_get_raw() {
-	local locale="$1" key="$2" root file
+	local locale="$1" key="$2" root file line text
 	root="${QSC_I18N_MODULE_ROOT:-${MODDIR:-${MODPATH:-}}}"
 	for file in "${DATADIR:-}/i18n/$locale.json" "$root/i18n/$locale.json"; do
 		[ -f "$file" ] || continue
-		awk -v wanted="$key" '
-			function decode_value(s,    i, c, esc, out) {
-				out = ""; esc = 0
-				for (i = 1; i <= length(s); i++) {
-					c = substr(s, i, 1)
-					if (esc) {
-						if (c == "n") out = out "\n"
-						else if (c == "r") out = out "\r"
-						else if (c == "t") out = out "\t"
-						else if (c == "b") out = out sprintf("%c", 8)
-						else if (c == "f") out = out sprintf("%c", 12)
-						else if (c == "\"" || c == "\\" || c == "/") out = out c
-						else out = out "\\" c
-						esc = 0
-					} else if (c == "\\") {
-						esc = 1
-					} else if (c == "\"") {
-						value = out
-						return 1
-					} else {
-						out = out c
-					}
-				}
-				return 0
-			}
-			{
-				line = $0
-				sub(/^[[:space:]]*"/, "", line)
-				pos = index(line, "\":")
-				if (!pos || substr(line, 1, pos - 1) != wanted) next
-				rest = substr(line, pos + 2)
-				sub(/^[[:space:]]*"/, "", rest)
-				if (decode_value(rest)) {
-					print value
-					found = 1
-					exit
-				}
-			}
-			END { if (!found) exit 1 }
-		' "$file" && return 0
+		# busybox awk 按字节扫 UTF-8 文案容易解不出收尾引号，改用 grep+sed（Magisk 必有）
+		line="$(grep -F "\"$key\":" "$file" 2>/dev/null | head -n 1)" || continue
+		[ -n "$line" ] || continue
+		text="${line#*"\"$key\":"}"
+		text="$(printf '%s\n' "$text" | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*,\{0,1\}[[:space:]]*$//')"
+		# 常见 JSON 转义（文案里偶发 \\n / \\"）
+		text="$(
+			printf '%s\n' "$text" | sed \
+				-e 's/\\n/\n/g' \
+				-e 's/\\t/\t/g' \
+				-e 's/\\r/\r/g' \
+				-e 's/\\"/"/g' \
+				-e 's/\\\\/\\/g'
+		)"
+		printf '%s\n' "$text"
+		return 0
 	done
 	return 1
 }
