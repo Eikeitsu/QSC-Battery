@@ -1,8 +1,8 @@
 package com.qsc.battery.update
 
+import com.qsc.battery.data.i18n.I18nMessages
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
-import com.qsc.battery.data.i18n.I18nMessages
 import com.qsc.battery.data.repo.DaemonRepository
 import com.qsc.battery.data.repo.ModuleInstallRepository
 import com.qsc.battery.data.repo.SettingsRepository

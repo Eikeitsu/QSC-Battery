@@ -44,6 +44,7 @@ import com.qsc.battery.ui.theme.BatteryOrientation
 import com.qsc.battery.ui.theme.ChargeAnimConfig
 import com.qsc.battery.ui.theme.ChargeAnimShape
 import com.qsc.battery.ui.theme.RingEffect
+
 import kotlin.math.min
 
 @Composable

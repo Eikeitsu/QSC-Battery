@@ -1,6 +1,5 @@
 package com.qsc.battery.ui.design.charge
 
-import com.qsc.battery.data.i18n.t
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 
 @Composable
 fun RowScope.ChargeNavItem(

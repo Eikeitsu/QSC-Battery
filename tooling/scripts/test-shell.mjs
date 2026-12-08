@@ -79,8 +79,15 @@ function setupCase(tc) {
   mkdirSync(mod, { recursive: true });
   cpSync(join(MODULE_SRC, "bin"), join(mod, "bin"), { recursive: true });
   cpSync(join(MODULE_SRC, "module.prop"), join(mod, "module.prop"));
+  // qsc_t 读 $MODDIR/i18n/{locale}.json；缺了简介会回落成 key，断言「已停充」等会失败
+  if (existsSync(join(MODULE_SRC, "i18n"))) {
+    cpSync(join(MODULE_SRC, "i18n"), join(mod, "i18n"), { recursive: true });
+  }
   mkdirSync(join(mod, "config"), { recursive: true });
-  writeFileSync(join(mod, "config/config.conf"), buildConfig(tc.config ?? {}));
+  writeFileSync(
+    join(mod, "config/config.conf"),
+    buildConfig({ ui_locale: "zh-CN", ...(tc.config ?? {}) }),
+  );
   const data = join(mod, "data");
   mkdirSync(data, { recursive: true });
 
@@ -188,6 +195,9 @@ function main() {
           ...process.env,
           MODDIR: posix(ctx.mod),
           QSC_SYSFS_ROOT: posix(ctx.dir),
+          // 简介 i18n：显式指到假模块根，避免 getprop/路径漂移回落成 key
+          QSC_I18N_MODULE_ROOT: posix(ctx.mod),
+          QSC_I18N_PREFERRED_CACHE: "zh-CN",
           // 判定层不该依赖 PATH 之外的东西；保持继承以便用到 sed/awk/find
         },
       },

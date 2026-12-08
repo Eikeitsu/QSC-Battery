@@ -61,16 +61,22 @@ fun HomeScreen(
     val rawStatus = status.snapshot.status.trim().lowercase()
     val chargeLabel = when {
         status.chargingStopped -> t("android.home.status.stopped")
+
         rawStatus in listOf("charging", "2") ->
             t(if (status.snapshot.powered) "android.home.status.charging" else "android.home.status.not_charging")
+
         rawStatus in listOf("full", "5") ->
             t(if (status.snapshot.powered) "android.home.status.full" else "android.home.status.not_charging")
+
         rawStatus in listOf("discharging", "3") ->
             t("android.home.status.not_charging")
+
         rawStatus in listOf("not charging", "not_charging", "4") ->
             t(if (status.snapshot.powered) "android.home.status.powering" else "android.home.status.not_charging")
+
         rawStatus in listOf("unknown", "1", "") ->
             t(if (status.snapshot.powered) "android.home.power_connected" else "android.home.status.unknown")
+
         status.snapshot.powered -> status.snapshot.status.ifBlank { connectedLabel }
         else -> t("android.home.status.not_charging")
     }

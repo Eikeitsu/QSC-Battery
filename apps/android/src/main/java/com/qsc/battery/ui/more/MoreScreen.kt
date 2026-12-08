@@ -112,12 +112,16 @@ fun MoreScreen(
                     when (xpStatus?.level) {
                         XpRuntime.Level.Active ->
                             Triple(t("android.more.status.xp_active"), true, false)
+
                         XpRuntime.Level.Enabled ->
                             Triple(t("android.more.status.xp_enabled"), true, false)
+
                         XpRuntime.Level.Framework ->
                             Triple(t("android.more.status.xp_disabled"), false, true)
+
                         XpRuntime.Level.ManagerOnly ->
                             Triple(t("android.more.status.xp_manager_only"), false, true)
+
                         else -> Triple(t("android.more.status.xp_missing"), false, false)
                     },
                 )

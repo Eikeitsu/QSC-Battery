@@ -1,6 +1,5 @@
 package com.qsc.battery.ui.design.charge
 
-import com.qsc.battery.data.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.data.i18n.t
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
