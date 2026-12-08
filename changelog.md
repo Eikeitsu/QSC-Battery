@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 2026.12.08
+
+### 中文
+
+- **国际化**：模块支持中英文多语言
+
+### English
+
+- **i18n**: Multilingual support (zh-CN / en-US) across WebUI, companion app, and module scripts
+
 ## 2026.12.07
 
 - **修复**：修复到达设置恢复充电的定量阈值时无法恢复充电的问题
