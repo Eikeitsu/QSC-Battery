@@ -44,7 +44,6 @@ import com.qsc.battery.ui.theme.BatteryOrientation
 import com.qsc.battery.ui.theme.ChargeAnimConfig
 import com.qsc.battery.ui.theme.ChargeAnimShape
 import com.qsc.battery.ui.theme.RingEffect
-
 import kotlin.math.min
 
 @Composable
@@ -332,27 +331,27 @@ fun ChargeAnimConfigSheet(
                     RingEffect.SoftPulse to (
                         ringEffectTitle(RingEffect.SoftPulse) to
                             t("android.appearance.anim.effect.soft_pulse_summary")
-                    ),
+                        ),
                     RingEffect.ArcOrbit to (
                         ringEffectTitle(RingEffect.ArcOrbit) to
                             t("android.appearance.anim.effect.arc_orbit_summary")
-                    ),
+                        ),
                     RingEffect.NeonMinimal to (
                         ringEffectTitle(RingEffect.NeonMinimal) to
                             t("android.appearance.anim.effect.neon_summary")
-                    ),
+                        ),
                     RingEffect.LiquidRise to (
                         ringEffectTitle(RingEffect.LiquidRise) to
                             t("android.appearance.anim.effect.liquid_rise_summary")
-                    ),
+                        ),
                     RingEffect.Concentric to (
                         ringEffectTitle(RingEffect.Concentric) to
                             t("android.appearance.anim.effect.concentric_summary")
-                    ),
+                        ),
                     RingEffect.PlasmaWave to (
                         ringEffectTitle(RingEffect.PlasmaWave) to
                             t("android.appearance.anim.effect.plasma_summary")
-                    ),
+                        ),
                 )
                 effects.chunked(2).forEach { row ->
                     Row(

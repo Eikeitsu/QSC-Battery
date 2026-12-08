@@ -78,6 +78,7 @@ fun HomeScreen(
             t(if (status.snapshot.powered) "android.home.power_connected" else "android.home.status.unknown")
 
         status.snapshot.powered -> status.snapshot.status.ifBlank { connectedLabel }
+
         else -> t("android.home.status.not_charging")
     }
     val powerLabel = if (status.snapshot.powered) connectedLabel else t("android.home.power_disconnected")
