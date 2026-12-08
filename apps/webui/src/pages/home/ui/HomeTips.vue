@@ -14,13 +14,13 @@ const { t } = useI18n();
 
 <template>
   <section class="home-tips" :class="`home-tips--${variant}`">
-    <p>
-      <b>{{ t("webui.home.tips.overnight_title") }}</b
-      >{{ t("webui.home.tips.overnight_body") }}
+    <p class="tip">
+      <b>{{ t("webui.home.tips.overnight_title") }}</b>
+      <span>{{ t("webui.home.tips.overnight_body") }}</span>
     </p>
-    <p v-if="variant !== 'miuix'">
-      <b>{{ t("webui.home.tips.games_title") }}</b
-      >{{ t("webui.home.tips.games_body") }}
+    <p v-if="variant !== 'miuix'" class="tip">
+      <b>{{ t("webui.home.tips.games_title") }}</b>
+      <span>{{ t("webui.home.tips.games_body") }}</span>
     </p>
     <p v-else>{{ t("webui.home.tips.games_compact") }}</p>
   </section>
@@ -37,6 +37,12 @@ const { t } = useI18n();
       margin-bottom: 0;
     }
   }
+}
+
+/* flex 吃掉标签间空白，避免 title/body 紧贴（正文以冒号开头）与 prettier/eslint 打架 */
+.tip {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .home-tips--default {
