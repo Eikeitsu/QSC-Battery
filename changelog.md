@@ -7,6 +7,7 @@
 ### 中文
 
 > 关于最近添加的请求适配功能，最近 GitHub 上收到了很多 issues，但是貌似有一些机型是已适配的，如果真的需要请求适配可以在请求适配之后到对应的机型 issues 下留言，及时与开发者沟通，目前已收到 20 多个机型适配但是没有真人留言，无法跟进对应的机型适配
+>
 > 关于 bug 反馈，如果机型已适配，只是有 bug，请通过缺陷反馈创建 issues，本模块是基于 qsc 定量停充_独立开关版模块全面重构的，难免有一些 bug，开发者只有 Redmi K60 与 REDMI K90 Ultra 两台手机用于测试，其它机型资料来自社区用户提供
 
 - **国际化**：模块支持中英文多语言
@@ -18,6 +19,7 @@
 ### English
 
 > Regarding the recently added device adaptation requests: GitHub has received many issues lately, but some of these devices are already adapted. If you really need a device adaptation, please leave a comment under the corresponding device issue after submitting the request so you can communicate with the developers in time. So far we have received requests for more than 20 devices, but none of them have a real person commenting, so we cannot follow up on those device adaptations.
+>
 > Regarding bug reports: if the device is already adapted and only has a bug, please open an issue using the bug report template. This module is a full rewrite of the QuantitativeStopCharging_switch_magisk, so some bugs are unavoidable. The developers only have a Redmi K60 and a REDMI K90 Ultra for testing; data for other devices comes from community users.
 
 - **i18n**: Multilingual support (zh-CN / en-US) across WebUI, companion app, and module scripts
