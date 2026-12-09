@@ -11,11 +11,12 @@ export function normalizeLocale(value: unknown): UiLocale {
     .trim()
     .replace(/_/g, "-")
     .toLowerCase();
-  return locale.startsWith("en") ? "en-US" : "zh-CN";
+  // 仅中文系统走中文包，其余（含空值）统一回退 en-US
+  return locale.startsWith("zh") ? "zh-CN" : "en-US";
 }
 
 export function detectBrowserLocale(): UiLocale {
-  if (typeof navigator === "undefined") return "zh-CN";
+  if (typeof navigator === "undefined") return "en-US";
   const locales = navigator.languages?.length
     ? navigator.languages
     : [navigator.language];

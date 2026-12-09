@@ -17,6 +17,8 @@ module/bin/qscdc-arm64
 module/bin/qscdc-arm
 # i18n 自动同步镜像：唯一源文件为 i18n/locales/{zh-CN,en-US}/*.json，由 npm run sync:i18n 生成
 i18n/locales/*.json
+# 按端拆分的语言包（webui / android / module），由 sync:i18n 生成
+i18n/scoped/
 module/i18n/
 apps/android/src/main/assets/i18n/
 docs/public/i18n/

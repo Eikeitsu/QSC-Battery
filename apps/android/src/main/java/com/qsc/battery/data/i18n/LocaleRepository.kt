@@ -131,7 +131,8 @@ class LocaleRepository(
             fetchWorkerPack(locale) ?: fetchStaticPack(locale)
         } ?: return@withContext false
         if (!writeCache(locale, remote.raw)) return@withContext false
-        root.writeFile("${ModulePaths.DATADIR}/i18n/$locale.json", remote.raw)
+        // 模块 shell 只需要 shared + module 范围，写盘前裁剪，减少 qsc_t 的 grep 体积
+        root.writeFile("${ModulePaths.DATADIR}/i18n/$locale.json", moduleScopeRaw(remote.messages))
         preferences.edit()
             .putLong("$PREFERENCE_FETCHED_AT_PREFIX$locale", System.currentTimeMillis())
             .apply()
@@ -258,13 +259,17 @@ class LocaleRepository(
         return normalizeLocale(Locale.getDefault().toLanguageTag())
     }
 
+    // 仅中文系统走中文包，其余（含空值）统一回退 en-US
     private fun normalizeLocale(locale: String): String = if (
-        locale.replace('_', '-').startsWith("en", ignoreCase = true)
+        locale.replace('_', '-').startsWith("zh", ignoreCase = true)
     ) {
-        ENGLISH_LOCALE
-    } else {
         DEFAULT_LOCALE
+    } else {
+        ENGLISH_LOCALE
     }
+
+    private fun moduleScopeRaw(messages: Map<String, String>): String =
+        JSONObject(messages.filterKeys { MODULE_KEY_HEADS.contains(it.substringBefore('.')) }).toString(2)
 
     private fun isSafeStaticFile(file: String): Boolean {
         val parts = file.replace('\\', '/').split('/')
@@ -292,6 +297,18 @@ class LocaleRepository(
         private const val MAX_KEY_LENGTH = 160
         private const val MAX_MESSAGE_LENGTH = 8_192
         private val STATIC_FILE = Regex("""[A-Za-z0-9._/-]+\.json""")
+        // 与 i18n/scopes.json 的 module 范围（shared + module）一致；check-i18n 会校验此处
+        private val MODULE_KEY_HEADS = setOf(
+            "app",
+            "action",
+            "install",
+            "hot_update",
+            "status",
+            "notify",
+            "log",
+            "common",
+            "low_batt",
+        )
         private val WORKER_BASES = listOf(
             "https://qsc.angelxyj.dpdns.org",
             "https://qsc.angelxyj.ds5.net",

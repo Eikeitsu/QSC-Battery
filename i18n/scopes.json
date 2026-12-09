@@ -1,0 +1,22 @@
+{
+  "fragments": {
+    "shared": ["app"],
+    "webui": ["webui"],
+    "android": ["android"],
+    "module": [
+      "action",
+      "install",
+      "hot_update",
+      "status",
+      "notify",
+      "log",
+      "common",
+      "low_batt"
+    ]
+  },
+  "scopes": {
+    "webui": ["shared", "webui"],
+    "android": ["shared", "android"],
+    "module": ["shared", "module"]
+  }
+}

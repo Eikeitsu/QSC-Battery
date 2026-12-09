@@ -8,8 +8,7 @@ qsc_i18n_normalize_locale() {
 	raw="${raw%%@*}"
 	case "$raw" in
 		zh*) printf '%s\n' "zh-CN" ;;
-		en*) printf '%s\n' "en-US" ;;
-		*) printf '%s\n' "zh-CN" ;;
+		*) printf '%s\n' "en-US" ;;
 	esac
 }
 

@@ -39,5 +39,5 @@ Full tables and advanced keys: keep editing the Chinese [配置说明](/guide/co
 ## Developer notes
 
 - Config writes should stay atomic (tmp → rename); avoid `sed -i` on Magisk paths.
-- Language packs live in `i18n/` (repo) and ship to `module/i18n`, `apps/android/.../assets/i18n`, `docs/public/i18n`. Edit fragments under `i18n/locales/{locale}/`, then `npm run sync:i18n`.
+- Language packs live in `i18n/` (repo). Each end ships only its own keys: the module gets `module/i18n` (shared + module), the Android app gets `assets/i18n` (shared + android), and the WebUI imports `i18n/scoped/webui` at build time. The full pack is published to `docs/public/i18n` for remote refresh. Edit fragments under `i18n/locales/{locale}/`, then `npm run sync:i18n`.
 - Runtime logs may include `qsc_event=…` markers for WebUI session grouping across locales.

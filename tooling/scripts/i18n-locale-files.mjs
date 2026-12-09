@@ -1,8 +1,10 @@
 /**
- * Shared helpers: merge/split flat locale JSON ↔ per-prefix fragments.
+ * Shared helpers: merge/split flat locale JSON ↔ per-prefix fragments, and
+ * per-end scope selection.
  *
  * Edit source: i18n/locales/{locale}/*.json
- * Generated:   i18n/locales/{locale}.json  (flat; catalog + publish target)
+ * Generated:   i18n/locales/{locale}.json  (flat; catalog + full remote pack)
+ * Scope map:   i18n/scopes.json            (key head → fragment, scope → fragments)
  */
 import {
   existsSync,
@@ -12,27 +14,55 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const MODULE_PREFIXES = new Set([
-  "action",
-  "install",
-  "hot_update",
-  "status",
-  "notify",
-  "log",
-  "common",
-  "low_batt",
-]);
+const i18nRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../i18n");
+
+/** @type {{ fragments: Record<string, string[]>, scopes: Record<string, string[]> }} */
+export const scopeConfig = JSON.parse(
+  readFileSync(join(i18nRoot, "scopes.json"), "utf8"),
+);
+
+/** Key head (first dot segment) → fragment name. */
+const headToFragment = new Map();
+for (const [fragment, heads] of Object.entries(scopeConfig.fragments)) {
+  for (const head of heads) headToFragment.set(head, fragment);
+}
+
+/** Scope names that ship as per-end packs (webui / android / module). */
+export const SCOPE_NAMES = Object.keys(scopeConfig.scopes);
+
+/**
+ * Key head list for a scope (shared + own fragments), e.g. `module` → ["app", "action", …].
+ * @param {string} scope
+ * @returns {string[]}
+ */
+export function scopeHeads(scope) {
+  const fragments = scopeConfig.scopes[scope];
+  if (!fragments) throw new Error(`unknown i18n scope: ${scope}`);
+  return fragments.flatMap((fragment) => scopeConfig.fragments[fragment] ?? []);
+}
 
 /** @param {string} key */
 export function fragmentName(key) {
   const head = String(key).split(".")[0] || "misc";
-  if (head === "webui") return "webui";
-  if (head === "android") return "android";
-  if (head === "app") return "shared";
-  if (MODULE_PREFIXES.has(head)) return "module";
-  return "misc";
+  return headToFragment.get(head) ?? "misc";
+}
+
+/**
+ * Keep only keys that belong to a scope.
+ * @param {Record<string, string>} messages
+ * @param {string} scope
+ * @returns {Record<string, string>}
+ */
+export function pickScope(messages, scope) {
+  const heads = new Set(scopeHeads(scope));
+  return sortMessages(
+    Object.fromEntries(
+      Object.entries(messages).filter(([key]) => heads.has(String(key).split(".")[0])),
+    ),
+  );
 }
 
 /** @param {Record<string, string>} messages */
@@ -71,13 +101,20 @@ export function readLocaleFragments(localesRoot, locale) {
 }
 
 /**
+ * Serialize a flat locale map exactly as written to disk (sorted, 2-space JSON, trailing newline).
+ * @param {Record<string, string>} messages
+ */
+export function serializeMessages(messages) {
+  return `${JSON.stringify(sortMessages(messages), null, 2)}\n`;
+}
+
+/**
  * Write sorted flat locale JSON; returns UTF-8 text with trailing newline.
  * @param {string} flatPath
  * @param {Record<string, string>} messages
  */
 export function writeFlatLocale(flatPath, messages) {
-  const sorted = sortMessages(messages);
-  const text = `${JSON.stringify(sorted, null, 2)}\n`;
+  const text = serializeMessages(messages);
   writeFileSync(flatPath, text, "utf8");
   return text;
 }
@@ -105,11 +142,7 @@ export function writeLocaleFragments(localesRoot, locale, flat) {
     }
   }
   for (const [name, messages] of Object.entries(buckets)) {
-    writeFileSync(
-      join(dir, `${name}.json`),
-      `${JSON.stringify(sortMessages(messages), null, 2)}\n`,
-      "utf8",
-    );
+    writeFileSync(join(dir, `${name}.json`), serializeMessages(messages), "utf8");
   }
   return Object.fromEntries(
     Object.entries(buckets).map(([name, messages]) => [

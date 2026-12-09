@@ -1,7 +1,7 @@
 import type { App } from "vue";
 import { createI18n, useI18n as useVueI18n } from "vue-i18n";
-import zhCN from "@i18n/locales/zh-CN.json";
-import enUS from "@i18n/locales/en-US.json";
+import zhCN from "@i18n/scoped/webui/zh-CN.json";
+import enUS from "@i18n/scoped/webui/en-US.json";
 import { bindAppNameResolver } from "@/shared/config/app";
 import {
   getStoredUiLocale,

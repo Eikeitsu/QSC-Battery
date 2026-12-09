@@ -5,6 +5,7 @@ import {
   i18nLocaleDocumentUrls,
 } from "@/shared/config/links";
 import { PATHS } from "@/shared/config/paths";
+import scopeConfig from "@i18n/scopes.json";
 import type { UiLocale } from "./locale";
 
 const CATALOG_CACHE_KEY = "qsc_i18n_catalog";
@@ -18,6 +19,21 @@ const SHELL_TIMEOUT_MS = 10_000;
 const FETCH_BUDGET_MS = 18_000;
 
 export type FlatMessages = Record<string, string>;
+
+/** shared + module key heads（与 i18n/scopes.json、LocaleRepository.kt 一致）；模块 shell 只读这部分 */
+const MODULE_KEY_HEADS: ReadonlySet<string> = new Set(
+  scopeConfig.scopes.module.flatMap(
+    (fragment) => (scopeConfig.fragments as Record<string, string[]>)[fragment] ?? [],
+  ),
+);
+
+function moduleScopeMessages(messages: FlatMessages): FlatMessages {
+  return Object.fromEntries(
+    Object.entries(messages).filter(([key]) =>
+      MODULE_KEY_HEADS.has(key.split(".")[0] ?? ""),
+    ),
+  );
+}
 
 interface CatalogLocale {
   revision?: number;
@@ -194,7 +210,10 @@ async function writeDeviceCache(
   if (!hasBridge()) return;
   const dir = `${PATHS.DATADIR}/i18n`;
   const catalogBase64 = encodeBase64(`${JSON.stringify(catalog, null, 2)}\n`);
-  const localeBase64 = encodeBase64(`${JSON.stringify(messages, null, 2)}\n`);
+  // 设备侧只写模块需要的键（shell qsc_t 读取），完整包仍保存在 localStorage 供 WebUI 使用
+  const localeBase64 = encodeBase64(
+    `${JSON.stringify(moduleScopeMessages(messages), null, 2)}\n`,
+  );
   await exec(
     `mkdir -p '${dir}' 2>/dev/null; ` +
       `echo '${catalogBase64}' | base64 -d > '${dir}/catalog.json' 2>/dev/null && ` +

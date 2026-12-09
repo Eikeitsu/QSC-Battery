@@ -285,7 +285,7 @@ const libFiles = listLibScripts();
 if (variantOpts.webui) ensureBuiltWeb();
 else log("lite: skip WebUI build");
 ensureNative();
-// 打包前保证 module/i18n 与根目录 i18n/ 一致（权威源只维护一份）
+// 打包前从根目录 i18n/ 重新生成 module/i18n（仅 shared + module 键，权威源只维护一份）
 try {
   execSync("node tooling/scripts/sync-i18n-public.mjs", {
     cwd: repoRoot,
