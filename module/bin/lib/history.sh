@@ -199,16 +199,6 @@ qsc_write_loop_sleep() {
 			qsc_ps_maintain_secs
 			maintain="${QSC_PS_MAINTAIN_EFF:-$maintain}"
 			maintain="$(qsc_clamp_int "$maintain" 3 600 30)"
-		elif [ -f "$DATADIR/wakelock_held" ]; then
-			if type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca; then
-				maintain=90
-				[ "${2:-0}" -gt 45 ] 2>/dev/null && maintain="$2"
-				maintain="$(qsc_clamp_int "$maintain" 45 180 90)"
-			else
-				maintain=300
-				[ "${2:-0}" -gt 60 ] 2>/dev/null && maintain="$2"
-				maintain="$(qsc_clamp_int "$maintain" 60 600 300)"
-			fi
 		fi
 		qsc_write_loop_sleep_value "$maintain"
 	else

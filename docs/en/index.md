@@ -2,8 +2,8 @@
 layout: home
 hero:
   name: Charge control
-  text: Manage charging and reduce battery wear
-  tagline: Magisk / KernelSU / APatch · Level and temperature controls · Optional current control
+  text: Manage charging, reduce battery wear
+  tagline: Magisk / KernelSU / APatch · Level & temperature stop · Optional current control · Idle power saving · WebUI & companion app
   image:
     src: /icon-mark-light.png
     alt: Charge control
@@ -12,16 +12,15 @@ hero:
       text: Features
       link: /en/guide/features
     - theme: alt
-      text: Installation
+      text: Install
       link: /en/guide/install
 features:
   - title: Stop-charge policies
-    details: Stop and resume by battery level, temperature, schedule, or foreground app.
-  - title: Optional current control
-    details: Bypass modes, slow charging, thermal limits, and game current limits.
-  - title: Multiple interfaces
-    details: Configure and inspect the module through WebUI, the companion app, or CLI.
+    details: Level, temperature, schedule, and foreground-app stop; wireless can ignore some triggers.
+  - title: Current control
+    details: Optional bypass, slow charge, thermal limits, game limits, and PC slow-charge block.
+  - title: Idle power saving
+    details: Unplugged fast path + qscd event sleep; daily/deep idle; live manager status on demand.
+  - title: WebUI · App · CLI
+    details: Configure and inspect via WebUI, companion app, or `/data/adb/qsc/bin/qsc`.
 ---
-
-This English section is a concise overview. See the [complete Chinese documentation](/)
-for detailed configuration, device notes, diagnostics, and advanced power-saving behavior.

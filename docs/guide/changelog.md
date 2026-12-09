@@ -3,7 +3,7 @@
 ## 2026.12.07
 
 - **修复**：修复到达设置恢复充电的定量阈值时无法恢复充电的问题
-- **qscd能力**：增强qscd能力，从而减少shell脚本轮询
+- **qscd 能力**：增强 qscd 能力，从而减少 shell 脚本轮询
 
 ## 2026.12.05
 
@@ -17,14 +17,14 @@
 - **请求适配更靠谱**：提交前先跑本机诊断再上传（诊断超时与网络超时分开）；有测开关结果会一并带上，避免空 Issue。测开关仍建议、不强求；禁止只交开关列表充数
 - **机型资料库与反馈**：远程预设查询（schema + Worker `GET /v1/preset` + WebUI）；上报 schema 对齐可选诊断字段；隐私仍默认同意、可关。APP / WebUI「机型资料库」可一键打开 GitHub 缺陷模板，并提示可先导出日志
 - **模块优化与工程整理**：清理死代码、假旋钮与极老 heartbeat 兼容；心跳写盘节流；守护文档推荐 Rust；大文件按域拆分（模块 shell / ChargeHero / XP / Worker）；文档写清 `bin/lib` 聚合入口与打包非递归收录规则
-- **充电调速补充**：旁路增加一加/OPPO 系统模式（`bypass_mode=oplus` → `settings` `bypass_charge_state`/`pass_through`，失败回落模拟）；仅一加原生支持旁路供电的手机可用，实现原理是使用adb指令打开旁路供电
+- **充电调速补充**：旁路增加一加/OPPO 系统模式（`bypass_mode=oplus` → `settings` `bypass_charge_state`/`pass_through`，失败回落模拟）；仅一加原生支持旁路供电的手机可用，实现原理是使用 adb 指令打开旁路供电
 - **UI 文案**：WebUI/APP 对齐「充电保护 / 充电调速 / 旁路供电 / 禁 USB」
 
 ## 2026.12.02
 
 - **新机型适配**：适配 **Pixel 7a** ，以及适配其它更多谷歌手机
 - **请求适配**：增加请求适配与上报机型信息功能，用的白嫖域名，如果请求失败请自行打开魔法
-- **机型资料库**：安装模块会上报一次机型资料，用来帮助开发者适配新机型以及修复bug，为后续构建远程机型资料库做准备，模块开源不涉及隐私相关信息可自行分析，如果介意可在APP或webui关闭上报。
+- **机型资料库**：安装模块会上报一次机型资料，用来帮助开发者适配新机型以及修复 bug，为后续构建远程机型资料库做准备，模块开源不涉及隐私相关信息可自行分析，如果介意可在 APP 或 webui 关闭上报。
 - **Issue 模板**：补齐 GitHub Issue 模板
 - **小米红米新机型停充优化**：停充改 xm_power 优先、handle_state 兜底，主路径成功则不自动停充持锁、维持间隔按非 handle 拉长；仅落到 `handle_state` 时才 auto 持锁。仍保留投票重申，过夜若回充可强制 `stop_hold_wakelock=1`
 - **修复拔线事件漏记**：`UNPLUG` 不再要求已停充；插电→未插电边沿即记；lean 跳过 `qsc_switch` 时由管家补记。K90U 拔线确认认 MCA/UCSI；`unplug_restore` 开且有停充标记时禁止 lean，避免节点卡死
@@ -48,7 +48,7 @@
 
 ## 2026.11.24
 
-> 增加小米17Pro适配，其它机型自测，控制节点可能相同
+> 增加小米 17Pro 适配，其它机型自测，控制节点可能相同
 
 - **插电停充过夜更稳**：停充稳态少写节点；假停充宽限更长、清标记有冷却；充电事件同类约 45s 去抖
 - **低电防护（冷门，默关）**：未插电低电提醒 / 倒计时关机，以及过温关机；关时主路径零额外开销。建议启用 15% / 5% / 55°C；低电关机需开机满约 15 分钟。旧键 `shut_down` 迁为 `low_batt_shutdown`
@@ -63,8 +63,8 @@
 
 ## 2026.10.12
 
-- **KernelSU Next 模块横幅**：增加模块背景横幅，使用ksu next管理器开启模块背景横幅可以给模块增加图片背景；
-- **KernelSU 模块仓库**：仓库根目录增加 `module.yaml`（便于提交 modules.kernelsu.org），为将模块提交至ksu官方模块仓库做准备
+- **KernelSU Next 模块横幅**：增加模块背景横幅，使用 ksu next 管理器开启模块背景横幅可以给模块增加图片背景；
+- **KernelSU 模块仓库**：仓库根目录增加 `module.yaml`（便于提交 modules.kernelsu.org），为将模块提交至 ksu 官方模块仓库做准备
 - **音量键 volkey**：`bin/volkey`（`EVIOCGRAB`）供安装 customize 与 Action 共用，避免 BakaSU 等管理器不吞键时弹出系统音量条；SukiSU 管理器常自吞 KeyEvent。缺二进制时回退 `getevent`
 - **Lint**：接入 `lint:py`（ruff）、`lint:clang`、`lint:rust`、`lint:kotlin`（缺工具本机跳过 / CI 强制）；`format:all` 与 lint-staged 覆盖 py / C / Rust / Kotlin
 
@@ -72,7 +72,7 @@
 
 - **修复停充后反复「插入 / 再停」**：假停充自愈误把放电负载电流（status=Discharging、|I| 仍大）当成「没停住」，还原 `input_suspend` 后又触发停充。现以 Discharging/Not charging 为准；节点仍为停充值时只重申不还原；调试日志带符号电流与节点当前值。
 - **快捷磁贴**：增加「充满再停」磁贴，经自带 CLI `cfg set` 切换。优化「定量停充」磁贴样式
-- 修复 APP 部分配置项修改时卡 UI ，点击之后页面无变化需要切换页面才能看到配置变化
+- 修复 APP 部分配置项修改时卡 UI，点击之后页面无变化需要切换页面才能看到配置变化
 - APP 底栏阴影加深
 
 ## 2026.09.25
@@ -226,8 +226,8 @@
 
 ## 2026.09.01
 
-- 修复因充放电曲线导致的webui卡顿，优化页面加载性能
-- 接入Rust与C编写的二进制文件运行时日志
+- 修复因充放电曲线导致的 webui 卡顿，优化页面加载性能
+- 接入 Rust 与 C 编写的二进制文件运行时日志
 
 ## 2026.08.30
 
@@ -237,7 +237,7 @@
 
 ## 2026.08.29
 
-- 修复webui首页电池电量与温度不显示
+- 修复 webui 首页电池电量与温度不显示
 - 修复状态文案不更新
 - 修复充放电曲线数据不更新
 
@@ -278,7 +278,7 @@
 
 ### 停充兼容与修复
 
-- 修复 MCA 机型（红米 K90U 等）完全无法停充：2026.08.25 起停充要求 `status` 为充电中(2)/已满(5)，但这类机型充电由 mca_charger 接管，插电充电时 `battery/status` 也可能一直报 Not charging，导致停充分支一次都进不去。现改为「`status` 明确在充电」或「当前不是本模块停充的状态」二者之一即评估停充，原先防止停充后每轮全量重写开关的目的不变；按 App 停充与电流控制卡在同一门槛上，一并放宽
+- 修复 MCA 机型（红米 K90U 等）完全无法停充：2026.08.25 起停充要求 `status` 为充电中 (2)/已满 (5)，但这类机型充电由 mca_charger 接管，插电充电时 `battery/status` 也可能一直报 Not charging，导致停充分支一次都进不去。现改为「`status` 明确在充电」或「当前不是本模块停充的状态」二者之一即评估停充，原先防止停充后每轮全量重写开关的目的不变；按 App 停充与电流控制卡在同一门槛上，一并放宽
 - 修复按 App 停充后可能反复充断：停充使 `status` 变为 Not charging，原判定跳过前台检测而误判应用已退出并立即恢复充电
 - 通用节点停充后校验是否真的停了：写入成功但无效的节点自动回滚并换下一个（MCA 常延迟生效，仅做软复核不回滚）
 - 自动跳过策略类节点（`night_charging` / `cool_mode` / `batt_protect` / `adapter_cc_mode` 等），不再扫描与盲写；用户显式配置的 `power_switch` 仍可用，WebUI 手填时给出警告
@@ -331,18 +331,18 @@
 
 ## 2026.08.13
 
-- 文档：增加 WebUI 文档与WebUI截图
+- 文档：增加 WebUI 文档与 WebUI 截图
 - WebUI：Tab 切换改用 `replace`，侧滑/虚拟返回可直接退出而非回退上一 Tab
 - 支持 `power_switch` 自定义供电开关（config.conf / WebUI）；扩充停充与电流节点兜底列表
-- 适配 Android 16：`dumpsys` 电量取首个行首 `level:`；补 `night_charging` / `charging_suspend_battery` / OPPO一加 `mmi_charging_enable`；`list_switch` 扫描失败时保留旧列表
+- 适配 Android 16：`dumpsys` 电量取首个行首 `level:`；补 `night_charging` / `charging_suspend_battery` / OPPO 一加 `mmi_charging_enable`；`list_switch` 扫描失败时保留旧列表
 - WebUI：拆分策略 / 我的 / 日志 / 概览默认主题为独立组件，抽离表单与外观逻辑
 - WebUI：Tab/主题/旁路等改为 TS `enum`；链接、存储键与主题预设集中配置
 - WebUI：Vant 改为按需引入样式，去掉全量 `index.css`
 
 ## 2026.08.12
 
-- Action：重新设计Action功能，保证脚本不会被提前终止
-- WebUI：增加电池信息展示(健康度，设计容量，真实容量，循环次数)
+- Action：重新设计 Action 功能，保证脚本不会被提前终止
+- WebUI：增加电池信息展示 (健康度，设计容量，真实容量，循环次数)
 - WebUI：设计电池图标与充电动画
 - WebUI：引入 Pinia，`useAppStore` / `useTheme` 改为 setup store
 - WebUI：抽离 `useBatteryInfo` / `useConfigForm` / `useThemePackClass` composable
@@ -361,7 +361,7 @@
 - 旁路可按电量、温度或时段自动开启（时段支持跨天）；旁路方式可选模拟写电流或探测本机旁路节点
 - 新增兼容模式：与其它快充 / 限流模块同装时，可只保留电量 / 温度停充
 - Action 支持实测停充开关并锁定首选节点
-- 安装时自动卸载「QSC定量停充」与「QSC定量停充_独立开关版」（不迁移配置）
+- 安装时自动卸载「QSC 定量停充」与「QSC 定量停充_独立开关版」（不迁移配置）
 - WebUI 重构为 Vue 3 底部 Tab 界面；支持默认 / MD3 / MIUIX 三套主题（MIUIX 含莫奈、悬浮底栏与液态玻璃）
 
 ## 2026.07.24
@@ -378,7 +378,7 @@
 
 ## 2026.07.22.2
 
-- 增强红米 K90U（骁龙8至尊版）兼容：优先写入 MCA `handle_state`，停充期间持续重申，避免系统改回节点导致停充失效
+- 增强红米 K90U（骁龙 8 至尊版）兼容：优先写入 MCA `handle_state`，停充期间持续重申，避免系统改回节点导致停充失效
 
 ## 2026.07.22
 

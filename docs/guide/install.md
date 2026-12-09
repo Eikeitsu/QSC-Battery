@@ -98,10 +98,10 @@ LSPosed 注入后可用 `sh .../bin/xp_bus_check.sh` 核对事实总线（可选
 
 若仍装有下列旧版，本版会**自动卸载**且**不迁移配置**：
 
-| 显示名                 | 模块 id                           |
-| ---------------------- | --------------------------------- |
-| QSC定量停充            | `QuantitativeStopCharging`        |
-| QSC定量停充_独立开关版 | `QuantitativeStopCharging_switch` |
+| 显示名                  | 模块 id                           |
+| ----------------------- | --------------------------------- |
+| QSC 定量停充            | `QuantitativeStopCharging`        |
+| QSC 定量停充_独立开关版 | `QuantitativeStopCharging_switch` |
 
 请安装后重新设阈值。
 

@@ -20,7 +20,6 @@ export const POWER_CONF_KEYS = [
   "native_daemon",
   "native_impl",
   "description_enable",
-  "stop_hold_wakelock",
   "ui_locale",
 ] as const;
 

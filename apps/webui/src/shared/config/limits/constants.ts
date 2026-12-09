@@ -31,7 +31,7 @@ export const LIMITS = {
   /** 微安：0.1A–10A */
   uaMin: 100_000,
   uaMax: 10_000_000,
-  /** 二限/游戏等小电流上限 3A */
+  /** 二档限流/游戏等小电流上限 3A */
   uaSmallMax: 3_000_000,
   appListMax: 64,
   scheduleMax: 16,

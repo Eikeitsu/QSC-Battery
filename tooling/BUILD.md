@@ -48,6 +48,7 @@ npm run build:docs        # 构建文档站点
 | `lint:js`               | `webui` Vue/TS、`tooling` 脚本、VitePress 配置                                       |
 | `lint:style`            | `webui` SCSS / Vue `<style>`（Stylelint）                                            |
 | `lint:md`               | Markdown（markdownlint-cli2）                                                        |
+| `lint:cjk`              | Markdown 中英文 / 数字之间的空格（AutoCorrect，仅空格规则，配置见 `.autocorrectrc`） |
 | `lint:shell`            | `module/**/*.sh`（shellcheck；本机未安装则跳过，CI 强制）                            |
 | `lint:py`               | `tooling/scripts/**/*.py`（ruff；本机未安装则跳过，CI 强制）                         |
 | `lint:clang`            | `native/**/*.{c,h,…}`（clang-format；本机未安装则跳过，CI 强制）                     |

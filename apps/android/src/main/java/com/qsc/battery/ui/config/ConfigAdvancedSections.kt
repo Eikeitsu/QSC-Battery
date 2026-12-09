@@ -141,14 +141,6 @@ internal fun ConfigAdvancedSections(
 
     ChargeSection(title = t("android.config.advanced.stop_behavior")) {
         ChargeChoiceRow(
-            title = t("android.config.advanced.wake_lock"),
-            chips = ChargePresets.wakeLock,
-            selectedId = v("stop_hold_wakelock").ifBlank { "auto" },
-            summary = t("android.config.advanced.wake_lock_summary"),
-            onSelect = { setLocal("stop_hold_wakelock", it) },
-        )
-        ChargeDivider()
-        ChargeChoiceRow(
             title = t("android.config.advanced.wireless_policy"),
             chips = ChargePresets.wireless,
             selectedId = v("wireless_policy").ifBlank { "same" },

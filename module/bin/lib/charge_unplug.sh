@@ -50,7 +50,6 @@ qsc_resume_charge_clear() {
 				"$DATADIR/.orphan_checked_at" \
 				"$DATADIR/.qscd_maintain_stable" 2>/dev/null
 			[ "$_keep_full" = "1" ] && touch "$DATADIR/charge_full_done" 2>/dev/null
-			type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
 			;;
 		*)
 			rm -f "$DATADIR/power_switch" "$DATADIR/temp_switch" \
@@ -59,7 +58,6 @@ qsc_resume_charge_clear() {
 				"$DATADIR/charge_full_done" "$DATADIR/charge_full_since" \
 				"$DATADIR/now_c" 2>/dev/null
 			type qsc_clear_active_switch >/dev/null 2>&1 && qsc_clear_active_switch
-			type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
 			;;
 	esac
 	return 0
@@ -83,12 +81,12 @@ qsc_unplug_restore_after_edge() {
 	type qsc_build_switch_list >/dev/null 2>&1 &&
 		qsc_build_switch_list 2>/dev/null || true
 	if qsc_resume_charge_clear unplug; then
-		qsc_log info "$(qsc_t log.unplug_restored "node=$start_node" "value=$start_val")"
+		qsc_log_event info unplug_clear "$(qsc_t log.unplug_restored "node=$start_node" "value=$start_val")"
 		qsc_log_once_clear unplug_restore 2>/dev/null || true
 		qsc_log_once_clear resume_fail 2>/dev/null || true
 		return 0
 	fi
-	qsc_log_once unplug_restore warn "$(qsc_t log.unplug_restore_failed)"
+	qsc_log_once unplug_restore warn "$(qsc_t log.unplug_restore_failed) qsc_event=unplug_restore_failed"
 	return 2
 }
 
@@ -105,7 +103,7 @@ qsc_note_unplug_edge() {
 	touch "$DATADIR/.unplug_noted" 2>/dev/null
 	type qsc_event_unplug >/dev/null 2>&1 &&
 		qsc_event_unplug "$detail"
-	qsc_log info "$(qsc_t log.unplugged)"
+	qsc_log_event info unplug "$(qsc_t log.unplugged)"
 	# 注意：此处只记边沿，不还原节点。
 	# 停充后 online=0 的第一轮也会走到这里；还原必须等 qsc_charger_really_gone
 	# + 防抖（switch_eval）或 lean 管家确认，否则会误清 power_switch。
@@ -273,10 +271,10 @@ qsc_orphan_stop_check() {
 	qsc_power_start
 	if [ "$start_ok" = "1" ]; then
 		rm -f "$DATADIR/resume_fail_hint"
-		qsc_log info "$(qsc_t log.unplug_residual_restore "node=$start_node" "value=$start_val")"
+		qsc_log_event info unplug_clear "$(qsc_t log.unplug_residual_restore "node=$start_node" "value=$start_val")"
 	else
 		touch "$DATADIR/resume_fail_hint"
-		qsc_log error "残留停充节点还原失败，手机可能充不进电"
+		qsc_log_event error unplug_restore_failed "残留停充节点还原失败，手机可能充不进电"
 	fi
 	return 0
 }

@@ -21,7 +21,7 @@
 | `config` / `cfg` / `conf` `list`\|`get`\|`set` | 配置（`list` 可写 `ls`）                     |
 | `log` [`行数`]                                 | 运行日志尾部                                 |
 | `events` [`行数`]                              | 充电事件尾部                                 |
-| `stats` / `power-stats`                        | 省电证据（驻停总结 + `service_power_stats`） |
+| `stats` / `power-stats`                        | 省电证据（休眠总结 + `service_power_stats`） |
 | `diagnostic on`\|`off`\|`status`               | 开关 `data/diagnostic_on`                    |
 | `debug on`\|`off`\|`status`                    | 开关 `data/debug_on`（详细排障日志）         |
 | `diagnose` / `diag`                            | 生成诊断报告                                 |

@@ -1,15 +1,10 @@
 import { UA } from "./util.js";
 import { bad, json } from "./http.js";
 
-export const I18N_CATALOG_URLS = [
-  "https://eikeitsu.github.io/QSC-Battery/i18n/catalog.json",
-  "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/i18n/catalog.json",
-];
+export const I18N_CATALOG_URL =
+  "https://eikeitsu.github.io/QSC-Battery/i18n/catalog.json";
 
-const I18N_LOCALE_BASE_URLS = [
-  "https://eikeitsu.github.io/QSC-Battery/i18n",
-  "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/i18n",
-];
+const I18N_LOCALE_BASE_URL = "https://eikeitsu.github.io/QSC-Battery/i18n";
 const LOCALE_ID_RE = /^[A-Za-z]{2}(-[A-Za-z0-9]+)?$/;
 
 function normalizeLocaleId(value) {
@@ -70,7 +65,7 @@ export async function loadI18nCatalog(env) {
 
   const urls = [];
   if (env.I18N_CATALOG_URL) urls.push(String(env.I18N_CATALOG_URL));
-  urls.push(...I18N_CATALOG_URLS);
+  urls.push(I18N_CATALOG_URL);
   for (const url of urls) {
     try {
       const catalog = normalizeCatalog(await fetchJson(url));
@@ -119,20 +114,20 @@ export async function loadI18nLocale(env, locale) {
   }
 
   const file = localeFile(catalog, normalizedLocale);
-  for (const baseUrl of I18N_LOCALE_BASE_URLS) {
-    try {
-      const messages = normalizeMessages(await fetchJson(`${baseUrl}/${file}`));
-      if (messages) {
-        return {
-          locale: normalizedLocale,
-          revision: Number(metadata.revision || 0),
-          content_fnv: metadata.content_fnv || null,
-          messages,
-        };
-      }
-    } catch (_) {
-      /* try next */
+  try {
+    const messages = normalizeMessages(
+      await fetchJson(`${I18N_LOCALE_BASE_URL}/${file}`),
+    );
+    if (messages) {
+      return {
+        locale: normalizedLocale,
+        revision: Number(metadata.revision || 0),
+        content_fnv: metadata.content_fnv || null,
+        messages,
+      };
     }
+  } catch (_) {
+    /* ignore */
   }
   return null;
 }

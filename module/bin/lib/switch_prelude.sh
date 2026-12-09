@@ -111,7 +111,7 @@ if [ "$power_stop" != "$_raw_power_stop" ] || [ "$power_start" != "$_raw_power_s
 	qsc_log_once cfg_pwr warn "电量阈值已纠正 ${_raw_power_stop}/${_raw_power_start} → 停充${power_stop}% 恢复${power_start}%"
 fi
 if [ "$temperature_switch_stop" != "$_raw_temp_stop" ] || [ "$temperature_switch_start" != "$_raw_temp_start" ]; then
-	qsc_log_once cfg_temp warn "温控阈值已纠正 ${_raw_temp_stop}/${_raw_temp_start} → 停充${temperature_switch_stop}°C 恢复${temperature_switch_start}°C"
+	qsc_log_once cfg_temp warn "温度停充阈值已纠正 ${_raw_temp_stop}/${_raw_temp_start} → 停充${temperature_switch_stop}°C 恢复${temperature_switch_start}°C"
 fi
 module_off=0
 # 低电量安全线：低于它就忽略温控与按 App 停充，强制恢复充电。
@@ -174,7 +174,6 @@ if [ -f "$MODULE_OFF_FLAG" -o -f "$MODDIR/disable" ]; then
 	power_stop="110"
 	power_start="105"
 	temperature_switch="0"
-	qsc_stop_wakelock_release
 	# active_switch 记着「当初用哪个节点停的」，是还原时最可靠的一条线索。
 	# 仍停充时不能在这里抹掉，得留给下面的还原流程用完再清。
 	[ -f "$DATADIR/power_switch" ] || qsc_clear_active_switch
@@ -256,12 +255,12 @@ if [ "$module_off" = "1" ] && [ -f "$DATADIR/power_switch" ]; then
 			"$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable"
 		rm -f "$DATADIR/charge_full_done" "$DATADIR/charge_full_since" "$DATADIR/now_c"
 		qsc_clear_active_switch
-		qsc_log info "模块已关闭，还原充电节点并清除停充状态 [$start_node <- $start_val]"
+		qsc_log_event info module_off "模块已关闭，还原充电节点并清除停充状态 [$start_node <- $start_val]"
 		qsc_log_once_clear off_restore
 	else
 		# 还原失败要留着标记继续重试，别把「节点仍停着」这件事丢掉
 		touch "$DATADIR/resume_fail_hint"
-		qsc_log_once off_restore error "模块已关闭但还原充电节点失败，将持续重试"
+		qsc_log_once off_restore error "模块已关闭但还原充电节点失败，将持续重试 qsc_event=module_off_failed"
 	fi
 fi
 

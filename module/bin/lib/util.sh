@@ -159,7 +159,7 @@ qsc_conf_scan_file() {
 			|description_enable|chart_show|notify_power_status|notify_charge_event \
 			|low_batt_warn|low_batt_shutdown|low_batt_shutdown_delay_sec \
 			|low_batt_shutdown_min_uptime_sec|low_batt_temp_shutdown \
-			|native_daemon|native_impl|power_saver|power_profile|stop_hold_wakelock \
+			|native_daemon|native_impl|power_saver|power_profile \
 			|screen_off_saver|night_saver|deep_idle_enable|heartbeat_sec|desc_viewer_pkgs|screen_off_enter_sec)
 				eval "QSCV_$k=\$v"
 				;;
@@ -255,6 +255,15 @@ qsc_clamp_level_or_off() {
 # LEVEL: info | warn | error | debug
 qsc_log() {
 	_qsc_log_write "$@" >>"$LOG_FILE"
+}
+
+# 带稳定机器标记的运行日志（WebUI 会话解析优先认 qsc_event=）
+# $1=level  $2=event_id(stop|stop_temp|resume|unplug_clear|…)  rest=message
+qsc_log_event() {
+	_qsc_ev_lvl="$1"
+	_qsc_ev_id="$2"
+	shift 2
+	qsc_log "$_qsc_ev_lvl" "$* qsc_event=${_qsc_ev_id}"
 }
 
 # 覆盖写入（重建 log.log）

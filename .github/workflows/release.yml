@@ -254,6 +254,10 @@ jobs:
       - uses: ./.github/actions/build-native
         if: steps.meta.outputs.build_mode != 'promote'
 
+      - name: Sync i18n mirrors
+        if: steps.meta.outputs.build_mode != 'promote'
+        run: npm run sync:i18n
+
       - name: Build companion release APK
         if: steps.meta.outputs.build_mode != 'promote'
         working-directory: apps/android

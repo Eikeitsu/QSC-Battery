@@ -150,15 +150,12 @@ class LocaleRepository(
     }
 
     private fun fetchStaticPack(locale: String): RemotePack? {
-        for (base in STATIC_BASES) {
-            val catalog = getJson("$base/catalog.json")
-            val entry = catalog?.optJSONObject("locales")?.optJSONObject(locale)
-            val file = entry?.optString("file")
-                ?.takeIf(::isSafeStaticFile)
-                ?: "$locale.json"
-            parsePack(getText("$base/$file") ?: continue)?.let { return it }
-        }
-        return null
+        val catalog = getJson("$STATIC_BASE/catalog.json")
+        val entry = catalog?.optJSONObject("locales")?.optJSONObject(locale)
+        val file = entry?.optString("file")
+            ?.takeIf(::isSafeStaticFile)
+            ?: "$locale.json"
+        return parsePack(getText("$STATIC_BASE/$file") ?: return null)
     }
 
     private fun getJson(url: String): JSONObject? = getText(url)?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -293,10 +290,6 @@ class LocaleRepository(
             "https://qsc.angelxyj.ds5.net",
             "https://qsc-api.xuxiaomo.workers.dev",
         )
-        private val STATIC_BASES = listOf(
-            "https://eikeitsu.github.io/QSC-Battery/i18n",
-            "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/i18n",
-            "https://cdn.jsdelivr.net/gh/Eikeitsu/QSC-Battery@main/docs/public/i18n",
-        )
+        private const val STATIC_BASE = "https://eikeitsu.github.io/QSC-Battery/i18n"
     }
 }

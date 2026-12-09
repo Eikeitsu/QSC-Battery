@@ -198,7 +198,7 @@ qsc_pref_write() {
 }
 
 # 当前停充主路径是否为 xm_power（投票），而非 handle_state。
-# 用于：不自动持锁、维持间隔按非 handle 路径拉长。
+# 用于：维持间隔按非 handle 路径拉长。
 qsc_stop_route_is_xm_power() {
 	[ -f "$DATADIR/xm_power_stop" ] && return 0
 	if [ -f "$DATADIR/active_switch" ]; then
@@ -209,7 +209,7 @@ qsc_stop_route_is_xm_power() {
 	return 1
 }
 
-# 显式 route kind（持锁/维持间隔可只读此字段，避免散落 is_mca && !xm_power）
+# 显式 route kind（维持间隔可只读此字段，避免散落 is_mca && !xm_power）
 # 输出到 QSC_PS_ROUTE_KIND：xm_power|mca_handle|preferred|user|fallback|none
 qsc_ps_route_kind_refresh() {
 	if type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; then
@@ -356,18 +356,15 @@ qsc_power_start() {
 		start_val="qsc all 1"
 		log_log2=1
 		qsc_clear_active_switch
-		qsc_stop_wakelock_release
 		return
 	fi
 	# 曾走 handle_state 兜底：再还原 MCA
 	if qsc_mca_write start; then
 		qsc_clear_active_switch
-		qsc_stop_wakelock_release
 		return
 	fi
 	if qsc_pref_write start; then
 		qsc_clear_active_switch
-		qsc_stop_wakelock_release
 		return
 	fi
 	if [ -n "$QSC_USER_SWITCHES" ]; then
@@ -380,7 +377,6 @@ qsc_power_start() {
 		qsc_write_switch_list start "$QSC_LAST_RESORT_SWITCHES"
 	fi
 	qsc_clear_active_switch
-	qsc_stop_wakelock_release
 }
 
 qsc_power_reset() {

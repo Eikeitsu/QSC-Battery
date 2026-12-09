@@ -94,7 +94,8 @@ qsc_wipe_incompatible_module() {
 			. "$_cut_path/bin/common.sh" 2>/dev/null || exit 0
 			qsc_restore_switches_from_list 2>/dev/null || true
 			qsc_restore_mca_charge 2>/dev/null || true
-			qsc_stop_wakelock_release 2>/dev/null || true
+			[ -f /sys/power/wake_unlock ] && echo "qsc_stop_chg" > /sys/power/wake_unlock 2>/dev/null || true
+			rm -f "$DATADIR/wakelock_held" 2>/dev/null || true
 			qsc_clear_active_switch 2>/dev/null || true
 		) >/dev/null 2>&1 || true
 	fi

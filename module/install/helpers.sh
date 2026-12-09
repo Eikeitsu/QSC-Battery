@@ -226,8 +226,8 @@ qsc_merge_side_confs() {
 	[ -f "$notify" ] || return 0
 	[ -f "$source" ] || return 0
 
-	# 持锁 / 简介 / 守护：从旧主 conf 或旧 power 迁入（不迁 loop 间隔，保留新版省电默认）
-	for k in stop_hold_wakelock description_enable native_daemon native_impl; do
+	# 简介 / 守护：从旧主 conf 或旧 power 迁入（不迁 loop 间隔，保留新版省电默认）
+	for k in description_enable native_daemon native_impl; do
 		v="$(sed -n "s/^${k}=//p" "$source" 2>/dev/null | head -n1 | tr -d ' \r\n')"
 		[ -n "$v" ] || continue
 		qsc_install_conf_set "$power" "$k" "$v"

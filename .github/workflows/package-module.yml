@@ -9,6 +9,7 @@ on:
     branches: [main, master]
     paths:
       - "module/**"
+      - "i18n/**"
       - "tooling/scripts/package-module.mjs"
       - "tooling/scripts/verify-module-zips.mjs"
       - "tooling/scripts/write-unix-zip.mjs"
@@ -31,6 +32,7 @@ on:
     branches: [main, master]
     paths:
       - "module/**"
+      - "i18n/**"
       - "tooling/scripts/package-module.mjs"
       - "tooling/scripts/verify-module-zips.mjs"
       - "tooling/scripts/write-unix-zip.mjs"
@@ -100,6 +102,9 @@ jobs:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - uses: ./.github/actions/setup-node-npm
+
+      - name: Sync i18n mirrors
+        run: npm run sync:i18n
 
       - name: Resolve APP / qscd / webroot deps
         id: deps

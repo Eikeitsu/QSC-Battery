@@ -280,18 +280,6 @@ qsc_ps_maintain_secs() {
 	return 0
 }
 
-# auto 持锁是否应在此刻持有：仅息屏（或探测失败偏安全？→ 亮屏释放更利 Doze 日用）
-# 深睡回充风险主要在息屏；亮屏时释放，让系统可 idle。
-# 返回 0=应该持锁
-qsc_ps_wakelock_screen_wants_hold() {
-	type qsc_ps_policy_scene >/dev/null 2>&1 && qsc_ps_policy_scene
-	# 息屏或夜间：持锁
-	[ "${QSC_PS_SCREEN_OFF:-0}" = "1" ] && return 0
-	[ "${QSC_PS_NIGHT:-0}" = "1" ] && return 0
-	# 亮屏：不持锁
-	return 1
-}
-
 # 当前是否处于「省电驻停」场景（深度驻停浅/满档、夜间；重合算一段）
 qsc_ps_park_tier() {
 	# 输出: deep|night|screen_off|（空=非驻停）；screen_off=深度驻停浅档

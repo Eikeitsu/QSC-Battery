@@ -33,7 +33,7 @@ echo "$state"
 if [ -f "$DATADIR/power_on" ]; then power_on="1"; else power_on="0"; fi
 if [ -f "$DATADIR/power_off" ]; then power_off="1"; else power_off="0"; fi
 if [ -f "$DATADIR/power_switch" ]; then power_switch="1"; else power_switch="0"; fi
-echo "充电状态$dumpsys_charging,$dumpsys_powered,$battery_status,电量$battery_level,电流$now_current,power_on$power_on,power_off$power_off,power_switch$power_switch,停止充电电量$power_stop,恢复充电电量$power_start,开关温控$temperature_switch,停止温度$temperature_switch_stop,恢复温度$temperature_switch_start,温度$temperature,延时$power_stop_time,充满再停$charge_full,自动拔插$power_reset"
+echo "充电状态$dumpsys_charging,$dumpsys_powered,$battery_status,电量$battery_level,电流$now_current,power_on$power_on,power_off$power_off,power_switch$power_switch,停止充电电量$power_stop,恢复充电电量$power_start,温度停充$temperature_switch,停止温度$temperature_switch_stop,恢复温度$temperature_switch_start,温度$temperature,延时$power_stop_time,充满再停$charge_full,自动拔插$power_reset"
 echo ---------- 搜索开关 ------------
 # LIST_SWITCH + charge.sh 兜底（QSC/ACC/Scene）+ MCA（MediaTek 平台专用）
 switch_list="$(cat "$LIST_SWITCH" 2>/dev/null)"

@@ -42,7 +42,7 @@ if [ -f "$DATADIR/power_switch" ] && [ "$module_off" != "1" ]; then
 	if [ "$battery_level" -le "$QSC_EMERGENCY_LEVEL" ] 2>/dev/null; then
 		if [ "$temp_ready" = "0" ] || [ "$app_ready" = "0" ]; then
 			qsc_log_once emerg_resume warn \
-				"$(qsc_t log.emergency_resume "battery_level=$battery_level" "emergency_level=$QSC_EMERGENCY_LEVEL")"
+				"$(qsc_t log.emergency_resume "battery_level=$battery_level" "emergency_level=$QSC_EMERGENCY_LEVEL") qsc_event=resume_force"
 			qsc_notify qsc_resume "$(qsc_t notify.title)" \
 				"$(qsc_t notify.resume_low "battery_level=$battery_level")"
 			type qsc_event_warn >/dev/null 2>&1 &&
@@ -59,22 +59,21 @@ if [ -f "$DATADIR/power_switch" ] && [ "$module_off" != "1" ]; then
 			rm -f "$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable"
 			rm -f "$DATADIR/charge_full_done" "$DATADIR/charge_full_since" "$DATADIR/now_c"
 			qsc_clear_active_switch
-			qsc_stop_wakelock_release
 			qsc_log_once_clear resume_fail
 		else
 			# 还原失败在这里原先完全静默：标记留着、节点还停着、用户只看到充不进电
 			touch "$DATADIR/resume_fail_hint"
-			qsc_log_once resume_fail error "$(qsc_t log.resume_failed)"
+			qsc_log_once resume_fail error "$(qsc_t log.resume_failed) qsc_event=resume_failed"
 		fi
 		if [ "$log_log2" = "1" ]; then
 			if [ "$cpu_log2" = "1" ]; then
-				qsc_log info "$(qsc_t log.resume_temp "battery_level=$battery_level" "temperature=$temperature" "node=$start_node" "value=$start_val")"
+				qsc_log_event info resume_temp "$(qsc_t log.resume_temp "battery_level=$battery_level" "temperature=$temperature" "node=$start_node" "value=$start_val")"
 				qsc_notify qsc_resume "$(qsc_t notify.title)" \
 					"$(qsc_t notify.resume_temp "temperature=$temperature" "battery_level=$battery_level")"
 				type qsc_event_start >/dev/null 2>&1 &&
 					qsc_event_start "温度恢复 ${temperature}°C"
 			else
-				qsc_log info "$(qsc_t log.resume_level "battery_level=$battery_level" "node=$start_node" "value=$start_val")"
+				qsc_log_event info resume "$(qsc_t log.resume_level "battery_level=$battery_level" "node=$start_node" "value=$start_val")"
 				qsc_notify qsc_resume "$(qsc_t notify.title)" \
 					"$(qsc_t notify.resume_ok "battery_level=$battery_level")"
 				type qsc_event_start >/dev/null 2>&1 &&

@@ -20,7 +20,7 @@ export default defineConfig({
       link: "/en/",
       title: "Charge control",
       description:
-        "Charging management for Magisk, KernelSU, and APatch with level and temperature controls",
+        "Magisk / KernelSU / APatch charging: level & temperature stop, optional current control, idle power saving, WebUI and companion app",
     },
   },
   head: [
@@ -98,8 +98,18 @@ export default defineConfig({
         nav: [
           { text: "Home", link: "/en/" },
           { text: "Features", link: "/en/guide/features" },
-          { text: "Installation", link: "/en/guide/install" },
+          { text: "Install", link: "/en/guide/install" },
+          { text: "Devices", link: "/en/guide/devices" },
           { text: "FAQ", link: "/en/guide/faq" },
+          {
+            text: "More",
+            items: [
+              { text: "Configuration", link: "/en/guide/config" },
+              { text: "WebUI", link: "/en/guide/webui" },
+              { text: "Companion app", link: "/en/guide/app" },
+              { text: "CLI", link: "/en/guide/cli" },
+            ],
+          },
           { text: "Changelog", link: "/en/guide/changelog" },
         ],
         sidebar: [
@@ -107,10 +117,23 @@ export default defineConfig({
             text: "Getting started",
             items: [
               { text: "Features", link: "/en/guide/features" },
-              { text: "Installation", link: "/en/guide/install" },
+              { text: "Install & upgrade", link: "/en/guide/install" },
+              { text: "Devices", link: "/en/guide/devices" },
+              { text: "Configuration", link: "/en/guide/config" },
               { text: "FAQ", link: "/en/guide/faq" },
-              { text: "Changelog", link: "/en/guide/changelog" },
             ],
+          },
+          {
+            text: "Interfaces",
+            items: [
+              { text: "WebUI", link: "/en/guide/webui" },
+              { text: "Companion app", link: "/en/guide/app" },
+              { text: "CLI", link: "/en/guide/cli" },
+            ],
+          },
+          {
+            text: "Other",
+            items: [{ text: "Changelog", link: "/en/guide/changelog" }],
           },
         ],
         footer: {

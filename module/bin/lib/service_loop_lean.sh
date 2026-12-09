@@ -49,9 +49,6 @@ qsc_service_lean_idle_step() {
 	qsc_runtime_trace "H1" "loop_lean" "$QSC_SERVICE_LOOP_COUNT:$_now:${QSC_PS_CONF_RELOADED:-0}"
 	# endregion
 	qsc_service_heartbeat
-	# 未插电强制放锁，避免残留 wake_lock 挡系统 Doze
-	type qsc_stop_wakelock_release >/dev/null 2>&1 &&
-		qsc_stop_wakelock_release
 	# 先算 idle/策略，再 harden（DeferProbe 依赖 idle_secs → policy_refresh）
 	if type qsc_ps_idle_secs >/dev/null 2>&1; then
 		qsc_ps_idle_secs
@@ -132,8 +129,6 @@ qsc_service_lean_maintain_step() {
 	fi
 
 	qsc_service_heartbeat
-	type qsc_stop_wakelock_acquire >/dev/null 2>&1 &&
-		qsc_stop_wakelock_acquire || true
 	type qsc_low_batt_guard >/dev/null 2>&1 && qsc_low_batt_guard
 	# MCA：跳过满轮 qsc_switch，但仍按节流窗口轻量重申 handle_state
 	if type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca; then

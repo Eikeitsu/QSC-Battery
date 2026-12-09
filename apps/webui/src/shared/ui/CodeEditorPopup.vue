@@ -77,7 +77,11 @@ const hlHtml = computed(() => props.highlight(draft.value, { eol: props.showEol 
 
 const status = computed(() => {
   const lines = Math.max(1, draftLines.value.length);
-  return `${caretLine.value}:${caretCol.value} · ${lines} 行`;
+  return tr("webui.editor.status", {
+    line: caretLine.value,
+    col: caretCol.value,
+    lines,
+  });
 });
 
 const currentStyle = computed(() => {

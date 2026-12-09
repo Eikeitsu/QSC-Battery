@@ -440,7 +440,7 @@ qsc_bypass_schedule_hit() {
 }
 
 # 依赖外部环境：battery_level temperature；且未触发供电开关停充
-# 优先级：旁路 > 二限/慢充/回补 > 游戏 > 一限 > 默认；可选旁路温度/时段、硬件旁路、高温保护
+# 优先级：旁路 > 二档限流/慢充/回补 > 游戏 > 一档限流 > 默认；可选旁路温度/时段、硬件旁路、高温保护
 qsc_apply_current_control() {
 	local enable battery_stop slow_charge temp_cur bypass_en
 	local limit1 limit2 cur1 cur2 def_max app_on app_cur
@@ -502,7 +502,7 @@ qsc_apply_current_control() {
 	cur1="$(qsc_clamp_int "$cur1" 100000 10000000 1500000)"
 	cur2="$(qsc_clamp_int "$cur2" 100000 3000000 100000)"
 	app_cur="$(qsc_clamp_int "$app_cur" 100000 3000000 200000)"
-	# 层级：二限 ≤ 游戏 ≤ 一限 ≤ 默认
+	# 层级：二档限流 ≤ 游戏 ≤ 一档限流 ≤ 默认
 	[ "$cur1" -gt "$def_max" ] 2>/dev/null && cur1="$def_max"
 	[ "$app_cur" -gt "$cur1" ] 2>/dev/null && app_cur="$cur1"
 	[ "$cur2" -gt "$app_cur" ] 2>/dev/null && cur2="$app_cur"
@@ -519,7 +519,7 @@ qsc_apply_current_control() {
 	fi
 	battery_stop_1=$((battery_stop - 1))
 
-	# 电流温控档位：2=二限，1=一限
+	# 温度限流档位：2=二档限流，1=一档限流
 	if [ "$temp_cur" = "1" ] && [ -n "$temperature" ]; then
 		if [ "$temperature" -ge "$limit2" ]; then
 			cpu_log=2
@@ -564,13 +564,13 @@ qsc_apply_current_control() {
 	fi
 
 	if [ "$want_bypass" != "1" ]; then
-		# 旁路回补(stop-1) / 二限温控 / 慢充 → 二限电流
+		# 旁路回补(stop-1) / 二档限流 / 慢充 → 二档限流电流
 		if [ "$cpu_log" = "2" ] || [ "$slow_charge_mode" = "1" ] \
 			|| { [ "$battery_stop" -le 100 ] && [ "$battery_level" = "$battery_stop_1" ]; }; then
 			target="$cur2"
 			if [ "$cpu_log" = "2" ]; then
-				mode_tag="二限温控"
-				log_name="触发二限电流温控"
+				mode_tag="二档限流"
+				log_name="触发二档限流"
 			elif [ "$slow_charge_mode" = "1" ]; then
 				mode_tag="慢充"
 				log_name="慢充模式"
@@ -585,8 +585,8 @@ qsc_apply_current_control() {
 				log_name="游戏模式"
 			elif [ "$cpu_log" = "1" ]; then
 				target="$cur1"
-				mode_tag="一限温控"
-				log_name="触发一限电流温控"
+				mode_tag="一档限流"
+				log_name="触发一档限流"
 			else
 				target="$def_max"
 				mode_tag="默认限流"

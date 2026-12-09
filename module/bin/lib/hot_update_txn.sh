@@ -547,7 +547,6 @@ if [ -f "$OLD/bin/common.sh" ]; then
 					"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
 					"$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 				type qsc_clear_active_switch >/dev/null 2>&1 && qsc_clear_active_switch
-				type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
 			else
 				touch "$DATADIR/resume_fail_hint" 2>/dev/null
 			fi

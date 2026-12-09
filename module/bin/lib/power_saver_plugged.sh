@@ -406,8 +406,6 @@ qsc_ps_handle_adapter_power_edges() {
 							"$DATADIR/now_c" 2>/dev/null
 						type qsc_clear_active_switch >/dev/null 2>&1 &&
 							qsc_clear_active_switch
-						type qsc_stop_wakelock_release >/dev/null 2>&1 &&
-							qsc_stop_wakelock_release
 						qsc_log info "适配器通电：已清除停充迟滞 [$start_node <- $start_val]"
 					fi
 				fi
@@ -444,8 +442,6 @@ qsc_ps_handle_adapter_power_edges() {
 								"$DATADIR/now_c" 2>/dev/null
 							type qsc_clear_active_switch >/dev/null 2>&1 &&
 								qsc_clear_active_switch
-							type qsc_stop_wakelock_release >/dev/null 2>&1 &&
-								qsc_stop_wakelock_release
 							qsc_log info "适配器断电：已还原充电节点 [$start_node <- $start_val]"
 						else
 							touch "$DATADIR/resume_fail_hint" 2>/dev/null

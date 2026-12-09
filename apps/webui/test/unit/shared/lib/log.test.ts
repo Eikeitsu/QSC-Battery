@@ -129,8 +129,8 @@ describe("deriveSessionBadges", () => {
     const temp = groupLogSessions(
       parseLogText(
         [
-          "2026-08-26_10:01:00 [INFO] 电量80 触发开关温控：停止充电 温度45 [/sys/x]",
-          "2026-08-26_10:05:00 [INFO] 电量80 触发开关温控：恢复充电 温度38 [/sys/x]",
+          "2026-08-26_10:01:00 [INFO] 电量80 触发温度停充：停止充电 温度45 [/sys/x]",
+          "2026-08-26_10:05:00 [INFO] 电量80 触发温度停充：恢复充电 温度38 [/sys/x]",
         ].join("\n"),
       ),
     )[0]!;
@@ -144,8 +144,8 @@ describe("deriveSessionBadges", () => {
     const forced = groupLogSessions(
       parseLogText(
         [
-          "2026-08-26_10:01:00 [INFO] 电量80 触发开关温控：停止充电 温度45 [/sys/x]",
-          "2026-08-26_10:05:00 [INFO] 电量14 已低于安全线 15%，忽略温控/应用停充，强制恢复充电",
+          "2026-08-26_10:01:00 [INFO] 电量80 触发温度停充：停止充电 温度45 [/sys/x]",
+          "2026-08-26_10:05:00 [INFO] 电量14 已低于安全线 15%，忽略温度停充/应用停充，强制恢复充电",
         ].join("\n"),
       ),
     )[0]!;
@@ -155,6 +155,17 @@ describe("deriveSessionBadges", () => {
       t("webui.log.badge.thermal_stop"),
       t("webui.log.badge.force_resume"),
     ]);
+  });
+
+  it("still recognizes legacy temperature-stop log text", () => {
+    const legacy = groupLogSessions(
+      parseLogText(
+        ["2026-08-26_10:01:00 [INFO] 电量80 触发开关温控：停止充电 温度45 [/sys/x]"].join(
+          "\n",
+        ),
+      ),
+    )[0]!;
+    expect(deriveSessionBadges(legacy)).toContain(t("webui.log.badge.thermal_stop"));
   });
 });
 
@@ -172,5 +183,35 @@ describe("filterLogSessions", () => {
     expect(
       sessions[0]!.entries.every((e) => e.level === LogLevel.Info || e.context),
     ).toBe(true);
+  });
+});
+
+describe("qsc_event markers", () => {
+  it("groups English lines by qsc_event markers", () => {
+    const entries = parseLogText(
+      [
+        "2026-08-26_10:01:00 [INFO] Battery level 80: charging stopped [/sys/x] qsc_event=stop_level",
+        "2026-08-26_10:05:00 [INFO] Battery level 75: charging resumed [/sys/x] qsc_event=resume",
+      ].join("\n"),
+    );
+    const sessions = groupLogSessions(entries);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.outcome).toBe("resumed");
+    expect(sessions[0]!.badges).toEqual([
+      t("webui.log.outcome.resumed"),
+      t("webui.log.badge.stopped"),
+      t("webui.log.badge.level_stop"),
+    ]);
+  });
+
+  it("prefers qsc_event over mismatched phrase language", () => {
+    const entries = parseLogText(
+      "2026-08-26_12:00:00 [INFO] hello world qsc_event=stop_app\n2026-08-26_12:10:00 [INFO] bye qsc_event=unplug_clear\n",
+    );
+    const sessions = groupLogSessions(entries);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.outcome).toBe("unplugged");
+    expect(sessions[0]!.badges).toContain(t("webui.log.badge.app_stop"));
+    expect(sessions[0]!.badges).toContain(t("webui.log.badge.unplug_clear"));
   });
 });

@@ -66,10 +66,6 @@ export function sanitizeSettings(input: Settings): SanitizeResult<Settings> {
   if (next.unplug_restore !== String(input.unplug_restore || BinaryFlag.On)) mark(true);
   next.compatibility_mode =
     next.compatibility_mode === BinaryFlag.On ? BinaryFlag.On : BinaryFlag.Off;
-  const hold = String(next.stop_hold_wakelock || "auto");
-  next.stop_hold_wakelock =
-    hold === "0" || hold === "1" || hold === "auto" ? hold : "auto";
-  if (next.stop_hold_wakelock !== String(input.stop_hold_wakelock || "auto")) mark(true);
   next.notify_charge_event =
     next.notify_charge_event === BinaryFlag.On ? BinaryFlag.On : BinaryFlag.Off;
   next.notify_power_status =

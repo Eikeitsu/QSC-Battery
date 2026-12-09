@@ -217,7 +217,7 @@ qsc_cli_conf_file_for() {
 		notify_charge_event|notify_power_status|low_batt_warn|low_batt_shutdown|low_batt_shutdown_delay_sec|low_batt_shutdown_min_uptime_sec|low_batt_temp_shutdown)
 			echo "${NOTIFY_CONF:-$CONFDIR/notify.conf}"
 			;;
-		native_daemon|native_impl|description_enable|stop_hold_wakelock)
+		native_daemon|native_impl|description_enable)
 			echo "${POWER_CONF:-$CONFDIR/power.conf}"
 			;;
 		shut_down)

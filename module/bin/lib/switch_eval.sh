@@ -155,7 +155,6 @@ if [ "$charge_eval" = "1" ]; then
 			touch "$DATADIR/power_switch"
 			# 首次停充后强制下一轮满评估，再由 qscd 写稳态标记
 			rm -f "$DATADIR/.qscd_maintain_stable" 2>/dev/null
-			qsc_stop_wakelock_acquire
 			rm -f "$DATADIR/no_node_logged" "$DATADIR/stop_fail_hint"
 			# 又能成功停充说明节点是通的，之前那次还原失败的提示不该再挂着
 			rm -f "$DATADIR/resume_fail_hint"
@@ -172,19 +171,19 @@ if [ "$charge_eval" = "1" ]; then
 			fi
 			if [ "$first_stop" = "1" -a "$log_log" = "1" ]; then
 				if [ "$cpu_log" = "1" ]; then
-					qsc_log info "$(qsc_t log.stop_temp "battery_level=$battery_level" "temperature=$temperature" "nodes=$stop_nodes")"
+					qsc_log_event info stop_temp "$(qsc_t log.stop_temp "battery_level=$battery_level" "temperature=$temperature" "nodes=$stop_nodes")"
 					qsc_notify qsc_stop "$(qsc_t notify.title)" \
 						"$(qsc_t notify.stop_temp "temperature=$temperature" "battery_level=$battery_level")"
 					type qsc_event_thermal >/dev/null 2>&1 &&
 						qsc_event_thermal "温度停充 ${temperature}°C [$stop_nodes]"
 				elif [ -f "$DATADIR/app_stop_flag" ] && [ "$battery_stop_reason" != "1" ]; then
-					qsc_log info "$(qsc_t log.stop_app "battery_level=$battery_level" "nodes=$stop_nodes")"
+					qsc_log_event info stop_app "$(qsc_t log.stop_app "battery_level=$battery_level" "nodes=$stop_nodes")"
 					qsc_notify qsc_stop "$(qsc_t notify.title)" \
 						"$(qsc_t notify.stop_app "battery_level=$battery_level")"
 					type qsc_event_stop >/dev/null 2>&1 &&
 						qsc_event_stop "应用停充 [$stop_nodes]"
 				else
-					qsc_log info "$(qsc_t log.stop_level "battery_level=$battery_level" "nodes=$stop_nodes")"
+					qsc_log_event info stop_level "$(qsc_t log.stop_level "battery_level=$battery_level" "nodes=$stop_nodes")"
 					qsc_notify qsc_stop "$(qsc_t notify.title)" \
 						"$(qsc_t notify.stop_level "battery_level=$battery_level")"
 					type qsc_event_stop >/dev/null 2>&1 &&
@@ -197,7 +196,7 @@ if [ "$charge_eval" = "1" ]; then
 			fi
 		elif [ "$first_stop" = "1" ]; then
 			if [ ! -f "$DATADIR/no_node_logged" ]; then
-				qsc_log error "$(qsc_t log.stop_failed_node "battery_level=$battery_level")"
+				qsc_log_event error stop_failed "$(qsc_t log.stop_failed_node "battery_level=$battery_level")"
 				touch "$DATADIR/no_node_logged"
 				touch "$DATADIR/stop_fail_hint"
 				qsc_notify qsc_fail "$(qsc_t notify.title)" \
@@ -230,12 +229,10 @@ else
 		type qsc_note_unplug_edge >/dev/null 2>&1 &&
 			qsc_note_unplug_edge "充电器拔出"
 	fi
-	# 已停充且仍判插电：单节点重申 + 按需持锁；未插电则放锁
+	# 已停充且仍判插电：单节点重申；未插电则不再维持
 	if [ -f "$DATADIR/power_switch" ] && [ "$module_off" != "1" ] &&
 		[ -n "$battery_powered" ]; then
 		qsc_maintain_stop_while_plugged
-	else
-		qsc_stop_wakelock_release
 	fi
 	if [ ! -f "$DATADIR/power_off" -a "$module_off" != "1" ]; then
 		rm -f "$DATADIR/now_c" "$DATADIR/power_on"
@@ -265,7 +262,7 @@ else
 		if [ "$unplug_restore" = "0" ]; then
 			# 不清 power_switch / 不还原节点：再插上仍保持停充直到恢复阈值
 			# 边沿 UNPLUG 已由 qsc_note_unplug_edge 记过；这里只补说明日志
-			qsc_log info "$(qsc_t log.unplug_keep)"
+			qsc_log_event info unplug_keep "$(qsc_t log.unplug_keep)"
 			qsc_log_once_clear unplug_restore
 		else
 			qsc_power_start
@@ -276,8 +273,7 @@ else
 					"$DATADIR/.qscd_maintain_stable"
 				rm -f "$DATADIR/charge_full_done" "$DATADIR/charge_full_since" "$DATADIR/now_c"
 				qsc_clear_active_switch
-				qsc_stop_wakelock_release
-				qsc_log info "$(qsc_t log.unplug_restored "node=$start_node" "value=$start_val")"
+				qsc_log_event info unplug_clear "$(qsc_t log.unplug_restored "node=$start_node" "value=$start_val")"
 				# 边沿若因 lean 漏记，这里补一条（.unplug_noted 已存在则跳过）
 				type qsc_note_unplug_edge >/dev/null 2>&1 &&
 					qsc_note_unplug_edge "充电器拔出，已还原节点"

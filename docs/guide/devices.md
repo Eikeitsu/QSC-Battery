@@ -32,7 +32,7 @@
 | 红米 K40              | 骁龙 · `qcom-battery` / `input_suspend` 一类节点                                                                                            |
 | 红米 K50U             | 同上                                                                                                                                        |
 | 红米 K60              | 骁龙 · 注意停充后假放电与插拔判定                                                                                                           |
-| 红米 K60 Pro          | 骁龙 SM8550（socrates）· `qcom-battery` 的 `charging_suspend_battery` / `input_suspend`；停充后 online 易掉 0，建议开「拔线立刻还原」       |
+| 红米 K60 Pro          | 骁龙 SM8550（socrates）· `qcom-battery` 的 `charging_suspend_battery` / `input_suspend`；停充后 online 易掉 0，建议开「拔线恢复充电」       |
 | 红米 Note 12 Turbo    | 骁龙 · 通用停充节点                                                                                                                         |
 | 红米 K90 Ultra        | MCA（`handle_state` 等）· 插电时 `status` 可能长期 Not charging                                                                             |
 | 小米 13（fuxi）       | 骁龙 · 勿把 `charge_control_limit` 当开关                                                                                                   |

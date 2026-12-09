@@ -39,7 +39,7 @@ object ConfigKeys {
         "loop_interval_idle_sec", "loop_interval_idle_native_sec",
         "loop_interval_plugged_sec", "loop_interval_plugged_native_sec",
         "loop_interval_near_window", "native_daemon", "native_impl",
-        "description_enable", "stop_hold_wakelock",
+        "description_enable",
     )
 
     val NOTIFY = listOf(
@@ -56,7 +56,7 @@ object ConfigKeys {
     val ALL = listOf(
         "power_stop", "power_start", "power_stop_time", "charge_full",
         "charge_full_mode", "charge_full_wait_sec", "power_reset", "unplug_restore",
-        "compatibility_mode", "stop_hold_wakelock", "notify_charge_event", "notify_charge_kinds",
+        "compatibility_mode", "notify_charge_event", "notify_charge_kinds",
         "notify_power_status", "low_batt_warn", "low_batt_shutdown", "low_batt_shutdown_delay_sec",
         "low_batt_shutdown_min_uptime_sec", "low_batt_temp_shutdown",
         "temperature_switch", "temperature_switch_stop",
@@ -81,7 +81,6 @@ object ConfigKeys {
         "power_reset" to "0",
         "unplug_restore" to "1",
         "compatibility_mode" to "0",
-        "stop_hold_wakelock" to "auto",
         "notify_charge_event" to "0",
         "notify_charge_kinds" to "stop,resume,fail",
         "notify_power_status" to "0",

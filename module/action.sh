@@ -185,13 +185,11 @@ qsc_action_refresh() {
 		_tst=$(_conf_get temperature_switch_stop)
 		_tsr=$(_conf_get temperature_switch_start)
 		_cm=$(_conf_get compatibility_mode)
-		_wl=$(_conf_get stop_hold_wakelock)
 		qsc_t action.stop_resume "stop=${_ps:-?}" "resume=${_pt:-?}"
 		if [ "$_ts" = "1" ]; then
 			qsc_t action.temp_stop "stop=${_tst:-?}" "resume=${_tsr:-?}"
 		fi
 		[ "$_cm" = "1" ] && qsc_t action.compatibility_on
-		[ -n "$_wl" ] && qsc_t action.wakelock "mode=$_wl"
 	else
 		qsc_t action.config_missing
 	fi

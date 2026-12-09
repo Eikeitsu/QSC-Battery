@@ -219,7 +219,6 @@ qsc_ps_load_conf() {
 				loop_interval_maintain_sec) QSC_PS_MAINTAIN="$v" ;;
 				native_daemon) QSC_PS_NATIVE="$v" ;;
 				description_enable) QSCV_description_enable="$v" ;;
-				stop_hold_wakelock) QSCV_stop_hold_wakelock="$v" ;;
 				# native_impl：安装/守护选择用；运行时策略不读
 				desc_viewer_pkgs) QSCV_desc_viewer_pkgs="$v" ;;
 			esac

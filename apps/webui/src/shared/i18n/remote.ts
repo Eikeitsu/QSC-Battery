@@ -1,7 +1,7 @@
 import { exec, hasBridge } from "@/shared/api/ksu";
 import {
   I18N_API_URLS,
-  I18N_CATALOG_URLS,
+  I18N_CATALOG_URL,
   i18nLocaleDocumentUrls,
 } from "@/shared/config/links";
 import { PATHS } from "@/shared/config/paths";
@@ -141,7 +141,7 @@ async function fetchCatalog(deadline: number): Promise<{
   catalog: I18nCatalog;
   url: string;
 }> {
-  const urls = [...I18N_API_URLS.map((base) => `${base}/catalog`), ...I18N_CATALOG_URLS];
+  const urls = [...I18N_API_URLS.map((base) => `${base}/catalog`), I18N_CATALOG_URL];
   for (const url of urls) {
     if (remainingBudget(deadline) < 200) break;
     const catalog = parseCatalog(await fetchJson(url, deadline));

@@ -2,11 +2,33 @@ import { LogLevel, isLogLevel } from "@/shared/config/enums";
 import { i18n } from "@/shared/i18n";
 
 const LEVEL_TAG = /\[(INFO|WARN|ERROR|DEBUG)\]/i;
-/** 一轮停充的起点（含温控停充 / App 停充） — 匹配模块中文日志，勿改 */
-const STOP_RE = /停止充电|按\s*App\s*停充/;
-/** 一轮停充的结束（恢复充电，或拔线/关模块时清除停充状态） — 匹配模块中文日志，勿改 */
-const RESUME_RE = /恢复充电|清除停充状态/;
+/** 模块新日志：`… qsc_event=stop_temp`；优先于中英短语 */
+const EVENT_RE = /\bqsc_event=([a-z0-9_]+)\b/i;
+/** 一轮停充起点 — 兼容无标记的旧中英日志 */
+const STOP_RE =
+  /停止充电|按\s*App\s*停充|charging stopped|stopped charging|foreground app stopped charging/i;
+/** 一轮停充结束 — 兼容无标记的旧中英日志 */
+const RESUME_RE =
+  /恢复充电|清除停充状态|charging resumed|charge-stop state|charger unplugged|keeping the charge-stop|forcing charging to resume|module (?:is )?off|模块已关闭/i;
 const TS_RE = /^(\d{4}-\d{2}-\d{2})_(\d{2}:\d{2}):\d{2}\s*/;
+
+type LogEvent =
+  | "stop"
+  | "stop_temp"
+  | "stop_app"
+  | "stop_level"
+  | "stop_failed"
+  | "resume"
+  | "resume_temp"
+  | "resume_force"
+  | "resume_failed"
+  | "unplug"
+  | "unplug_keep"
+  | "unplug_clear"
+  | "unplug_restore_failed"
+  | "module_off"
+  | "module_off_failed"
+  | string;
 
 const t = (key: string, params?: Record<string, unknown>) =>
   (params ? i18n.global.t(key, params) : i18n.global.t(key)) as string;
@@ -58,6 +80,27 @@ export function parseLogLevel(line: string): LogLevel {
   return isLogLevel(v) ? v : LogLevel.Info;
 }
 
+export function parseLogEvent(raw: string): LogEvent | null {
+  const m = EVENT_RE.exec(raw);
+  return m?.[1]?.toLowerCase() ?? null;
+}
+
+function isStopEvent(ev: LogEvent | null): boolean {
+  return !!ev && (ev === "stop" || ev.startsWith("stop_"));
+}
+
+function isCloseEvent(ev: LogEvent | null): boolean {
+  if (!ev) return false;
+  return (
+    ev === "resume" ||
+    ev.startsWith("resume_") ||
+    ev === "unplug" ||
+    ev.startsWith("unplug_") ||
+    ev === "module_off" ||
+    ev === "module_off_failed"
+  );
+}
+
 export function parseLogText(text: string): LogEntry[] {
   const raw = String(text || "").trim();
   if (emptyHints().has(raw)) return [];
@@ -75,7 +118,23 @@ export function filterLogEntries(entries: LogEntry[], level: string): LogEntry[]
 
 /** 停充/恢复边界行 */
 export function isSessionBoundaryLine(raw: string): boolean {
+  const ev = parseLogEvent(raw);
+  if (isStopEvent(ev) || isCloseEvent(ev)) return true;
   return STOP_RE.test(raw) || RESUME_RE.test(raw);
+}
+
+function isStopLine(raw: string): boolean {
+  const ev = parseLogEvent(raw);
+  if (isStopEvent(ev)) return true;
+  if (isCloseEvent(ev)) return false;
+  return STOP_RE.test(raw);
+}
+
+function isCloseLine(raw: string): boolean {
+  const ev = parseLogEvent(raw);
+  if (isCloseEvent(ev)) return true;
+  if (isStopEvent(ev)) return false;
+  return RESUME_RE.test(raw);
 }
 
 /**
@@ -126,6 +185,7 @@ function shortTitle(raw: string): string {
   return raw
     .replace(TS_RE, "")
     .replace(/\[(INFO|WARN|ERROR|DEBUG)\]\s*/i, "")
+    .replace(/\s*qsc_event=[a-z0-9_]+\s*/gi, " ")
     .trim()
     .slice(0, 72);
 }
@@ -135,8 +195,18 @@ function briefReason(raw: string): string {
 }
 
 function closeTailLabel(raw: string): string {
-  if (/模块已关闭/.test(raw)) return t("webui.log.close.disabled");
-  if (/清除停充/.test(raw)) return t("webui.log.close.unplug");
+  const ev = parseLogEvent(raw);
+  if (ev === "module_off" || /模块已关闭|module (?:is )?off/i.test(raw)) {
+    return t("webui.log.close.disabled");
+  }
+  if (
+    ev === "unplug" ||
+    ev === "unplug_clear" ||
+    ev === "unplug_keep" ||
+    /清除停充|charger unplugged|charge-stop state/i.test(raw)
+  ) {
+    return t("webui.log.close.unplug");
+  }
   return t("webui.log.close.resume");
 }
 
@@ -145,23 +215,46 @@ function bumpFlags(session: LogSession, e: LogEntry) {
   if (e.level === LogLevel.Warn) session.hasWarn = true;
 }
 
+function hasRealStop(entries: LogEntry[]): boolean {
+  return entries.some((e) => {
+    const ev = parseLogEvent(e.raw);
+    return (isStopEvent(ev) && ev !== "stop_failed") || (!ev && STOP_RE.test(e.raw));
+  });
+}
+
 function detectOutcome(
   session: Pick<LogSession, "id" | "open" | "entries">,
 ): LogSessionOutcome {
   if (session.id === "orphan") return "misc";
   if (session.open) {
     const blob = session.entries.map((e) => e.raw).join("\n");
-    if (/停充节点无效|无可用停充节点|停止充电失败/.test(blob) && !STOP_RE.test(blob)) {
-      return "failed";
-    }
+    const looksFailed =
+      session.entries.some((e) => parseLogEvent(e.raw) === "stop_failed") ||
+      /停充节点无效|无可用停充节点|停止充电失败|no valid charge-control node/i.test(blob);
+    if (looksFailed && !hasRealStop(session.entries)) return "failed";
     return "ongoing";
   }
-  const close = [...session.entries].reverse().find((e) => RESUME_RE.test(e.raw));
+  const close = [...session.entries].reverse().find((e) => isCloseLine(e.raw));
   const raw = close?.raw || "";
-  if (/模块已关闭/.test(raw)) return "disabled";
-  if (/清除停充|保留停充状态|已拔出充电器/.test(raw)) return "unplugged";
-  if (/恢复充电/.test(raw)) return "resumed";
-  if (/停止充电失败|停充节点无效|无可用停充节点/.test(raw)) return "failed";
+  const ev = parseLogEvent(raw);
+  if (ev === "module_off" || /模块已关闭|module (?:is )?off/i.test(raw))
+    return "disabled";
+  if (
+    ev === "unplug" ||
+    ev === "unplug_clear" ||
+    ev === "unplug_keep" ||
+    /清除停充|保留停充状态|已拔出充电器|charger unplugged|keeping the charge-stop/i.test(
+      raw,
+    )
+  ) {
+    return "unplugged";
+  }
+  if (
+    ev === "stop_failed" ||
+    /停止充电失败|停充节点无效|无可用停充节点|no valid charge-control node/i.test(raw)
+  ) {
+    return "failed";
+  }
   return "resumed";
 }
 
@@ -177,8 +270,8 @@ export function formatSessionTitle(
   outcome?: LogSessionOutcome,
 ): string {
   if (orphan || outcome === "misc") return t("webui.log.other");
-  const stop = entries.find((x) => STOP_RE.test(x.raw));
-  const resume = entries.find((x) => RESUME_RE.test(x.raw));
+  const stop = entries.find((x) => isStopLine(x.raw));
+  const resume = entries.find((x) => isCloseLine(x.raw));
   const stopClock = stop ? extractClock(stop.raw) : "";
   const stopBrief = stop ? briefReason(stop.raw) : t("webui.log.stop");
   const head = [stopClock, stopBrief].filter(Boolean).join(" ");
@@ -209,20 +302,58 @@ export function deriveSessionBadges(
     return badges;
   }
 
+  const events = session.entries
+    .map((e) => parseLogEvent(e.raw))
+    .filter(Boolean) as LogEvent[];
   const blob = session.entries.map((e) => e.raw).join("\n");
-  if (STOP_RE.test(blob)) badges.push(t("webui.log.badge.stopped"));
+  const hasStop =
+    events.some((ev) => isStopEvent(ev) && ev !== "stop_failed") || STOP_RE.test(blob);
+  if (hasStop) badges.push(t("webui.log.badge.stopped"));
 
-  if (/触发开关温控：停止充电/.test(blob)) badges.push(t("webui.log.badge.thermal_stop"));
-  else if (/按\s*App\s*停充/.test(blob)) badges.push(t("webui.log.badge.app_stop"));
-  else if (STOP_RE.test(blob)) badges.push(t("webui.log.badge.level_stop"));
+  if (
+    events.includes("stop_temp") ||
+    /触发(?:温度停充|开关温控)：停止充电|temperature (?:stop|control): charging stopped/i.test(
+      blob,
+    )
+  ) {
+    badges.push(t("webui.log.badge.thermal_stop"));
+  } else if (
+    events.includes("stop_app") ||
+    /按\s*App\s*停充|foreground app stopped charging/i.test(blob)
+  ) {
+    badges.push(t("webui.log.badge.app_stop"));
+  } else if (hasStop) {
+    badges.push(t("webui.log.badge.level_stop"));
+  }
 
-  if (/强制恢复充电|忽略温控\/应用停充/.test(blob))
+  if (
+    events.includes("resume_force") ||
+    /强制恢复充电|忽略温(?:度停充|控)\/应用停充|forcing charging to resume/i.test(blob)
+  ) {
     badges.push(t("webui.log.badge.force_resume"));
-  else if (/清除停充状态/.test(blob)) badges.push(t("webui.log.badge.unplug_clear"));
-  else if (/模块已关闭/.test(blob)) badges.push(t("webui.log.badge.module_off"));
-  else if (/触发开关温控：恢复充电/.test(blob))
+  } else if (
+    events.includes("unplug_clear") ||
+    /清除停充状态|charge-stop state cleared|nodes restored/i.test(blob)
+  ) {
+    badges.push(t("webui.log.badge.unplug_clear"));
+  } else if (
+    events.includes("module_off") ||
+    /模块已关闭|module (?:is )?off/i.test(blob)
+  ) {
+    badges.push(t("webui.log.badge.module_off"));
+  } else if (
+    events.includes("resume_temp") ||
+    /触发(?:温度停充|开关温控)：恢复充电|temperature (?:stop|control): charging resumed/i.test(
+      blob,
+    )
+  ) {
     badges.push(t("webui.log.badge.thermal_resume"));
-  else if (/保留停充状态/.test(blob)) badges.push(t("webui.log.badge.unplug_keep"));
+  } else if (
+    events.includes("unplug_keep") ||
+    /保留停充状态|keeping the charge-stop/i.test(blob)
+  ) {
+    badges.push(t("webui.log.badge.unplug_keep"));
+  }
 
   if (session.hasError) badges.push(t("webui.log.badge_error"));
   else if (session.hasWarn) badges.push(t("webui.log.badge_warn"));
@@ -253,7 +384,7 @@ export function groupLogSessions(entries: LogEntry[]): LogSession[] {
   };
 
   for (const e of entries) {
-    if (STOP_RE.test(e.raw)) {
+    if (isStopLine(e.raw)) {
       pushCurrent();
       current = {
         id: `s${sessions.length}-${e.raw.length}`,
@@ -268,7 +399,7 @@ export function groupLogSessions(entries: LogEntry[]): LogSession[] {
       bumpFlags(current, e);
       continue;
     }
-    if (RESUME_RE.test(e.raw) && current) {
+    if (isCloseLine(e.raw) && current) {
       current.entries.push(e);
       bumpFlags(current, e);
       current.open = false;

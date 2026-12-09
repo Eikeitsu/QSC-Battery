@@ -10,7 +10,6 @@ export type ConfigKey =
   | "power_reset"
   | "unplug_restore"
   | "compatibility_mode"
-  | "stop_hold_wakelock"
   | "notify_charge_event"
   | "notify_charge_kinds"
   | "notify_power_status"

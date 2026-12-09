@@ -368,11 +368,11 @@ qsc_refresh_module_description() {
 			qsc_write_module_description "$(qsc_t status.title.game_limit)" "$inner" \
 				"$(qsc_t status.outer.game_limit)"
 			;;
-		一限温控)
+		一档限流)
 			qsc_write_module_description "$(qsc_t status.title.temp_limit_1)" "$inner" \
 				"$(qsc_t status.outer.temp_limit_1)"
 			;;
-		二限温控)
+		二档限流)
 			qsc_write_module_description "$(qsc_t status.title.temp_limit_2)" "$inner" \
 				"$(qsc_t status.outer.temp_limit_2)"
 			;;

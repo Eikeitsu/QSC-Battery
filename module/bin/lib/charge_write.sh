@@ -174,92 +174,7 @@ qsc_reaffirm_active_stop() {
 	return 0
 }
 
-# 停充且仍插电时可选持有内核 wakelock，避免深睡后节点被改回 → 回充亮屏死循环（魅族等）
-QSC_WAKELOCK_NAME="qsc_stop_chg"
-
-# 解析 stop_hold_wakelock：优先 QSCV_*（qsc_conf_scan），缺省 auto
-qsc_stop_wakelock_mode() {
-	local mode="${QSCV_stop_hold_wakelock:-}" f
-	if [ -z "$mode" ]; then
-		for f in "${POWER_CONF:-}" "$CONF"; do
-			[ -n "$f" ] && [ -f "$f" ] || continue
-			mode="$(sed -n 's/^stop_hold_wakelock=//p' "$f" 2>/dev/null | head -n1 | tr -d ' \r\n')"
-			[ -n "$mode" ] && break
-		done
-	fi
-	echo "${mode:-auto}"
-}
-
-qsc_stop_wakelock_wanted() {
-	local mode brand manufacturer _as
-	mode="$(qsc_stop_wakelock_mode)"
-	case "$mode" in
-		1|on|true) return 0 ;;
-		0|off|false) return 1 ;;
-		auto|*)
-			brand="$(getprop ro.product.brand 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-			manufacturer="$(getprop ro.product.manufacturer 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-			case "$brand-$manufacturer" in
-				*meizu*|*flyme*) return 0 ;;
-			esac
-			# xm_power 主路径：靠投票+维持重申即可，不因本机仍有 handle_state 就挡 Doze
-			if type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; then
-				return 1
-			fi
-			# 仅当实际停充落到 handle_state / stop_handle_charge 时才自动持锁
-			# （深睡易被 OEM 改回；xm_power 优先成功时不会进这里）
-			if [ -f "$DATADIR/active_switch" ]; then
-				_as="$(cat "$DATADIR/active_switch" 2>/dev/null)"
-				case "$_as" in
-					*handle_state*|*stop_handle_charge*) return 0 ;;
-				esac
-			fi
-			return 1
-			;;
-	esac
-}
-
-qsc_stop_wakelock_acquire() {
-	local mode
-	[ -f /sys/power/wake_lock ] || return 1
-	qsc_stop_wakelock_wanted || return 1
-	# auto：仅息屏/夜间持锁（深睡回充风险在息屏）；亮屏释放，避免日用一直挡 Doze。
-	# 强制开(1)仍持续持锁。探测失败当作亮屏（少持锁）；宁可不挡 Doze，靠 maintain 重申。
-	mode="$(qsc_stop_wakelock_mode)"
-	case "$mode" in
-		1|on|true) ;;
-		auto|*)
-			type qsc_ps_now >/dev/null 2>&1 && qsc_ps_now
-			if type qsc_ps_wakelock_screen_wants_hold >/dev/null 2>&1; then
-				if ! qsc_ps_wakelock_screen_wants_hold; then
-					qsc_stop_wakelock_release
-					return 1
-				fi
-			fi
-			;;
-	esac
-	if [ ! -f "$DATADIR/wakelock_held" ]; then
-		echo "$QSC_WAKELOCK_NAME" > /sys/power/wake_lock 2>/dev/null || return 1
-		touch "$DATADIR/wakelock_held" 2>/dev/null
-		qsc_log_once wl_on debug "停充持锁：已阻止深睡回充（$QSC_WAKELOCK_NAME）"
-	fi
-	return 0
-}
-
-qsc_stop_wakelock_release() {
-	[ -f /sys/power/wake_unlock ] || {
-		rm -f "$DATADIR/wakelock_held" 2>/dev/null
-		return 0
-	}
-	if [ -f "$DATADIR/wakelock_held" ]; then
-		echo "$QSC_WAKELOCK_NAME" > /sys/power/wake_unlock 2>/dev/null
-		rm -f "$DATADIR/wakelock_held" 2>/dev/null
-		qsc_log_once_clear wl_on
-	fi
-	return 0
-}
-
-# 本机是否走 MCA（需周期性重申 handle_state；持锁不能代替重申）
+# 本机是否走 MCA（需周期性重申 handle_state）
 qsc_device_is_mca() {
 	[ "$(qsc_profile_get mca 2>/dev/null)" = "1" ] && return 0
 	[ -f /sys/devices/platform/soc/soc:mca_business_charger/handle_state ] && return 0
@@ -279,22 +194,15 @@ qsc_device_is_mca() {
 qsc_maintain_stop_while_plugged() {
 	local online _ts _now _cur _st _age _grace _node_hold _as_entry _as_route _as_val _keep_full
 	local _stable _last_rf _rf_gap _rf_min _fake_last _is_mca
-	[ -f "$DATADIR/power_switch" ] || {
-		qsc_stop_wakelock_release
-		return 1
-	}
+	[ -f "$DATADIR/power_switch" ] || return 1
 	# 停充后 dumpsys 可能短暂无 powered:true；统一走 qsc_ps_plugged（已含 online 扫）
 	if [ -z "$battery_powered" ] && type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged; then
 		battery_powered="powered: true"
 		qsc_dbg "maintain：qsc_ps_plugged 兜底仍插电"
 	fi
-	[ -n "$battery_powered" ] || {
-		qsc_dbg "maintain：判定已不插电，释放持锁"
-		qsc_stop_wakelock_release
-		return 1
-	}
+	[ -n "$battery_powered" ] || return 1
 
-	# handle_state 路径才按「MCA 勤重申」；xm_power 主路径按非 handle 拉长间隔（少写、少持锁）
+	# handle_state 路径才按「MCA 勤重申」；xm_power 主路径按非 handle 拉长间隔（少写）
 	_is_mca=0
 	if type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; then
 		_is_mca=0
@@ -392,11 +300,6 @@ qsc_maintain_stop_while_plugged() {
 			qsc_dbg "maintain：停充态正常 age=${_age}s cur=${_cur:-?} status=${_st:-?} node=${_as_route:-?}=${_as_val:-?}"
 			_stable=1
 		fi
-	fi
-
-	# 按场景决定持锁或释放（auto 亮屏会释放）
-	if ! qsc_stop_wakelock_acquire; then
-		:
 	fi
 
 	# 停充已稳：节流写节点。非 MCA 约 180s+；MCA 跟 maintain 间隔（夜间约 90s），

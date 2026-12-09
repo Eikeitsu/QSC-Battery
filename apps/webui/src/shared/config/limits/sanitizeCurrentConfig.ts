@@ -40,7 +40,7 @@ export function sanitizeCurrentConfig(
   mark(cur2 !== Number(input.constant_current_max));
   mark(appCur !== Number(input.app_current_max));
 
-  // 层级：二限 ≤ 游戏 ≤ 一限 ≤ 默认上限
+  // 层级：二档限流 ≤ 游戏 ≤ 一档限流 ≤ 默认上限
   if (cur1 > defMax) {
     cur1 = defMax;
     mark(true);

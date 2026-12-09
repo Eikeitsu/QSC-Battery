@@ -35,12 +35,6 @@ function applyLowBattSuggested() {
   void store.saveSettings();
 }
 
-const holdOptions = computed(() => [
-  { name: t("webui.config.stop.off"), value: "0" },
-  { name: t("webui.common.auto"), value: "auto" },
-  { name: t("webui.config.stop.on"), value: "1" },
-]);
-
 const notifyOn = computed(() => store.settings.notify_charge_event === "1");
 
 const kindSet = computed(() => {
@@ -52,11 +46,6 @@ const kindSet = computed(() => {
       .filter(Boolean),
   );
 });
-
-async function onHoldChange(v: string) {
-  store.settings.stop_hold_wakelock = v;
-  await store.saveSettings();
-}
 
 async function toggleKind(kind: "stop" | "resume" | "fail", on: boolean) {
   const next = new Set(kindSet.value);
@@ -78,27 +67,6 @@ async function toggleKind(kind: "stop" | "resume" | "fail", on: boolean) {
     :hint="t('webui.config.stop.hint')"
   />
   <ThemedCard>
-    <van-cell
-      :title="t('webui.config.stop.hold')"
-      :label="t('webui.config.stop.hold_label')"
-    >
-      <template #value>
-        <van-radio-group
-          :model-value="store.settings.stop_hold_wakelock"
-          direction="horizontal"
-          @update:model-value="onHoldChange"
-        >
-          <van-radio
-            v-for="opt in holdOptions"
-            :key="opt.value"
-            :name="opt.value"
-            icon-size="16px"
-          >
-            {{ opt.name }}
-          </van-radio>
-        </van-radio-group>
-      </template>
-    </van-cell>
     <SwitchCell
       :title="t('webui.config.stop.power_reset')"
       :label="t('webui.config.stop.power_reset_label')"

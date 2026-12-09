@@ -27,7 +27,6 @@ qsc_hot_restore_charge_nodes() {
 				"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
 				"$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 			type qsc_clear_active_switch >/dev/null 2>&1 && qsc_clear_active_switch
-			type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
 			type qsc_log >/dev/null 2>&1 &&
 				qsc_log info "热更新：已还原充电节点并清除停充标记 [$start_node <- $start_val]"
 			return 0
@@ -82,7 +81,6 @@ qsc_hot_boot_charge_heal() {
 				"$DATADIR/battery_switch" "$DATADIR/app_stop_flag" \
 				"$DATADIR/resume_fail_hint" "$DATADIR/.qscd_maintain_stable" 2>/dev/null
 			type qsc_clear_active_switch >/dev/null 2>&1 && qsc_clear_active_switch
-			type qsc_stop_wakelock_release >/dev/null 2>&1 && qsc_stop_wakelock_release
 			type qsc_log >/dev/null 2>&1 &&
 				qsc_log info "热更新启动自愈：已还原停充节点 [$start_node <- $start_val]"
 		else

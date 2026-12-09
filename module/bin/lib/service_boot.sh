@@ -467,7 +467,7 @@ qsc_ps_stat_read_ma() {
 # diagnostic_on：按心跳写出 service_power_stats + 一条 INFO（证明省电路径是否在工作）
 qsc_ps_power_stats_flush() {
 	local now="$1"
-	local elapsed avg_sleep cap_now cap_delta pct_h ma ma_avg wl=0 plugged=0
+	local elapsed avg_sleep cap_now cap_delta pct_h ma ma_avg plugged=0
 	local loops skips full wakes sleep_sum sleep_n desc_w desc_sk viewers
 	local wait_mode mins msg _pct10 _whole _frac
 
@@ -498,7 +498,6 @@ qsc_ps_power_stats_flush() {
 	if type qsc_ps_plugged >/dev/null 2>&1 && qsc_ps_plugged; then
 		plugged=1
 	fi
-	[ -f "$DATADIR/wakelock_held" ] && wl=1
 
 	cap_now="$(qsc_ps_stat_read_cap)"
 	ma="$(qsc_ps_stat_read_ma)"
@@ -560,7 +559,7 @@ qsc_ps_power_stats_flush() {
 			"$sleep_sum" "$sleep_n" "$avg_sleep"
 		printf 'desc_writes=%s\ndesc_idle_skips=%s\nviewer_hits=%s\n' \
 			"$desc_w" "$desc_sk" "$viewers"
-		printf 'wakelock_held=%s\nplugged=%s\n' "$wl" "$plugged"
+		printf 'plugged=%s\n' "$plugged"
 		printf 'cap_start=%s\ncap_now=%s\ncap_delta=%s\npct_per_hour=%s\n' \
 			"${QSC_PS_STAT_CAP_START:-}" "${cap_now:-}" "${cap_delta:-}" "${pct_h:-}"
 		printf 'ma_avg=%s\nma_now=%s\n' "${ma_avg:-}" "${ma:-}"
@@ -579,7 +578,7 @@ qsc_ps_power_stats_flush() {
 	esac
 	[ -n "$ma_avg" ] && msg="${msg} ≈${ma_avg}mA"
 	msg="${msg} park_wakes=${QSC_PS_PARK_WAKES:-0} park_sec=${QSC_PS_LAST_PARK_SEC:-0} hb_w=${QSC_PS_HB_WRITES:-0}"
-	msg="${msg} wake=${QSC_PS_LAST_WAKE_REASON:-?} mode=${wait_mode} wl=${wl}"
+	msg="${msg} wake=${QSC_PS_LAST_WAKE_REASON:-?} mode=${wait_mode}"
 	qsc_log info "$msg"
 }
 

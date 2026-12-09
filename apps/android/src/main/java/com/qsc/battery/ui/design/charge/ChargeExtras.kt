@@ -348,11 +348,6 @@ object ChargePresets {
         ChargeChip("auto", "android.preset.bypass.auto"),
         ChargeChip("oplus", "android.preset.bypass.oplus"),
     )
-    val wakeLock = listOf(
-        ChargeChip("0", "android.preset.wake.off"),
-        ChargeChip("auto", "android.preset.wake.auto"),
-        ChargeChip("1", "android.preset.wake.on"),
-    )
     val trickleMode = listOf(
         ChargeChip("auto", "android.preset.trickle.auto"),
         ChargeChip("current", "android.preset.trickle.current"),

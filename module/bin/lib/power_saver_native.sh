@@ -247,7 +247,7 @@ qsc_ps_native_wait() {
 					_resume_args="$_resume_args --resume-temp $QSC_PS_RESUME_TEMP"
 				fi
 			fi
-			# 巡检拉长后，亮灭屏边沿要及时补上息屏持锁；它不会强制满轮（见 qscd screen_only）
+			# 巡检拉长后，亮灭屏边沿要及时通知 qscd；它不会强制满轮（见 qscd screen_only）
 			if qsc_native_has maintain-resume && qsc_native_has wake-file && [ -d /data/system ]; then
 				case " $wake_args " in
 					*qsc_xp_screen*) ;;

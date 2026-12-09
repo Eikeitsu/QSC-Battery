@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://huacnlee.github.io/autocorrect/schema.json
+# 只启用「中英文 / 数字之间加空格」相关规则。
+# 不改标点全半角、不改英文大小写与拼写，避免把中文语境里的 `:` 之类符号也改掉。
+rules:
+  space-word: 1
+  space-punctuation: 1
+  space-bracket: 1
+  space-backticks: 1
+  space-dash: 1
+  space-dollar: 0
+  no-space-fullwidth: 1
+  no-space-fullwidth-quote: 1
+  fullwidth: 0
+  halfwidth-word: 0
+  halfwidth-punctuation: 0
+  spellcheck: 0
+context:
+  # 代码块（命令、示例、注释）内容保持原样
+  codeblock: 0

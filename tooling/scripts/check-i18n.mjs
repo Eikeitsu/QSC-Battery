@@ -134,6 +134,9 @@ if (zh && en) {
   for (const key of Object.keys(zh)) {
     if (!Object.hasOwn(en, key)) fail(`en-US is missing zh-CN key: ${key}`);
   }
+  for (const key of Object.keys(en)) {
+    if (!Object.hasOwn(zh, key)) fail(`zh-CN is missing en-US key: ${key}`);
+  }
 }
 
 // Fragment dirs (when present) must match flat locale files.

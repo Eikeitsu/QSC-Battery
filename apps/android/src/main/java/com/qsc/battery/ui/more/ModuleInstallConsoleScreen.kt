@@ -137,11 +137,16 @@ fun ModuleInstallConsoleScreen(
                     if (r.err.isNotBlank()) r.err.lineSequence().forEach { log("! $it") }
                     log("# exit=${r.code}")
                     val out = (r.out + "\n" + r.err)
-                    val customizeStarted = out.contains("充电控制 (QSC-Battery)")
+                    // 中英安装文案都认；品牌行稳定含 QSC-Battery
+                    val customizeStarted =
+                        out.contains("QSC-Battery") &&
+                            (out.contains("充电控制") || out.contains("Charge control"))
                     val ok = r.ok ||
                         Regex("\\bSuccess\\b", RegexOption.IGNORE_CASE).containsMatchIn(out) ||
                         out.contains("强制完整重装完成") ||
-                        out.contains("热更新将重启充电控制服务")
+                        out.contains("Complete reinstall finished") ||
+                        out.contains("热更新将重启充电控制服务") ||
+                        out.contains("hot update will restart", ignoreCase = true)
                     if (ok) {
                         installed = true
                         log("# ok: installer accepted module")

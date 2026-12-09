@@ -10,7 +10,11 @@
   ],
   "*.vue": ["stylelint --fix --allow-empty-input"],
   "*.{json,html,yml,yaml}": ["prettier --write --ignore-unknown"],
-  "*.md": ["prettier --write --ignore-unknown", "markdownlint-cli2 --fix"],
+  "*.md": [
+    "node tooling/scripts/lint-cjk.mjs --fix",
+    "prettier --write --ignore-unknown",
+    "markdownlint-cli2 --fix"
+  ],
   "*.py": ["node tooling/scripts/lint-py.mjs --fix"],
   "*.{c,cc,cpp,h,hpp}": ["node tooling/scripts/lint-clang.mjs --fix"],
   "*.rs": ["node tooling/scripts/lint-rust.mjs --fix"],

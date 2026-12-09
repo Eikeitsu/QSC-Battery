@@ -41,23 +41,16 @@ export const I18N_API_URLS = [
   "https://qsc-api.xuxiaomo.workers.dev/v1/i18n",
 ] as const;
 
-/** 静态语言包回退：Pages → raw → jsDelivr。 */
-export const I18N_CATALOG_URLS = [
-  "https://eikeitsu.github.io/QSC-Battery/i18n/catalog.json",
-  "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/i18n/catalog.json",
-  "https://cdn.jsdelivr.net/gh/Eikeitsu/QSC-Battery@main/docs/public/i18n/catalog.json",
-] as const;
+/** 静态语言包回退：GitHub Pages。 */
+export const I18N_CATALOG_URL =
+  "https://eikeitsu.github.io/QSC-Battery/i18n/catalog.json";
 
-const I18N_DOCUMENT_BASE_URLS = [
-  "https://eikeitsu.github.io/QSC-Battery/i18n",
-  "https://raw.githubusercontent.com/Eikeitsu/QSC-Battery/main/docs/public/i18n",
-  "https://cdn.jsdelivr.net/gh/Eikeitsu/QSC-Battery@main/docs/public/i18n",
-] as const;
+const I18N_DOCUMENT_BASE_URL = "https://eikeitsu.github.io/QSC-Battery/i18n";
 
 export function i18nLocaleDocumentUrls(file: string): string[] {
   const safeFile = /^[A-Za-z0-9._-]+\.json$/.test(file) ? file : "";
   if (!safeFile) return [];
-  return I18N_DOCUMENT_BASE_URLS.map((base) => `${base}/${safeFile}`);
+  return [`${I18N_DOCUMENT_BASE_URL}/${safeFile}`];
 }
 
 export const ABOUT_NAV_LINKS = [

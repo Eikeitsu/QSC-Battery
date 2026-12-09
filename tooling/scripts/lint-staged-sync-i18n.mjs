@@ -12,7 +12,4 @@ const opts = { cwd: root, stdio: "inherit" };
 
 execSync("node tooling/scripts/sync-i18n-public.mjs", opts);
 execSync("node tooling/scripts/check-i18n.mjs", opts);
-execSync(
-  "git add i18n/catalog.json i18n/locales docs/public/i18n module/i18n apps/android/src/main/assets/i18n",
-  opts,
-);
+execSync("git add i18n/catalog.json", opts);

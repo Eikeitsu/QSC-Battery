@@ -134,7 +134,7 @@ qsc_ps_park_session_end() {
 		[ "$((wakes * 3600))" -le "$((8 * elapsed))" ] 2>/dev/null; then
 		verdict="接近少唤醒待机"
 	elif [ "$avg_sleep" -ge 180 ] 2>/dev/null; then
-		verdict="中等（可再查 qscd/持锁）"
+		verdict="中等（可再查 qscd）"
 	else
 		verdict="唤醒偏勤"
 	fi
@@ -192,7 +192,7 @@ qsc_ps_policy_edge_log() {
 		if [ "$cur" = "maintain" ] && [ "$prev" != "maintain" ]; then
 			_mr="节点重申"
 			if type qsc_stop_route_is_xm_power >/dev/null 2>&1 && qsc_stop_route_is_xm_power; then
-				_mr="xm_power 投票重申（Rust maintain-stable lean，少持锁）"
+				_mr="xm_power 投票重申（Rust maintain-stable lean）"
 			elif type qsc_device_is_mca >/dev/null 2>&1 && qsc_device_is_mca; then
 				_mr="MCA handle_state 重申（Rust maintain-stable lean）"
 			fi

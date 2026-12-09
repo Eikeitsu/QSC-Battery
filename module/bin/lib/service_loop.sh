@@ -202,10 +202,7 @@ qsc_service_unplug_housekeep() {
 	qsc_ps_now
 	_now="$QSC_PS_NOW"
 	qsc_service_heartbeat
-	# 未插电绝不持停充锁（挡 Doze）；残留标记一并清掉
 	if type qsc_ps_plugged >/dev/null 2>&1 && ! qsc_ps_plugged; then
-		type qsc_stop_wakelock_release >/dev/null 2>&1 &&
-			qsc_stop_wakelock_release
 		# lean 路径可能跳过 qsc_switch：在此补记拔线边沿，避免 charge_events 漏 UNPLUG
 		if [ -f "$DATADIR/power_on" ] || [ -f "$DATADIR/.plug_seen" ]; then
 			type qsc_note_unplug_edge >/dev/null 2>&1 &&
