@@ -16,6 +16,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 data class I18nMessages(
@@ -52,6 +53,7 @@ class LocaleRepository(
         .readTimeout(10, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.SECONDS)
         .build()
+    private val assetCache = ConcurrentHashMap<String, Map<String, String>>()
     private val fallbackMessages = loadAsset(DEFAULT_LOCALE)
     private val initialSelection = preferences.getString(PREFERENCE_LOCALE, null)
         ?.takeIf(::isValidSelection)
@@ -62,32 +64,35 @@ class LocaleRepository(
     private val _messages = MutableStateFlow(messagesFor(initialLocale))
     val messages: StateFlow<I18nMessages> = _messages.asStateFlow()
 
-    suspend fun refresh(fetchRemote: Boolean = true) {
+    suspend fun refresh(fetchRemote: Boolean = true) = withContext(Dispatchers.IO) {
         val selected = resolveSelection()
         val locale = resolveLocale(selected)
         _selection.value = selected
-        _messages.value = messagesFor(locale, loadModulePack(locale))
+        val next = messagesFor(locale, loadModulePack(locale))
+        if (_messages.value != next) _messages.value = next
         if (fetchRemote && shouldSoftRefresh(locale)) refreshRemote(locale)
     }
 
-    suspend fun refreshLanguagePack(): Boolean {
+    suspend fun refreshLanguagePack(): Boolean = withContext(Dispatchers.IO) {
         val selected = resolveSelection()
         val locale = resolveLocale(selected)
         _selection.value = selected
-        _messages.value = messagesFor(locale, loadModulePack(locale))
-        return refreshRemote(locale)
+        val next = messagesFor(locale, loadModulePack(locale))
+        if (_messages.value != next) _messages.value = next
+        refreshRemote(locale)
     }
 
-    suspend fun setLocale(selection: String): Boolean {
+    suspend fun setLocale(selection: String): Boolean = withContext(Dispatchers.IO) {
         require(isValidSelection(selection)) { "Unsupported locale selection" }
         preferences.edit().putString(PREFERENCE_LOCALE, selection).apply()
         _selection.value = selection
         val locale = resolveLocale(selection)
-        _messages.value = messagesFor(locale)
+        val next = messagesFor(locale)
+        if (_messages.value != next) _messages.value = next
         val moduleWritten = writeModuleSelection(selection)
         // 切换语言时强制拉一次该语言包，避免 24h 节流挡住新 locale
         refreshRemote(locale)
-        return moduleWritten
+        moduleWritten
     }
 
     private suspend fun resolveSelection(): String {
@@ -186,11 +191,13 @@ class LocaleRepository(
         return RemotePack(canonical, parsed)
     }
 
-    private fun loadAsset(locale: String): Map<String, String> = runCatching {
-        appContext.assets.open("i18n/$locale.json")
-            .bufferedReader()
-            .use { parseMessages(JSONObject(it.readText())) ?: emptyMap() }
-    }.getOrDefault(emptyMap())
+    private fun loadAsset(locale: String): Map<String, String> = assetCache.getOrPut(locale) {
+        runCatching {
+            appContext.assets.open("i18n/$locale.json")
+                .bufferedReader()
+                .use { parseMessages(JSONObject(it.readText())) ?: emptyMap() }
+        }.getOrDefault(emptyMap())
+    }
 
     private fun loadFile(file: File): Map<String, String>? {
         if (!file.isFile || file.length() !in 1..MAX_PACK_BYTES) return null

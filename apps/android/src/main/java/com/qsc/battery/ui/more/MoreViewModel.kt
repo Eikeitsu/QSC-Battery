@@ -43,12 +43,12 @@ class MoreViewModel(
     fun refreshMeta() {
         viewModelScope.launch {
             val st = container.statusRepository.load()
-            val snap = checker.snapshot(st.modulePresent, container.root)
             val xp = XpRuntime.probe(
                 container.appContext,
                 container.root,
                 container.localeRepository.messages.value,
             )
+            val snap = checker.snapshot(st.modulePresent, container.root, xpOverride = xp)
             val debugOn = container.root.exists(ModulePaths.DEBUG_ON)
             val consent = container.deviceReportRepository.isConsented()
             val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
@@ -79,17 +79,15 @@ class MoreViewModel(
                     preferredPath = preferred,
                 )
             }
-        }
-        // 推荐节点单独后台拉取，不阻塞主状态刷新；未同意上报或已有 preferred 时不查询
-        viewModelScope.launch {
-            val consent = container.deviceReportRepository.isConsented()
-            val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
-            val rec = if (consent && preferred.isBlank()) {
-                container.deviceReportRepository.fetchRecommendedPreset()
+            // 推荐节点单独后台拉取，不阻塞主状态刷新；复用上面已读出的 consent/preferred
+            if (consent && preferred.isBlank()) {
+                launch {
+                    val rec = container.deviceReportRepository.fetchRecommendedPreset()
+                    _ui.update { it.copy(recommended = rec) }
+                }
             } else {
-                null
+                _ui.update { it.copy(recommended = null) }
             }
-            _ui.update { it.copy(recommended = rec) }
         }
     }
 
