@@ -268,8 +268,7 @@ class LocaleRepository(
         ENGLISH_LOCALE
     }
 
-    private fun moduleScopeRaw(messages: Map<String, String>): String =
-        JSONObject(messages.filterKeys { MODULE_KEY_HEADS.contains(it.substringBefore('.')) }).toString(2)
+    private fun moduleScopeRaw(messages: Map<String, String>): String = JSONObject(messages.filterKeys { MODULE_KEY_HEADS.contains(it.substringBefore('.')) }).toString(2)
 
     private fun isSafeStaticFile(file: String): Boolean {
         val parts = file.replace('\\', '/').split('/')
@@ -297,6 +296,7 @@ class LocaleRepository(
         private const val MAX_KEY_LENGTH = 160
         private const val MAX_MESSAGE_LENGTH = 8_192
         private val STATIC_FILE = Regex("""[A-Za-z0-9._/-]+\.json""")
+
         // 与 i18n/scopes.json 的 module 范围（shared + module）一致；check-i18n 会校验此处
         private val MODULE_KEY_HEADS = setOf(
             "app",
