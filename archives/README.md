@@ -4,7 +4,7 @@
 
 `archives/webroot-vanilla-202607/` — Vue 3 之前的原生 HTML/CSS/JS 快照，**不参与**构建。
 
-[现行 WebUI](../apps/webui/) · [文档 · WebUI](https://eikeitsu.github.io/QSC-Battery/guide/webui.html)
+[现行 WebUI](../apps/webui/) · [文档 · WebUI](https://eikeitsu.github.io/QSC-Battery/interfaces/webui.html)
 
 <br />
 

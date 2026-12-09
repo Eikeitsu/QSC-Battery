@@ -5,11 +5,11 @@
 
 ## 日志写哪里
 
-| 文件                       | 用途                                                       |
-| -------------------------- | ---------------------------------------------------------- |
-| 仓库根目录 `changelog.md`  | **唯一手写源**。开发中把条目写在 `## Unreleased` 下        |
-| `docs/guide/changelog.md`  | 文档站「更新日志」页（发版工作流同步；开发预览可手动复制） |
-| `docs/public/changelog.md` | Pages / `updateJson` 指向的 changelog（同上）              |
+| 文件                          | 用途                                                       |
+| ----------------------------- | ---------------------------------------------------------- |
+| 仓库根目录 `changelog.md`     | **唯一手写源**。开发中把条目写在 `## Unreleased` 下        |
+| `docs/reference/changelog.md` | 文档站「更新日志」页（发版工作流同步；开发预览可手动复制） |
+| `docs/public/changelog.md`    | Pages / `updateJson` 指向的 changelog（同上）              |
 
 ### Unreleased 写法
 
@@ -82,7 +82,7 @@ Actions → **Release Module**（或推送 `v*` tag）：
 python3 tooling/scripts/promote-changelog.py 2026.07.25 changelog.md
 
 python3 tooling/scripts/promote-changelog.py --export-docs changelog.md \
-  docs/guide/changelog.md docs/public/changelog.md
+  docs/reference/changelog.md docs/public/changelog.md
 ```
 
 ## AI / 协作者检查清单

@@ -4,7 +4,7 @@
 
 Vue 3 模块管理器内页。构建产物同步到 `module/webroot/`。
 
-[用户文档](https://eikeitsu.github.io/QSC-Battery/guide/webui.html) · [主仓库](../../README.md)
+[用户文档](https://eikeitsu.github.io/QSC-Battery/interfaces/webui.html) · [主仓库](../../README.md)
 
 <br />
 

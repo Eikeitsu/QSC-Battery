@@ -65,8 +65,8 @@
 ## 下一步
 
 - [安装与升级](/guide/install) — 选包与刷入步骤
-- [WebUI 使用说明](/guide/webui) — 在管理器中直接配置
-- [伴侣 APP](/guide/app) — 独立应用界面、主题与快捷磁贴
+- [WebUI 使用说明](/interfaces/webui) — 在管理器中直接配置
+- [伴侣 APP](/interfaces/app) — 独立应用界面、主题与快捷磁贴
 - [适配机型说明](/guide/devices) — 查看参考机型与自测方法
 
 ---

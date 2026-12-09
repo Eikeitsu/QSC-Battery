@@ -6,7 +6,7 @@ Tiles **never run in the background** — they only check status when visible in
 
 ## How to Add Tiles
 
-1. Install the [Companion App](/en/guide/app) and grant Root permission.
+1. Install the [Companion App](/en/interfaces/app) and grant Root permission.
 2. Swipe down to open Quick Settings and tap the **Edit (pencil)** icon.
 3. Find **Charge Control** or **Stop when full** in the available tiles list and drag them into your active panel.
 
@@ -81,4 +81,4 @@ fi
 /data/adb/qsc/bin/qsc toggle
 ```
 
-For more commands and config keys, see [CLI](/en/guide/cli) and [Configuration](/en/guide/config).
+For more commands and config keys, see [CLI](/en/interfaces/cli) and [Configuration](/en/reference/config).

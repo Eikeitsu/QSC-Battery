@@ -375,8 +375,8 @@ const logPage = read(join(root, "apps/webui/src/pages/log/LogPage.vue"));
 const morePage = read(join(root, "apps/webui/src/pages/more/MorePage.vue"));
 const homeTips = read(join(root, "apps/webui/src/pages/home/ui/HomeTips.vue"));
 const installGuide = read(join(root, "docs/guide/install.md"));
-const webuiGuide = read(join(root, "docs/guide/webui.md"));
-const configGuide = read(join(root, "docs/guide/config.md"));
+const webuiGuide = read(join(root, "docs/interfaces/webui.md"));
+const configGuide = read(join(root, "docs/reference/config.md"));
 const keysBlock = defaults.match(/CONFIG_KEYS:[\s\S]*?\n\] as const;/)?.[0] || "";
 const configKeys = [...keysBlock.matchAll(/^\s+"([^"]+)",$/gm)].map((match) => match[1]);
 // 键已拆到 config.conf / power.conf / notify.conf；任一模版有默认值，或 customize 迁移提到即可

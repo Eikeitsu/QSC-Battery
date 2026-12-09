@@ -13,4 +13,4 @@
 
 ---
 
-Earlier release notes are available in the [Chinese changelog](/guide/changelog) and [GitHub Releases](https://github.com/Eikeitsu/QSC-Battery/releases).
+Earlier release notes are available in the [Chinese changelog](/reference/changelog) and [GitHub Releases](https://github.com/Eikeitsu/QSC-Battery/releases).

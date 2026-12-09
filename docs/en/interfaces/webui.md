@@ -18,7 +18,7 @@ WebUI is the built-in visual interface that opens directly inside your module ma
 2. After rebooting, open a WebUI-capable manager (KernelSU, SukiSU, APatch, MMRL, WebUI-X, etc.), find **Charge Control**, and tap **WebUI / Open**.
 
 ::: warning Note
-WebUI requires the Root shell bridge provided by a module manager and cannot work in a regular mobile browser. If your manager does not support WebUI, use the [Companion App](/en/guide/app) instead.
+WebUI requires the Root shell bridge provided by a module manager and cannot work in a regular mobile browser. If your manager does not support WebUI, use the [Companion App](/en/interfaces/app) instead.
 :::
 
 ## Four Tabs
@@ -59,4 +59,4 @@ All daily settings live here and generally take effect **immediately** after sav
 
 ## Using WebUI Together with the Companion App
 
-WebUI and the [Companion App](/en/guide/app) read and write the exact same module config files. You can use either one or both — whichever saves last takes effect immediately.
+WebUI and the [Companion App](/en/interfaces/app) read and write the exact same module config files. You can use either one or both — whichever saves last takes effect immediately.

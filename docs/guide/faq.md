@@ -1,6 +1,6 @@
 # 常见问题
 
-这里整理了日常使用中最常遇到的问题。修改设置推荐直接用 WebUI「策略」或伴侣 APP，详细配置项说明见 [配置说明](/guide/config)。
+这里整理了日常使用中最常遇到的问题。修改设置推荐直接用 WebUI「策略」或伴侣 APP，详细配置项说明见 [配置说明](/reference/config)。
 
 ## 安装与更新
 
@@ -26,7 +26,7 @@ WebUI 需要模块管理器提供运行环境（如 KernelSU / SukiSU / APatch /
 如果管理器不支持 WebUI，或安装时忘了勾选 WebUI，可以：
 
 - 重新刷一遍同版本 `-full.zip` 并选择默认安装；或者
-- 直接使用 [伴侣 APP](/guide/app) 管理，功能完全一致。
+- 直接使用 [伴侣 APP](/interfaces/app) 管理，功能完全一致。
 
 ### 策略页里看不到「充电调速 / 电流控制」？
 
@@ -118,4 +118,4 @@ WebUI 会把在线语言包缓存在本地，如果远端语言包还没更新�
 /data/adb/qsc/bin/qsc diagnostic off
 ```
 
-更多命令见 [命令行 CLI](/guide/cli)。
+更多命令见 [命令行 CLI](/interfaces/cli)。

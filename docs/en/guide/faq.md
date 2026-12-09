@@ -1,6 +1,6 @@
 # FAQ
 
-Common questions organized by scenario. Use WebUI **Policy** or the Companion App to change settings; see [Configuration](/en/guide/config) for key details.
+Common questions organized by scenario. Use WebUI **Policy** or the Companion App to change settings; see [Configuration](/en/reference/config) for key details.
 
 ## Install & Upgrade
 
@@ -21,7 +21,7 @@ Check these 4 steps in order:
 
 ### WebUI won't open or says no bridge detected?
 
-WebUI requires a module manager with a Root WebUI bridge (KernelSU, SukiSU, APatch, MMRL, WebUI-X, etc.) and cannot run in a normal browser. If your manager does not support WebUI or you skipped it during install, either re-flash `-full.zip` with Default Install or use the [Companion App](/en/guide/app).
+WebUI requires a module manager with a Root WebUI bridge (KernelSU, SukiSU, APatch, MMRL, WebUI-X, etc.) and cannot run in a normal browser. If your manager does not support WebUI or you skipped it during install, either re-flash `-full.zip` with Default Install or use the [Companion App](/en/interfaces/app).
 
 ### I don't see "Current Control" in Policy?
 
@@ -110,4 +110,4 @@ To inspect overnight power-saving stats yourself (remember to turn diagnostic mo
 /data/adb/qsc/bin/qsc diagnostic off
 ```
 
-See [CLI](/en/guide/cli) for all commands.
+See [CLI](/en/interfaces/cli) for all commands.

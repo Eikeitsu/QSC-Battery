@@ -4,12 +4,12 @@
 
 Kotlin + Jetpack Compose。配置 / 状态 / 更新 / 主题；**不挂后台保活**。停充由 Magisk 模块执行。
 
-[用户文档](https://eikeitsu.github.io/QSC-Battery/guide/app.html) · [Releases](https://github.com/Eikeitsu/QSC-Battery/releases) · [主仓库](../../README.md)
+[用户文档](https://eikeitsu.github.io/QSC-Battery/interfaces/app.html) · [Releases](https://github.com/Eikeitsu/QSC-Battery/releases) · [主仓库](../../README.md)
 
 <br />
 
 [![Release](https://img.shields.io/github/v/release/Eikeitsu/QSC-Battery?style=for-the-badge&label=Release)](https://github.com/Eikeitsu/QSC-Battery/releases)
-[![Android](https://img.shields.io/badge/Android-8%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://eikeitsu.github.io/QSC-Battery/guide/app.html)
+[![Android](https://img.shields.io/badge/Android-8%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://eikeitsu.github.io/QSC-Battery/interfaces/app.html)
 [![minSdk](https://img.shields.io/badge/minSdk-26-blue?style=for-the-badge)](./build.gradle.kts)
 [![Compose](https://img.shields.io/badge/Jetpack-Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Package](https://img.shields.io/badge/package-com.qsc.battery-informational?style=for-the-badge)](./src/main/AndroidManifest.xml)

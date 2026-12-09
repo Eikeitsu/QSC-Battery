@@ -127,6 +127,6 @@
 ## 进阶 / 开发者参考
 
 - **底层开关校验参数**（`config.conf`）：`switch_verify_sec`（默认 `1`）、`switch_batch_blind`（默认 `1`，全量盲写）、`switch_hard_verify`（默认 `0`，事后电流硬复核）、`charge_full_wait_sec`（默认 `600`，UI 不暴露）。
-- **省电微调参数**（`power.conf`）：`heartbeat_sec`（默认 `600`，心跳写盘最小节流间隔）、`loop_interval_idle_sec`（默认 `90`，无守护时未插电间隔）、`loop_interval_idle_native_sec`（默认 `1800`，日常休眠兜底）、`desc_viewer_pkgs`（逗号追加自定义管理器包名）。
+- **省电微调参数**（`power.conf`）：`heartbeat_sec`（默认 `600`，心跳写盘最小节流间隔）、`loop_interval_idle_sec`（默认 `90`，无守护时未插电间隔）、`loop_interval_idle_native_sec`（默认 `1800`，日常休眠兜底）、`desc_viewer_pkgs`（逗号追加自定义管理器包名）；守护实际版本记录在只读状态文件 `data/native_version`。
 - **配置热重载**：模块按文件 mtime 感知手改配置；WebUI / APP 保存后会触发 `data/conf_reload_req` 立即重载。
 - **英文文档**：见 [English docs](/en/)。

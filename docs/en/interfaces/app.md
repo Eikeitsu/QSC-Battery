@@ -23,7 +23,7 @@ Release builds use a fixed signing key. If you previously installed a debug buil
 | Policy          | Level & temperature stop; Advanced includes power saving, wireless, notifications, app stop, current control, and daemon |
 | Activity        | Runtime logs and charge events, plus one-tap **Export logs zip** for bug reports                                         |
 | More            | Themes & dynamic icon, update checker, profiles, troubleshooting, LSPosed panel, permissions                             |
-| Quick Tiles     | Toggle **Charge Control** and **Stop when full** from Quick Settings — see [Quick Tiles](/en/guide/tiles)                |
+| Quick Tiles     | Toggle **Charge Control** and **Stop when full** from Quick Settings — see [Quick Tiles](/en/interfaces/tiles)           |
 
 ### Themes & Dynamic Launcher Icon
 

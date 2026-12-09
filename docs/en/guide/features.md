@@ -65,8 +65,8 @@ Enabled by default to keep unplugged standby drain close to native levels:
 ## Next Steps
 
 - [Install & Upgrade](/en/guide/install) — choosing a zip and flashing
-- [WebUI Guide](/en/guide/webui) — configure inside your module manager
-- [Companion App](/en/guide/app) — native app, themes, and Quick Tiles
+- [WebUI Guide](/en/interfaces/webui) — configure inside your module manager
+- [Companion App](/en/interfaces/app) — native app, themes, and Quick Tiles
 - [Supported Devices](/en/guide/devices) — reference list and self-test steps
 
 ---

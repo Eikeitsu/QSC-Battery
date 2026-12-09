@@ -6,7 +6,7 @@
 
 ## 如何添加磁贴
 
-1. 安装 [伴侣 APP](/guide/app) 并授予 Root 权限。
+1. 安装 [伴侣 APP](/interfaces/app) 并授予 Root 权限。
 2. 从屏幕顶部下拉打开快捷设置面板，点击右上角（或底部）的 **编辑 / 铅笔图标**。
 3. 在未添加的磁贴中找到 **充电控制** 或 **充满再停**，拖到常用区域并保存。
 
@@ -81,4 +81,4 @@ fi
 /data/adb/qsc/bin/qsc toggle
 ```
 
-更多可用命令和配置键名，见 [命令行 CLI](/guide/cli) 与 [配置说明](/guide/config)。
+更多可用命令和配置键名，见 [命令行 CLI](/interfaces/cli) 与 [配置说明](/reference/config)。

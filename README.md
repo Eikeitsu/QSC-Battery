@@ -103,4 +103,4 @@ npm run build:module
 ## 文档与致谢
 
 完整指南见 [`docs/`](docs/) 或 [在线文档](https://eikeitsu.github.io/QSC-Battery/)。  
-维护者 **许小墨**；早期思路致谢见 [致谢](docs/guide/credits.md)。
+维护者 **许小墨**；早期思路致谢见 [致谢](docs/reference/credits.md)。
