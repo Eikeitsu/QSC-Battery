@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.07",
-  "versionCode": 2026120701,
+  "version": "2026.12.09",
+  "versionCode": 2026120901,
   "qscd-c-arm": "7d1ab762e76e8a0bc34057647443fdaf1ac7575d4f81343e323d07e803f69802",
   "qscd-c-arm64": "70a359a036544a2a94652ed3e4545d1c57318ae6c9b65686b14aa52dccda678d",
   "qscd-rust-arm": "c6b1d6861ad75d415c01424fc0a51db71b7ec00b3543cb4620a939a93f5d0ea0",
