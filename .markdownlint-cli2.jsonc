@@ -12,6 +12,7 @@
   "ignores": [
     "**/node_modules/**",
     "**/.build/**",
+    "**/.cursor/**",
     "**/archives/**",
     "**/docs/.vitepress/dist/**",
     "**/docs/public/changelog.md",

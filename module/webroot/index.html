@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta charset="UTF-8" />
     <meta
       name="viewport"
@@ -51,8 +52,8 @@
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="./js/app-BCBv5ZJL.js"></script>
-    <link rel="stylesheet" crossorigin href="./css/style-BH3_Po4H.css">
+    <script type="module" crossorigin src="./js/app.js"></script>
+    <link rel="stylesheet" crossorigin href="./css/style.css">
   </head>
   <body>
     <div id="app">
@@ -63,7 +64,10 @@
     </div>
     <style>
       #app-loading {
+        box-sizing: border-box;
         min-height: 100vh;
+        min-height: 100dvh;
+        padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
         display: grid;
         place-content: center;
         justify-items: center;

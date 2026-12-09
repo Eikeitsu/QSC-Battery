@@ -62,6 +62,7 @@
     "preview:docs": "vitepress preview docs"
   },
   "dependencies": {
+    "kernelsu-alt": "^3.3.0",
     "pinia": "^4.0.2",
     "vant": "^4.9.19",
     "vue": "^3.5.13",

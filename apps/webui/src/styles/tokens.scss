@@ -9,8 +9,14 @@ $space-page: 16px;
 
 :root {
   --font-scale: 1;
-  --qsc-inset-top: var(--window-inset-top, env(safe-area-inset-top, 0px));
-  --qsc-inset-bottom: var(--window-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --qsc-inset-top: var(
+    --window-inset-top,
+    var(--safe-area-inset-top, env(safe-area-inset-top, 0px))
+  );
+  --qsc-inset-bottom: var(
+    --window-inset-bottom,
+    var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+  );
   --qsc-bg: #eef1f5;
   --qsc-surface: #fff;
   --qsc-surface-2: #f7f9fc;

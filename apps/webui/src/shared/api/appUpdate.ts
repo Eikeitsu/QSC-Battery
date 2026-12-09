@@ -1,5 +1,6 @@
 /** WebUI：下载伴侣 APP 并用 pm install / 系统安装器安装 */
-import { exec } from "./ksu";
+import { exec, spawnExec } from "./ksu";
+import { writeBinaryFile } from "./fileIo";
 import { APP } from "@/shared/config/app";
 import { i18n } from "@/shared/i18n";
 import { toChannelAssetUrl } from "@/shared/lib/githubCdn";
@@ -18,24 +19,6 @@ export interface LocalAppInfo {
 
 function shellQuote(s: string): string {
   return `'${String(s).replace(/'/g, `'\\''`)}'`;
-}
-
-async function writeBinaryFile(dest: string, data: ArrayBuffer): Promise<boolean> {
-  const bytes = new Uint8Array(data);
-  const dir = dest.replace(/\/[^/]+$/, "");
-  const init = await exec(`mkdir -p '${dir}' && : > '${dest}' && echo ok`, 10_000);
-  if (!(init.stdout || "").includes("ok")) return false;
-  const chunk = 18 * 1024;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    const slice = bytes.subarray(i, Math.min(i + chunk, bytes.length));
-    let bin = "";
-    for (let j = 0; j < slice.length; j++) bin += String.fromCharCode(slice[j]!);
-    const b64 = btoa(bin);
-    const r = await exec(`echo '${b64}' | base64 -d >> '${dest}'`, 60_000);
-    if (r.errno === -1) return false;
-  }
-  const check = await exec(`[ -s '${dest}' ] && echo ok`, 5_000);
-  return (check.stdout || "").includes("ok");
 }
 
 /** 读取已安装伴侣 APP 版本（优先正式包，其次 debug） */
@@ -115,14 +98,14 @@ export async function downloadAndInstallApp(apkUrl: string): Promise<{
       `[ "$OK" = 1 ] && [ -s ${a} ] || { echo error=download_failed; exit 0; }`,
       `echo downloaded=1`,
     ].join("\n");
-    const r = await exec(script, 240_000);
+    const r = await spawnExec(script, 240_000);
     const out = `${r.stdout || ""}\n${r.stderr || ""}`.trim();
     if (/error=download_failed/.test(out) || !/downloaded=1/.test(out)) {
       return { ok: false, error: "download_failed", detail: out, apkPath: "", mode: "" };
     }
   }
 
-  const install = await exec(`pm install -r ${a} 2>&1`, 120_000);
+  const install = await spawnExec(`pm install -r ${a} 2>&1`, 120_000);
   const out = `${install.stdout || ""}\n${install.stderr || ""}`.trim();
   if (/Success/i.test(out) || install.errno === 0) {
     silentUnlinkFile(apk);

@@ -5,7 +5,8 @@ import {
   rewriteManifestBody,
   toChannelAssetUrl,
 } from "@/shared/lib/githubCdn";
-import { exec } from "./ksu";
+import { exec, spawnExec } from "./ksu";
+import { writeBinaryFile } from "./fileIo";
 import { silentUnlinkFile } from "./silentUnlink";
 
 const t = (key: string, params?: Record<string, unknown>) =>
@@ -194,28 +195,6 @@ export async function checkDaemonUpdate(impl: DaemonImpl): Promise<{
 /** 下载耗时可能较长（含 manifest + 二进制两次请求），给足超时 */
 const INSTALL_TIMEOUT_MS = 180_000;
 
-async function writeBinaryFile(dest: string, data: ArrayBuffer): Promise<boolean> {
-  const bytes = new Uint8Array(data);
-  const dir = dest.replace(/\/[^/]+$/, "");
-  const init = await exec(`mkdir -p '${dir}' && : > '${dest}' && echo ok`, 10_000);
-  if (!(init.stdout || "").includes("ok")) return false;
-  const chunk = 18 * 1024;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    const slice = bytes.subarray(i, Math.min(i + chunk, bytes.length));
-    let bin = "";
-    for (let j = 0; j < slice.length; j++) bin += String.fromCharCode(slice[j]!);
-    const b64 = btoa(bin);
-    const r = await exec(`echo '${b64}' | base64 -d >> '${dest}'`, 30_000);
-    if (r.errno !== 0 && r.errno !== -2) {
-      // errno 0 = success; some bridges return 0 with empty stdout
-    }
-    // Verify growth occasionally is expensive; fail only on hard exec errors
-    if (r.errno === -1) return false;
-  }
-  const check = await exec(`[ -s '${dest}' ] && echo ok`, 5_000);
-  return (check.stdout || "").includes("ok");
-}
-
 function pickBinUrl(manifestText: string, impl: DaemonImpl, arch: string): string {
   const name = `qscd-${impl}-${arch}`;
   try {
@@ -307,7 +286,7 @@ export async function installDaemon(
   }
 
   const prefix = env.length ? `${env.join(" ")} ` : "";
-  const r = await exec(
+  const r = await spawnExec(
     `${prefix}sh '${PATHS.QSCD_FETCH}' install ${impl} 2>/dev/null`,
     INSTALL_TIMEOUT_MS,
   );
@@ -326,7 +305,7 @@ export async function installDaemon(
 
 /** 改用模块自带的该实现，不联网 */
 export async function useBundledDaemon(impl: DaemonImpl): Promise<DaemonActionResult> {
-  const r = await exec(`sh '${PATHS.QSCD_FETCH}' use ${impl} 2>/dev/null`, 30_000);
+  const r = await spawnExec(`sh '${PATHS.QSCD_FETCH}' use ${impl} 2>/dev/null`, 30_000);
   const kv = parseKv(r.stdout || "");
   return {
     ok: kv.ok === "1",
@@ -338,7 +317,7 @@ export async function useBundledDaemon(impl: DaemonImpl): Promise<DaemonActionRe
 
 /** 删除守护并把 native_daemon 置 0 */
 export async function removeDaemon(): Promise<DaemonActionResult> {
-  const r = await exec(`sh '${PATHS.QSCD_FETCH}' remove 2>/dev/null`, 30_000);
+  const r = await spawnExec(`sh '${PATHS.QSCD_FETCH}' remove 2>/dev/null`, 30_000);
   const kv = parseKv(r.stdout || "");
   return {
     ok: kv.ok === "1",

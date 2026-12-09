@@ -1,7 +1,7 @@
 import { APP } from "@/shared/config/app";
 import { PATHS } from "@/shared/config/paths";
 import { i18n } from "@/shared/i18n";
-import { exec } from "./ksu";
+import { spawnExec } from "./ksu";
 
 export type LogExportResult =
   { ok: true; path: string; kind: "tar" | "dir" } | { ok: false; message: string };
@@ -113,7 +113,7 @@ fi
 echo "OK=dir:$ST"
 `.trim();
 
-  const r = await exec(script, 60_000);
+  const r = await spawnExec(script, 60_000);
   const out = `${r.stdout || ""}\n${r.stderr || ""}`;
   const err = out.match(/ERR=([^\n\r]+)/);
   if (err) return { ok: false, message: exportErrMessage(err[1].trim()) };

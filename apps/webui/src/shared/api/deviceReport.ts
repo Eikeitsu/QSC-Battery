@@ -1,6 +1,6 @@
 import { PATHS } from "@/shared/config/paths";
 import { i18n } from "@/shared/i18n";
-import { exec } from "./ksu";
+import { exec, spawnExec } from "./ksu";
 
 export type DeviceReportKind = "device-report" | "device-adapt";
 
@@ -39,7 +39,7 @@ async function hasDiagnoseFile(): Promise<boolean> {
 
 async function ensureDiagnose(): Promise<boolean> {
   const script = `${shellPrelude()}; qsc_device_report_ensure_diagnose; echo RC:$?`;
-  const r = await exec(script, DIAGNOSE_TIMEOUT_MS);
+  const r = await spawnExec(script, DIAGNOSE_TIMEOUT_MS);
   const out = `${r.stdout || ""}\n${r.stderr || ""}`;
   const m = out.match(/RC:(\d+)/);
   return m ? Number(m[1]) === 0 : false;
@@ -66,7 +66,7 @@ export async function submitDeviceReport(
       ? `qsc_device_report_post device-adapt; echo RC:$?`
       : `qsc_device_report_post device-report; echo RC:$?`,
   ].join("; ");
-  const r = await exec(script, NETWORK_TIMEOUT_MS);
+  const r = await spawnExec(script, NETWORK_TIMEOUT_MS);
   const out = `${r.stdout || ""}\n${r.stderr || ""}`;
   const m = out.match(/RC:(\d+)/);
   const rc = m ? Number(m[1]) : r.errno;

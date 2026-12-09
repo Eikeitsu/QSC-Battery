@@ -1,5 +1,5 @@
 import type { AppEntry } from "@/shared/types";
-import { exec } from "./ksu";
+import { pm, spawnExec } from "./ksu";
 
 interface PackageInfo {
   packageName?: string;
@@ -33,27 +33,33 @@ function labelMapFromInfos(infos: PackageInfo[] | null | undefined): Map<string,
   for (const info of infos) {
     const pkg = pickPkg(info);
     const label = pickLabel(info);
-    if (pkg && label && label !== pkg) map.set(pkg, label);
+    if (pkg && label && label !== pkg && !map.has(pkg)) map.set(pkg, label);
   }
   return map;
 }
 
-/** dumpsys 批量解析 applicationLabel（无 KSU 元数据时的兜底） */
+/** 按需 dumpsys 解析缺标签的包（非阻塞 spawnExec，避免全量 dumpsys 堵死 WebUI 桥） */
 async function labelsFromDumpsys(pkgs: string[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
-  if (!pkgs.length) return map;
+  const capped = pkgs.filter(Boolean).slice(0, 40);
+  if (!capped.length) return map;
   try {
-    const result = await exec(`dumpsys package 2>/dev/null`, 45000);
-    const want = new Set(pkgs);
+    const quoted = capped.map((p) => `'${p.replace(/'/g, "")}'`).join(" ");
+    const result = await spawnExec(
+      `for p in ${quoted}; do ` +
+        `echo "__PKG__$p"; ` +
+        `dumpsys package "$p" 2>/dev/null | grep -m1 'applicationLabel=' || true; ` +
+        `done`,
+      30_000,
+    );
     let pkg = "";
     for (const raw of result.stdout.split(/\r?\n/)) {
       const line = raw.trim();
-      const m = line.match(/^Package\s*\[([^\]]+)\]/);
-      if (m) {
-        pkg = m[1];
+      if (line.startsWith("__PKG__")) {
+        pkg = line.slice("__PKG__".length);
         continue;
       }
-      if (!pkg || !want.has(pkg)) continue;
+      if (!pkg) continue;
       const li = line.indexOf("applicationLabel=");
       if (li < 0) continue;
       const label = line.slice(li + "applicationLabel=".length).trim();
@@ -78,21 +84,15 @@ export async function listInstalledApps(): Promise<AppEntry[]> {
   let pkgs: string[] = [];
 
   try {
-    if (typeof ksu !== "undefined" && ksu) {
-      if (typeof ksu.listUserPackages === "function") {
-        pkgs = JSON.parse(ksu.listUserPackages() || "[]") as string[];
-      } else if (typeof ksu.listAllPackages === "function") {
-        pkgs = JSON.parse(ksu.listAllPackages() || "[]") as string[];
-      }
-    }
+    pkgs = await pm.listPackages("user");
   } catch {
     pkgs = [];
   }
 
   if (!Array.isArray(pkgs) || !pkgs.length) {
-    const result = await exec(
+    const result = await spawnExec(
       `pm list packages -3 2>/dev/null | sed 's/^package://' | sort`,
-      20000,
+      20_000,
     );
     pkgs = result.stdout
       .split(/\r?\n/)
@@ -105,22 +105,19 @@ export async function listInstalledApps(): Promise<AppEntry[]> {
 
   let labels = new Map<string, string>();
   try {
-    if (typeof ksu !== "undefined" && ksu && typeof ksu.getPackagesInfo === "function") {
-      // 分批，避免单次 JSON 过大
-      const chunk = 80;
-      const infos: PackageInfo[] = [];
-      for (let i = 0; i < pkgs.length; i += chunk) {
-        const part = pkgs.slice(i, i + chunk);
-        try {
-          const raw = ksu.getPackagesInfo(JSON.stringify(part)) || "[]";
-          const parsed = JSON.parse(raw) as PackageInfo[];
-          if (Array.isArray(parsed)) infos.push(...parsed);
-        } catch {
-          /* continue */
-        }
+    // 分批，避免单次桥接 JSON 过大
+    const chunk = 80;
+    const infos: PackageInfo[] = [];
+    for (let i = 0; i < pkgs.length; i += chunk) {
+      const part = pkgs.slice(i, i + chunk);
+      try {
+        const parsed = await pm.getPackagesInfo(part);
+        if (Array.isArray(parsed)) infos.push(...parsed);
+      } catch {
+        /* continue */
       }
-      labels = labelMapFromInfos(infos);
     }
+    labels = labelMapFromInfos(infos);
   } catch {
     /* fall through */
   }

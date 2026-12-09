@@ -1,0 +1,1 @@
+import{d as n,c as t,e as o,t as s,i as c,o as a}from"./app.js";const i={class:"section-head"},d={class:"title"},l={key:0,class:"hint"},m=n({__name:"SectionHead",props:{title:{},hint:{default:""}},setup(e){return(r,h)=>(a(),t("div",i,[o("p",d,s(e.title),1),e.hint?(a(),t("p",l,s(e.hint),1)):c("",!0)]))}});export{m as _};
