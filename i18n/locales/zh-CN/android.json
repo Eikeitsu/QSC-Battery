@@ -217,7 +217,7 @@
   "android.config.module_missing": "模块未安装",
   "android.config.more": "更多",
   "android.config.power.auto_replug": "自动拔插",
-  "android.config.power.auto_replug_summary": "例：停充后协议卡死时模拟拔插重握手（日常建议关）",
+  "android.config.power.auto_replug_summary": "每次插电时自动模拟拔插一次，解决个别机型首次插线无法触发快充的问题（日常建议关）",
   "android.config.power.compatibility": "兼容模式",
   "android.config.power.delay_ignored": "充满再停开启时延时不生效",
   "android.config.power.full_then_stop": "充满再停",

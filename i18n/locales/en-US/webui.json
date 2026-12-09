@@ -404,7 +404,7 @@
   "webui.config.stop.off": "Off",
   "webui.config.stop.on": "On",
   "webui.config.stop.power_reset": "Auto unplug/replug",
-  "webui.config.stop.power_reset_label": "Example: after stop, if the protocol sticks and charging fails, simulate unplug/replug to renegotiate fast charge (keep off for daily use)",
+  "webui.config.stop.power_reset_label": "Simulate one unplug/replug each time charging starts, for devices that fail to trigger fast charge on the first plug-in and require replugging (keep off for daily use)",
   "webui.config.stop.quiet": "Notification quiet hours",
   "webui.config.stop.quiet_add": "Add quiet period",
   "webui.config.stop.quiet_edit": "Edit quiet period",

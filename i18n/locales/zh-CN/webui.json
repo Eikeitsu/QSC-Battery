@@ -404,7 +404,7 @@
   "webui.config.stop.off": "关",
   "webui.config.stop.on": "开",
   "webui.config.stop.power_reset": "自动拔插",
-  "webui.config.stop.power_reset_label": "例：停充后协议卡死、充不进电时，模拟拔插重新握手快充（日常建议关）",
+  "webui.config.stop.power_reset_label": "每次插电充电时自动模拟拔插一次，解决个别机型首次插线无法激活快充、需重插才能触发快充的问题（日常建议关）",
   "webui.config.stop.quiet": "通知勿扰时段",
   "webui.config.stop.quiet_add": "添加勿扰时段",
   "webui.config.stop.quiet_edit": "编辑勿扰时段",

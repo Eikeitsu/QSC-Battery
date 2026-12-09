@@ -217,7 +217,7 @@
   "android.config.module_missing": "Module not installed",
   "android.config.more": "More",
   "android.config.power.auto_replug": "Automatic reconnect",
-  "android.config.power.auto_replug_summary": "Simulate unplug/replug if stuck after stop; leave off daily",
+  "android.config.power.auto_replug_summary": "Simulate one unplug/replug on plug-in for devices that need a replug to trigger fast charge (leave off daily)",
   "android.config.power.compatibility": "Stop-only mode",
   "android.config.power.delay_ignored": "Ignored while Stop after full is on",
   "android.config.power.full_then_stop": "Stop after full",
