@@ -190,10 +190,15 @@ else
   echo "skip Pages apk / app-update.json（发版未勾选 publish_apk）"
 fi
 
+# 文档站与 Pages 更新日志：public 保留双语全量（供管理器 update.json）；中英文文档站各只导出对应语言
 python3 tooling/scripts/promote-changelog.py --export-docs changelog.md \
-  docs/public/changelog.md docs/guide/changelog.md
+  docs/public/changelog.md
+python3 tooling/scripts/promote-changelog.py --export-docs --lang zh changelog.md \
+  docs/guide/changelog.md
+python3 tooling/scripts/promote-changelog.py --export-docs --lang en changelog.md \
+  docs/en/guide/changelog.md
 
-git add docs/public/changelog.md docs/guide/changelog.md changelog.md
+git add docs/public/changelog.md docs/guide/changelog.md docs/en/guide/changelog.md changelog.md
 if [ "$PUBLISH_ZIPS" = "true" ]; then
   git add update.json docs/public/update.json module/module.prop
 fi

@@ -5,9 +5,10 @@ Commands:
   promote-changelog.py <version> [changelog.md]
       Promote non-empty ## Unreleased → ## <version>, keep empty Unreleased stub.
 
-  promote-changelog.py --export-docs <src.md> <dst.md> [dst2.md ...]
+  promote-changelog.py --export-docs [--lang zh|en] <src.md> <dst.md> [dst2.md ...]
       Write changelog copies for the docs site WITHOUT ## Unreleased.
-"""
+      With --lang zh or --lang en, extract only the matching language subsection
+      (### 中文 / ### English) from bilingual entries."""
 
 from __future__ import annotations
 
@@ -113,29 +114,104 @@ def promote(text: str, version: str) -> tuple[str, str]:
     return render(preamble, sections), status
 
 
-def export_docs(text: str) -> str:
+SUBHEADING_RE = re.compile(r"^###\s+(.+?)\s*$")
+
+
+def extract_lang_body(body: str, lang: str) -> str | None:
+    """Extract language-specific body from a version section.
+
+    - If the section has ### 中文 / ### English subsections, return the requested one
+      (without the ### language heading).
+    - If no language subsections exist (older zh-only entries):
+      - lang == 'zh': return the full body as-is.
+      - lang == 'en': return None (omit untranslated legacy entries).
+    """
+    lines = body.splitlines()
+    buckets: dict[str, list[str]] = {}
+    current: str | None = None
+    has_lang_sub = False
+    for line in lines:
+        m = SUBHEADING_RE.match(line)
+        if m:
+            label = m.group(1).strip().lower()
+            if label in ("中文", "zh", "zh-cn", "chinese"):
+                current = "zh"
+                has_lang_sub = True
+                buckets.setdefault("zh", [])
+                continue
+            if label in ("english", "en", "en-us"):
+                current = "en"
+                has_lang_sub = True
+                buckets.setdefault("en", [])
+                continue
+        if current is not None:
+            buckets[current].append(line)
+
+    if not has_lang_sub:
+        return body.strip() if lang == "zh" else None
+
+    picked = buckets.get(lang)
+    if not picked:
+        return None
+    text = "\n".join(picked).strip("\n").strip()
+    return text or None
+
+
+def export_docs(text: str, lang: str | None = None) -> str:
     """Docs site changelog: published versions only (no Unreleased)."""
     preamble, sections = parse(text if text.strip() else "# 更新日志\n")
     published = [(h, b) for h, b in sections if not is_unreleased(h)]
-    return render(preamble, published)
+    if lang is None:
+        return render(preamble, published)
+
+    filtered: list[tuple[str, str]] = []
+    omitted_legacy = False
+    for h, b in published:
+        extracted = extract_lang_body(b, lang)
+        if extracted is not None:
+            filtered.append((h, extracted))
+        elif lang == "en":
+            omitted_legacy = True
+
+    if lang == "en":
+        out_preamble = "# Changelog\n"
+        out = render(out_preamble, filtered)
+        if omitted_legacy:
+            out = (
+                out.rstrip() + "\n\n---\n\nEarlier release notes are available in the "
+                "[Chinese changelog](/guide/changelog) and "
+                "[GitHub Releases](https://github.com/Eikeitsu/QSC-Battery/releases).\n"
+            )
+        return out
+
+    return render(preamble, filtered)
 
 
 def main() -> int:
     if len(sys.argv) >= 2 and sys.argv[1] == "--export-docs":
-        if len(sys.argv) < 4:
+        args = sys.argv[2:]
+        lang: str | None = None
+        if len(args) >= 2 and args[0] == "--lang":
+            lang = args[1].strip().lower()
+            if lang not in ("zh", "en"):
+                print(f"unsupported --lang: {lang} (use zh or en)", file=sys.stderr)
+                return 2
+            args = args[2:]
+        if len(args) < 2:
             print(
-                "usage: promote-changelog.py --export-docs <src.md> <dst.md> [dst2.md ...]",
+                "usage: promote-changelog.py --export-docs [--lang zh|en] <src.md> <dst.md> [dst2.md ...]",
                 file=sys.stderr,
             )
             return 2
-        src = pathlib.Path(sys.argv[2])
+        src = pathlib.Path(args[0])
         text = src.read_text(encoding="utf-8") if src.is_file() else "# 更新日志\n"
-        out = export_docs(text)
-        for dst_arg in sys.argv[3:]:
+        out = export_docs(text, lang=lang)
+        for dst_arg in args[1:]:
             dst = pathlib.Path(dst_arg)
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(out, encoding="utf-8")
-            print(f"exported docs changelog (no Unreleased) -> {dst}")
+            tag = f"lang={lang}" if lang else "full"
+            print(f"exported docs changelog ({tag}, no Unreleased) -> {dst}")
         return 0
 
     version = sys.argv[1] if len(sys.argv) > 1 else ""

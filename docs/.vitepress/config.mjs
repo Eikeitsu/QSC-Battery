@@ -48,6 +48,7 @@ export default defineConfig({
           { text: "配置说明", link: "/guide/config" },
           { text: "WebUI", link: "/guide/webui" },
           { text: "伴侣 APP", link: "/guide/app" },
+          { text: "快捷磁贴", link: "/guide/tiles" },
           { text: "命令行 CLI", link: "/guide/cli" },
         ],
       },
@@ -69,6 +70,7 @@ export default defineConfig({
         items: [
           { text: "WebUI", link: "/guide/webui" },
           { text: "伴侣 APP", link: "/guide/app" },
+          { text: "快捷磁贴", link: "/guide/tiles" },
           { text: "命令行 CLI", link: "/guide/cli" },
         ],
       },
@@ -107,6 +109,7 @@ export default defineConfig({
               { text: "Configuration", link: "/en/guide/config" },
               { text: "WebUI", link: "/en/guide/webui" },
               { text: "Companion app", link: "/en/guide/app" },
+              { text: "Quick tiles", link: "/en/guide/tiles" },
               { text: "CLI", link: "/en/guide/cli" },
             ],
           },
@@ -128,12 +131,16 @@ export default defineConfig({
             items: [
               { text: "WebUI", link: "/en/guide/webui" },
               { text: "Companion app", link: "/en/guide/app" },
+              { text: "Quick tiles", link: "/en/guide/tiles" },
               { text: "CLI", link: "/en/guide/cli" },
             ],
           },
           {
             text: "Other",
-            items: [{ text: "Changelog", link: "/en/guide/changelog" }],
+            items: [
+              { text: "Changelog", link: "/en/guide/changelog" },
+              { text: "Credits", link: "/en/guide/credits" },
+            ],
           },
         ],
         footer: {

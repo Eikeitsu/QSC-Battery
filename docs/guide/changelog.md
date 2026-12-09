@@ -2,8 +2,6 @@
 
 ## 2026.12.09
 
-### 中文
-
 > 关于最近添加的请求适配功能，最近 GitHub 上收到了很多 issues，但是貌似有一些机型是已适配的，如果真的需要请求适配可以在请求适配之后到对应的机型 issues 下留言，及时与开发者沟通，目前已收到 20 多个机型适配但是没有真人留言，无法跟进对应的机型适配
 > 关于 bug 反馈，如果机型已适配，只是有 bug，请通过缺陷反馈创建 issues，本模块是基于 qsc 定量停充_独立开关版模块全面重构的，难免有一些 bug，开发者只有 Redmi K60 与 REDMI K90 Ultra 两台手机用于测试，其它机型资料来自社区用户提供
 
@@ -12,17 +10,6 @@
 - **「拔线立刻还原节点」更名为「拔线恢复充电」**：仅改名，行为不变。
 - **「温控开关 / 温控停充」统一为「温度停充」**（WebUI、策略名、日志标签、模块日志）：仅改名，行为不变；用以区分系统温控，本模块不涉及任何系统温控文件。
 - **WebUI 优化**：规范 webui 代码，优化页面流畅性。
-
-### English
-
-> Regarding the recently added device adaptation requests: GitHub has received many issues lately, but some of these devices are already adapted. If you really need a device adaptation, please leave a comment under the corresponding device issue after submitting the request so you can communicate with the developers in time. So far we have received requests for more than 20 devices, but none of them have a real person commenting, so we cannot follow up on those device adaptations.
-> Regarding bug reports: if the device is already adapted and only has a bug, please open an issue using the bug report template. This module is a full rewrite of the QuantitativeStopCharging_switch_magisk, so some bugs are unavoidable. The developers only have a Redmi K60 and a REDMI K90 Ultra for testing; data for other devices comes from community users.
-
-- **i18n**: Multilingual support (zh-CN / en-US) across WebUI, companion app, and module scripts
-- **Removed "Stop wakelock"** (`stop_hold_wakelock`): The new stop route on K90U and other new Xiaomi models does not need a wakelock. A wakelock also did not solve the Meizu issue, and on MCA devices `auto` blocked Doze while the screen was off. Any leftover kernel wakelock is released on install. The feature was originally added to address some Meizu problems, but without usable log files it never resolved them. Meizu users who run into problems, please report them on GitHub. So far there are only issues for two models, MEIZU 20/Pro, and without device diagnostics the adaptation cannot be completed.
-- **Renamed "Restore nodes immediately when unplugged" to "Resume charging on unplug"**: label only, behavior unchanged.
-- **Unified "Temperature control" and "Temp stop" as "Temperature stop"** (WebUI, strategy name, log badges, module logs): label only, behavior unchanged. This avoids confusion with system thermal control: this module does not touch any system thermal files.
-- **WebUI optimization**: Standardized the WebUI code and improved page smoothness.
 
 ## 2026.12.07
 

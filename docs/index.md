@@ -3,7 +3,7 @@ layout: home
 hero:
   name: 充电控制
   text: 管好充电，少伤电池
-  tagline: Magisk / KernelSU / APatch · 电量与温度停充 · 可选电流控制 · 分级省电 · WebUI 与伴侣 APP
+  tagline: 适用于 Magisk / KernelSU / APatch · 电量与温度停充 · 可选电流控制 · 分级省电 · 配套 WebUI 与伴侣 APP
   image:
     src: /icon-mark-light.png
     alt: 充电控制
@@ -15,12 +15,12 @@ hero:
       text: 安装模块
       link: /guide/install
 features:
-  - title: 停充策略
-    details: 电量阈值、温度保护、时段与 App 停充；无线策略可单独忽略部分触发条件。
-  - title: 电流控制
-    details: 安装时可选。模拟/节点/一加旁路、慢充、禁 USB 低速、温度阶梯与游戏限流，默认关闭。
-  - title: 分级省电
-    details: 未插电快路径 + qscd 事件睡；日常/深度休眠 / 可选夜间（退档不跟亮屏）；简介按需刷新。
-  - title: WebUI · APP · CLI
-    details: 模块内 WebUI、Compose 伴侣 APP、qsc 命令行（含 stats / diagnostic）。
+  - title: 电量与温度停充
+    details: 自定义停充与恢复电量、过热自动停充、定时段与按 App 停充；无线充电可单独设置策略。
+  - title: 可选电流控制
+    details: 安装时按需启用。支持旁路供电、慢充、温度阶梯限流、游戏限流与禁止 USB 低速充电，默认关闭。
+  - title: 省电待机
+    details: 未插电时自动进入日常/深度休眠与夜间省电，插拔充电器即时唤醒，尽量接近系统原生待机。
+  - title: 多种管理方式
+    details: 支持管理器内 WebUI、独立伴侣 APP 与命令行工具，配置实时同步，按习惯任选其一即可。
 ---
