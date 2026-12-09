@@ -42,6 +42,26 @@ jobs:
 
       - run: npm run sync:i18n
 
+      - name: Fetch release binaries for Pages
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p docs/public/releases docs/public/qscd
+          if [ -f docs/public/update.json ]; then
+            MOD_VER="$(node -p "JSON.parse(require('fs').readFileSync('docs/public/update.json','utf8')).version")"
+            gh release download "v${MOD_VER}" --pattern 'QSC-Battery_v*.zip' --dir docs/public/releases --clobber
+          fi
+          if [ -f docs/public/app-update.json ]; then
+            APP_VER="$(node -p "JSON.parse(require('fs').readFileSync('docs/public/app-update.json','utf8')).version")"
+            gh release download "v${APP_VER}" --pattern 'QSC-Battery_v*.apk' --dir docs/public/releases --clobber
+          fi
+          if [ -f docs/public/qscd/manifest.json ]; then
+            QSCD_VER="$(node -p "JSON.parse(require('fs').readFileSync('docs/public/qscd/manifest.json','utf8')).version")"
+            gh release download "v${QSCD_VER}" --pattern 'qscd-*' --dir docs/public/qscd --clobber
+          fi
+
       - run: npm run build:docs
         env:
           VITEPRESS_BASE: /${{ github.event.repository.name }}/

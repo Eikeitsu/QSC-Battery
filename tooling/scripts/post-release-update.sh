@@ -109,91 +109,63 @@ else
   echo "skip module.prop bump（发版未勾选 publish_zips）"
 fi
 
-mkdir -p docs/public/releases docs/guide docs/public/qscd
+mkdir -p docs/guide docs/public/qscd
 
-if [ "$PUBLISH_ZIPS" = "true" ]; then
-  if [ ! -f "release/${ZIP}" ]; then
-    echo "missing release/${ZIP}" >&2
-    ls -la release/ >&2 || true
-    exit 1
-  fi
-  # Pages 只保留本次的几个 zip，避免历史包堆在仓库里
-  KEEP_ARGS=()
-  for z in "${VARIANT_ZIPS[@]}"; do
-    KEEP_ARGS+=(! -name "$z")
-  done
-  find docs/public/releases -maxdepth 1 -type f -name '*.zip' "${KEEP_ARGS[@]}" -print -delete || true
-  for z in "${VARIANT_ZIPS[@]}"; do
-    if [ -f "release/${z}" ]; then
-      cp "release/${z}" "docs/public/releases/${z}"
-    else
-      echo "warn: missing release/${z}（该变体未发布）" >&2
-    fi
-  done
-else
-  echo "skip Pages zip（发版未勾选 publish_zips）"
-fi
-
-# 守护二进制托管在 Pages 上，供 WebUI 按需下载；manifest 带 sha256 供落盘校验
-# Rust / C 可分开发布：只覆盖勾选的一套，另一套文件保留；任一套发布都会 bump manifest.version
+# 守护二进制不入库（Pages 构建时从 GitHub Release 拉取）；这里只更新 manifest.json 供版本与 sha256 校验
+# Rust / C 可分开发布：仅刷新勾选的一套 sha256，保留另一套已有记录
 if [ "$PUBLISH_BINS_RUST" = "true" ] || [ "$PUBLISH_BINS_C" = "true" ]; then
-  QSCD_ANY=0
   if [ "$PUBLISH_BINS_RUST" = "true" ]; then
     for f in module/bin/qscd-arm64 module/bin/qscd-arm; do
       [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
-      case "$(basename "$f")" in
-        qscd-arm64) dest="qscd-rust-arm64" ;;
-        qscd-arm) dest="qscd-rust-arm" ;;
-      esac
-      cp "$f" "docs/public/qscd/${dest}"
-      QSCD_ANY=1
     done
   fi
   if [ "$PUBLISH_BINS_C" = "true" ]; then
     for f in module/bin/qscdc-arm64 module/bin/qscdc-arm; do
       [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
-      case "$(basename "$f")" in
-        qscdc-arm64) dest="qscd-c-arm64" ;;
-        qscdc-arm) dest="qscd-c-arm" ;;
-      esac
-      cp "$f" "docs/public/qscd/${dest}"
-      QSCD_ANY=1
     done
   fi
-  if [ "$QSCD_ANY" = "1" ]; then
-    RAW="$RAW" CODE="$CODE" python3 - <<'PY'
+  RAW="$RAW" CODE="$CODE" \
+  PUBLISH_BINS_RUST="$PUBLISH_BINS_RUST" PUBLISH_BINS_C="$PUBLISH_BINS_C" \
+  python3 - <<'PY'
 import hashlib, json, os, pathlib
 
-out = pathlib.Path("docs/public/qscd")
-data = {
-    "version": os.environ["RAW"],
-    "versionCode": int(os.environ.get("CODE") or "0"),
-}
-for path in sorted(out.glob("qscd-*")):
-    if path.name == "manifest.json":
-        continue
-    data[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-(out / "manifest.json").write_text(
+manifest_path = pathlib.Path("docs/public/qscd/manifest.json")
+data = {}
+if manifest_path.exists():
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except Exception:
+        data = {}
+
+data["version"] = os.environ["RAW"]
+data["versionCode"] = int(os.environ.get("CODE") or "0")
+
+pairs = []
+if os.environ.get("PUBLISH_BINS_RUST") == "true":
+    pairs += [
+        ("qscd-rust-arm64", pathlib.Path("module/bin/qscd-arm64")),
+        ("qscd-rust-arm", pathlib.Path("module/bin/qscd-arm")),
+    ]
+if os.environ.get("PUBLISH_BINS_C") == "true":
+    pairs += [
+        ("qscd-c-arm64", pathlib.Path("module/bin/qscdc-arm64")),
+        ("qscd-c-arm", pathlib.Path("module/bin/qscdc-arm")),
+    ]
+
+for key, src in pairs:
+    data[key] = hashlib.sha256(src.read_bytes()).hexdigest()
+
+manifest_path.write_text(
     json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
 )
 print(json.dumps(data, ensure_ascii=False, indent=2))
 PY
-  else
-    echo "warn: 无守护二进制可发布到 Pages" >&2
-  fi
 else
-  echo "skip Pages qscd（发版未勾选 Rust/C 二进制）"
+  echo "skip Pages qscd manifest（发版未勾选 Rust/C 二进制）"
 fi
 
 if [ "$PUBLISH_APK" = "true" ]; then
-  if [ ! -f release/QSC-Battery.apk ]; then
-    echo "missing release/QSC-Battery.apk" >&2
-    exit 1
-  fi
   APK_NAME="QSC-Battery_v${RAW}.apk"
-  # 清掉旧版 Pages APK，只留本次
-  find docs/public/releases -maxdepth 1 -type f -name 'QSC-Battery_v*.apk' ! -name "$APK_NAME" -print -delete || true
-  cp release/QSC-Battery.apk "docs/public/releases/${APK_NAME}"
   RAW="$RAW" CODE="$CODE" PAGES_BASE="$PAGES_BASE" APK_NAME="$APK_NAME" python3 - <<'PY'
 import json, os, pathlib
 
@@ -225,7 +197,9 @@ git add docs/public/changelog.md docs/guide/changelog.md changelog.md
 if [ "$PUBLISH_ZIPS" = "true" ]; then
   git add update.json docs/public/update.json module/module.prop
 fi
-git add -A -- docs/public/releases docs/public/qscd
+if [ "$PUBLISH_BINS_RUST" = "true" ] || [ "$PUBLISH_BINS_C" = "true" ]; then
+  git add docs/public/qscd/manifest.json
+fi
 if [ "$PUBLISH_APK" = "true" ]; then
   git add app-update.json docs/public/app-update.json
 fi

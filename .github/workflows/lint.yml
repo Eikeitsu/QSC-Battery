@@ -26,6 +26,9 @@ jobs:
 
       - uses: ./.github/actions/setup-node-npm
 
+      - name: Sync i18n mirrors
+        run: npm run sync:i18n
+
       - name: ESLint / Stylelint / Markdown / CJK spacing
         run: npm run lint:js && npm run lint:style && npm run lint:md && npm run lint:cjk
 
@@ -66,6 +69,9 @@ jobs:
 
       - uses: ./.github/actions/setup-node-npm
 
+      - name: i18n catalogs
+        run: npm run sync:i18n && npm run check:i18n
+
       # runner 自带 busybox-static（/bin/busybox）；勿再装 busybox 包以免替换它
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
@@ -90,9 +96,6 @@ jobs:
 
       - name: Device-db index / dedupe
         run: node tooling/scripts/check-device-db.mjs
-
-      - name: i18n catalogs
-        run: npm run sync:i18n && npm run check:i18n
 
   rust:
     name: Rust (fmt / clippy / test)

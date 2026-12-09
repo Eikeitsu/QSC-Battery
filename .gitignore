@@ -20,3 +20,6 @@ i18n/locales/*.json
 module/i18n/
 apps/android/src/main/assets/i18n/
 docs/public/i18n/
+# Pages 发布的二进制产物（构建时由 build-docs.yml 从 GitHub Release 拉取，不入库）
+docs/public/releases/
+docs/public/qscd/qscd-*

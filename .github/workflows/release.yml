@@ -562,10 +562,10 @@ jobs:
           fi
           if [ "$PUBLISH_RUST" = "true" ] || [ "$PUBLISH_C" = "true" ]; then
             DDIR="$(mktemp -d)"
-            [ -f docs/public/qscd/qscd-rust-arm64 ] && cp docs/public/qscd/qscd-rust-arm64 "$DDIR/"
-            [ -f docs/public/qscd/qscd-rust-arm ] && cp docs/public/qscd/qscd-rust-arm "$DDIR/"
-            [ -f docs/public/qscd/qscd-c-arm64 ] && cp docs/public/qscd/qscd-c-arm64 "$DDIR/"
-            [ -f docs/public/qscd/qscd-c-arm ] && cp docs/public/qscd/qscd-c-arm "$DDIR/"
+            [ -f module/bin/qscd-arm64 ] && cp module/bin/qscd-arm64 "$DDIR/qscd-rust-arm64"
+            [ -f module/bin/qscd-arm ] && cp module/bin/qscd-arm "$DDIR/qscd-rust-arm"
+            [ -f module/bin/qscdc-arm64 ] && cp module/bin/qscdc-arm64 "$DDIR/qscd-c-arm64"
+            [ -f module/bin/qscdc-arm ] && cp module/bin/qscdc-arm "$DDIR/qscd-c-arm"
             ARGS+=(
               --daemon-version "$RAW"
               --daemon-code "$CODE"
