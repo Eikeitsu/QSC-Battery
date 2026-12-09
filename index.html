@@ -64,7 +64,10 @@
     </div>
     <style>
       #app-loading {
+        box-sizing: border-box;
         min-height: 100vh;
+        min-height: 100dvh;
+        padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
         display: grid;
         place-content: center;
         justify-items: center;
