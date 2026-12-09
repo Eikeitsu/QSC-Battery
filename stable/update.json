@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.07",
-  "versionCode": 2026120701,
-  "zipUrl": "https://eikeitsu.github.io/QSC-Battery/releases/QSC-Battery_v2026.12.07-full.zip",
+  "version": "2026.12.09",
+  "versionCode": 2026120901,
+  "zipUrl": "https://eikeitsu.github.io/QSC-Battery/releases/QSC-Battery_v2026.12.09-full.zip",
   "changelog": "https://eikeitsu.github.io/QSC-Battery/changelog.md",
   "channel": "stable"
 }
