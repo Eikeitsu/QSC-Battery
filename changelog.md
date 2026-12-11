@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 中文
+
+- **文档**：重写使用文档，全新官网体验
+- **修复**：修复无法在 webui 更新 CI 版
+
+### English
+
+- **Docs**: Rewrote the user documentation, with a brand-new website experience.
+- **Fix**: Fixed the issue where the CI build could not be updated from the WebUI.
+
 ## 2026.12.09
 
 ### 中文
