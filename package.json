@@ -12,7 +12,7 @@
     "build:native:cli": "node tooling/scripts/build-native-cli.mjs",
     "build:volkey": "node tooling/scripts/build-volkey.mjs",
     "typecheck:web": "vue-tsc --noEmit -p apps/webui/tsconfig.json",
-    "lint:js": "eslint apps/webui tooling docs/.vitepress eslint.config.js stylelint.config.js commitlint.config.js --max-warnings 0",
+    "lint:js": "eslint apps/webui tooling eslint.config.js stylelint.config.js commitlint.config.js --max-warnings 0",
     "lint:js:fix": "npm run lint:js -- --fix",
     "lint:style": "stylelint \"apps/webui/**/*.{scss,css,vue}\" --allow-empty-input",
     "lint:style:fix": "npm run lint:style -- --fix",
@@ -57,9 +57,9 @@
     "build:module": "npm run build:web && npm run package:module",
     "build:module:all": "npm run build:web && npm run package:module:all",
     "verify:zips": "node tooling/scripts/verify-module-zips.mjs",
-    "dev:docs": "vitepress dev docs",
-    "build:docs": "vitepress build docs",
-    "preview:docs": "vitepress preview docs"
+    "dev:docs": "npm --prefix docs run dev",
+    "build:docs": "npm --prefix docs run build",
+    "preview:docs": "npm --prefix docs run preview"
   },
   "dependencies": {
     "kernelsu-alt": "^3.3.0",

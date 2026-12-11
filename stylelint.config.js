@@ -6,7 +6,10 @@ export default {
     "**/.build/**",
     "**/module/webroot/**",
     "**/archives/**",
-    "**/docs/.vitepress/dist/**",
+    "**/docs/.nuxt/**",
+    "**/docs/.output/**",
+    "**/docs/dist/**",
+    "**/docs/node_modules/**",
   ],
   rules: {
     "selector-class-pattern": null,
@@ -15,7 +18,17 @@ export default {
     "scss/at-rule-no-unknown": [
       true,
       {
-        ignoreAtRules: ["use", "forward", "include", "mixin", "each", "if", "else"],
+        ignoreAtRules: [
+          "use",
+          "forward",
+          "include",
+          "mixin",
+          "each",
+          "if",
+          "else",
+          "theme",
+          "source",
+        ],
       },
     ],
     "no-descending-specificity": null,

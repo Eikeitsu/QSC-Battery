@@ -1,0 +1,16 @@
+{
+  "name": "qsc-battery-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --extends docus",
+    "build": "nuxt generate --extends docus",
+    "preview": "npx serve .output/public",
+    "postinstall": "nuxt prepare --extends docus"
+  },
+  "dependencies": {
+    "docus": "latest",
+    "nuxt": "^4.0.0",
+    "vue-i18n": "^11.4.28"
+  }
+}

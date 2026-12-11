@@ -174,17 +174,18 @@ def export_docs(text: str, lang: str | None = None) -> str:
             omitted_legacy = True
 
     if lang == "en":
-        out_preamble = "# Changelog\n"
+        out_preamble = "---\ntitle: Changelog\ndescription: Release history for QSC-Battery.\n---\n"
         out = render(out_preamble, filtered)
         if omitted_legacy:
             out = (
                 out.rstrip() + "\n\n---\n\nEarlier release notes are available in the "
-                "[Chinese changelog](/reference/changelog) and "
+                "[Chinese changelog](/zh/reference/changelog) and "
                 "[GitHub Releases](https://github.com/Eikeitsu/QSC-Battery/releases).\n"
             )
         return out
 
-    return render(preamble, filtered)
+    zh_preamble = "---\ntitle: 更新日志\ndescription: QSC-Battery 充电控制历史版本更新记录。\n---\n"
+    return render(zh_preamble, filtered)
 
 
 def main() -> int:

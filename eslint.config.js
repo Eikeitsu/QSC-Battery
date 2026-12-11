@@ -11,8 +11,11 @@ const sharedIgnores = {
     "**/.release/**",
     "**/module/webroot/**",
     "**/archives/**",
-    "**/docs/.vitepress/dist/**",
-    "**/docs/.vitepress/cache/**",
+    "**/docs/.nuxt/**",
+    "**/docs/.output/**",
+    "**/docs/dist/**",
+    "**/docs/.data/**",
+    "**/docs/node_modules/**",
     "apps/webui/public/**",
     "tooling/scripts/dev/**",
     "package-lock.json",
@@ -25,7 +28,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   ...pluginVue.configs["flat/recommended"],
   {
-    files: ["apps/webui/**/*.{ts,vue}"],
+    files: ["apps/webui/**/*.{ts,vue}", "docs/app/**/*.{ts,vue}"],
     languageOptions: {
       parser: vueParser,
       parserOptions: {
@@ -40,7 +43,10 @@ export default tseslint.config(
     },
     rules: {
       "vue/multi-word-component-names": "off",
-      "vue/no-undef-components": ["error", { ignorePatterns: ["^Van[A-Z].*"] }],
+      "vue/no-undef-components": [
+        "error",
+        { ignorePatterns: ["^Van[A-Z].*", "^U[A-Z].*"] },
+      ],
       "vue/html-self-closing": [
         "error",
         {
@@ -85,12 +91,12 @@ export default tseslint.config(
   {
     files: [
       "tooling/**/*.{js,mjs,cjs}",
-      "docs/.vitepress/**/*.{js,mjs,cjs}",
       "eslint.config.js",
       "stylelint.config.js",
       "commitlint.config.js",
       "apps/webui/vite.config.ts",
       "apps/webui/vitest.config.ts",
+      "docs/nuxt.config.ts",
     ],
     languageOptions: {
       parser: tseslint.parser,

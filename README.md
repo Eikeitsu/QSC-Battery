@@ -1,5 +1,9 @@
 # 充电控制（QSC-Battery）
 
+<p align="center">
+  <img src="docs/public/brand/qsc-battery-kawaii-logo.svg" alt="充电控制 QSC-Battery" width="420" />
+</p>
+
 面向 Magisk / KernelSU / APatch 的 **充电管理系统**：电量与温度停充、可选电流控制、分级省电、WebUI 与伴侣 APP。
 
 模块显示名：**充电控制** · 模块 id：`QSC_Battery` · 仓库：[Eikeitsu/QSC-Battery](https://github.com/Eikeitsu/QSC-Battery)

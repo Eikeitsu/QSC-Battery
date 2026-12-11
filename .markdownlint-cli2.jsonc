@@ -14,7 +14,10 @@
     "**/.build/**",
     "**/.cursor/**",
     "**/archives/**",
-    "**/docs/.vitepress/dist/**",
+    "**/docs/.output/**",
+    "**/docs/dist/**",
+    "**/docs/.nuxt/**",
+    "**/docs/content/*/index.md",
     "**/docs/public/changelog.md",
   ],
 }

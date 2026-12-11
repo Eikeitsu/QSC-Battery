@@ -5,8 +5,11 @@ release/
 _split_backups/
 .DS_Store
 *.log
-docs/.vitepress/dist
-docs/.vitepress/cache
+docs/.nuxt/
+docs/.output/
+docs/.data/
+docs/dist/
+docs/node_modules/
 .release-body.md
 .release-notes.md
 # 交叉编译产物：由 tooling/scripts/build-native{,-c}.mjs 生成

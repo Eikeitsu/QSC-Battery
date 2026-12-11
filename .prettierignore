@@ -3,8 +3,11 @@ node_modules
 .release
 module/webroot
 archives
-docs/.vitepress/dist
-docs/.vitepress/cache
+docs/.nuxt
+docs/.output
+docs/.data
+docs/dist
+docs/package-lock.json
 package-lock.json
 *.min.js
 *.min.css
