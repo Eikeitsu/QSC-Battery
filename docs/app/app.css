@@ -12,6 +12,193 @@
   --color-emerald-950: #022c22;
 }
 
+/* ==========================================================================
+   QSC-Battery Homepage Theme System (organic | telemetry | kawaii)
+   ========================================================================== */
+
+.qsc-home {
+  --home-radius-card: 1.5rem;
+  --home-radius-pill: 9999px;
+  --home-surface: rgba(255, 255, 255, 0.82);
+  --home-surface-elevated: rgba(255, 255, 255, 0.94);
+  --home-surface-subtle: rgba(245, 245, 244, 0.72);
+  --home-border: rgba(16, 185, 129, 0.18);
+  --home-border-strong: rgba(16, 185, 129, 0.36);
+  --home-shadow: 0 18px 40px -24px rgba(6, 78, 59, 0.22);
+  --home-shadow-hover: 0 24px 48px -22px rgba(5, 150, 105, 0.32);
+  --home-accent-bg: rgba(16, 185, 129, 0.1);
+  --home-accent-text: #047857;
+  --home-hero-bg:
+    radial-gradient(900px 460px at 14% -8%, rgba(16, 185, 129, 0.18), transparent 62%),
+    radial-gradient(760px 420px at 88% 8%, rgba(52, 211, 153, 0.14), transparent 60%),
+    linear-gradient(180deg, #f3fbf7 0%, #fff 56%, #fafaf9 100%);
+  --home-section-bg: transparent;
+  --home-pattern: none;
+  --home-card-hover-y: -3px;
+}
+
+.dark .qsc-home {
+  --home-surface: rgba(28, 25, 23, 0.78);
+  --home-surface-elevated: rgba(28, 25, 23, 0.92);
+  --home-surface-subtle: rgba(41, 37, 36, 0.66);
+  --home-border: rgba(52, 211, 153, 0.18);
+  --home-border-strong: rgba(52, 211, 153, 0.42);
+  --home-shadow: 0 20px 48px -26px rgba(0, 0, 0, 0.72);
+  --home-shadow-hover: 0 24px 52px -20px rgba(16, 185, 129, 0.28);
+  --home-accent-bg: rgba(16, 185, 129, 0.16);
+  --home-accent-text: #6ee7b7;
+  --home-hero-bg:
+    radial-gradient(920px 460px at 14% -8%, rgba(16, 185, 129, 0.2), transparent 62%),
+    radial-gradient(720px 400px at 88% 10%, rgba(20, 184, 166, 0.14), transparent 58%),
+    linear-gradient(180deg, #071913 0%, #0c0a09 58%, #0c0a09 100%);
+}
+
+/* Theme 2: Hardware Telemetry */
+.qsc-home[data-home-theme="telemetry"] {
+  --home-radius-card: 0.625rem;
+  --home-radius-pill: 0.375rem;
+  --home-surface: rgba(248, 250, 252, 0.92);
+  --home-surface-elevated: rgba(255, 255, 255, 0.96);
+  --home-surface-subtle: rgba(241, 245, 249, 0.88);
+  --home-border: rgba(15, 118, 110, 0.24);
+  --home-border-strong: rgba(16, 185, 129, 0.56);
+  --home-shadow:
+    0 0 0 1px rgba(15, 118, 110, 0.08), 0 14px 28px -20px rgba(15, 23, 42, 0.32);
+  --home-shadow-hover:
+    0 0 0 1px rgba(16, 185, 129, 0.45), 0 18px 34px -18px rgba(16, 185, 129, 0.28);
+  --home-accent-bg: rgba(6, 182, 212, 0.12);
+  --home-accent-text: #0f766e;
+  --home-hero-bg: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 60%, #fff 100%);
+  --home-pattern:
+    linear-gradient(rgba(15, 118, 110, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 118, 110, 0.06) 1px, transparent 1px);
+  --home-card-hover-y: -2px;
+}
+
+.dark .qsc-home[data-home-theme="telemetry"] {
+  --home-surface: rgba(15, 23, 42, 0.78);
+  --home-surface-elevated: rgba(15, 23, 42, 0.94);
+  --home-surface-subtle: rgba(30, 41, 59, 0.68);
+  --home-border: rgba(45, 212, 191, 0.24);
+  --home-border-strong: rgba(52, 211, 153, 0.62);
+  --home-shadow: 0 0 0 1px rgba(45, 212, 191, 0.1), 0 20px 44px -26px rgba(0, 0, 0, 0.85);
+  --home-shadow-hover:
+    0 0 0 1px rgba(52, 211, 153, 0.5), 0 20px 44px -22px rgba(16, 185, 129, 0.3);
+  --home-accent-bg: rgba(45, 212, 191, 0.14);
+  --home-accent-text: #5eead4;
+  --home-hero-bg:
+    radial-gradient(780px 360px at 78% 10%, rgba(6, 182, 212, 0.16), transparent 60%),
+    linear-gradient(180deg, #060d17 0%, #090d14 60%, #0c0a09 100%);
+  --home-pattern:
+    linear-gradient(rgba(45, 212, 191, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.07) 1px, transparent 1px);
+}
+
+/* Theme 3: Soft Kawaii Editorial */
+.qsc-home[data-home-theme="kawaii"] {
+  --home-radius-card: 1.85rem;
+  --home-radius-pill: 9999px;
+  --home-surface: rgba(255, 253, 249, 0.94);
+  --home-surface-elevated: #fff;
+  --home-surface-subtle: rgba(254, 249, 242, 0.9);
+  --home-border: rgba(16, 185, 129, 0.34);
+  --home-border-strong: rgba(244, 114, 182, 0.55);
+  --home-shadow:
+    0 6px 0 rgba(16, 185, 129, 0.14), 0 18px 34px -20px rgba(244, 114, 182, 0.22);
+  --home-shadow-hover:
+    0 10px 0 rgba(16, 185, 129, 0.2), 0 22px 38px -18px rgba(244, 114, 182, 0.32);
+  --home-accent-bg: rgba(251, 207, 232, 0.36);
+  --home-accent-text: #047857;
+  --home-hero-bg:
+    radial-gradient(740px 420px at 10% 0%, rgba(167, 243, 208, 0.45), transparent 60%),
+    radial-gradient(640px 380px at 90% 10%, rgba(254, 215, 170, 0.38), transparent 58%),
+    radial-gradient(520px 320px at 65% 80%, rgba(251, 207, 232, 0.3), transparent 60%),
+    linear-gradient(180deg, #fffdf8 0%, #fffbf5 65%, #fff 100%);
+  --home-pattern: radial-gradient(rgba(16, 185, 129, 0.13) 1.25px, transparent 1.25px);
+  --home-card-hover-y: -4px;
+}
+
+.dark .qsc-home[data-home-theme="kawaii"] {
+  --home-surface: rgba(34, 30, 32, 0.86);
+  --home-surface-elevated: rgba(42, 36, 39, 0.95);
+  --home-surface-subtle: rgba(48, 41, 45, 0.72);
+  --home-border: rgba(110, 231, 183, 0.28);
+  --home-border-strong: rgba(244, 114, 182, 0.5);
+  --home-shadow: 0 6px 0 rgba(16, 185, 129, 0.18), 0 20px 40px -22px rgba(0, 0, 0, 0.72);
+  --home-shadow-hover:
+    0 10px 0 rgba(244, 114, 182, 0.22), 0 24px 44px -18px rgba(0, 0, 0, 0.78);
+  --home-accent-bg: rgba(244, 114, 182, 0.18);
+  --home-accent-text: #a7f3d0;
+  --home-hero-bg:
+    radial-gradient(760px 400px at 12% 0%, rgba(16, 185, 129, 0.2), transparent 62%),
+    radial-gradient(620px 360px at 88% 12%, rgba(244, 114, 182, 0.16), transparent 60%),
+    linear-gradient(180deg, #171316 0%, #121012 65%, #0c0a09 100%);
+  --home-pattern: radial-gradient(rgba(167, 243, 208, 0.11) 1.25px, transparent 1.25px);
+}
+
+/* Shared homepage surface utilities */
+.qsc-home-hero-surface {
+  background-image: var(--home-hero-bg);
+}
+
+.qsc-home-pattern {
+  background-image: var(--home-pattern);
+  background-size: 28px 28px;
+}
+
+.qsc-home[data-home-theme="kawaii"] .qsc-home-pattern {
+  background-size: 22px 22px;
+}
+
+.qsc-home-card {
+  border-radius: var(--home-radius-card);
+  background: var(--home-surface);
+  border: 1px solid var(--home-border);
+  box-shadow: var(--home-shadow);
+  backdrop-filter: blur(12px);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+.qsc-home[data-home-theme="kawaii"] .qsc-home-card {
+  border-width: 1.5px;
+}
+
+.qsc-home-card-interactive:hover {
+  transform: translateY(var(--home-card-hover-y));
+  border-color: var(--home-border-strong);
+  box-shadow: var(--home-shadow-hover);
+}
+
+.qsc-home-pill {
+  border-radius: var(--home-radius-pill);
+  background: var(--home-accent-bg);
+  color: var(--home-accent-text);
+  border: 1px solid var(--home-border);
+}
+
+.qsc-home-mono-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+/* Smooth reveal for Full vs Compact mode sections */
+.qsc-section-fade-enter-active,
+.qsc-section-fade-leave-active {
+  transition:
+    opacity 240ms ease,
+    transform 240ms ease;
+}
+
+.qsc-section-fade-enter-from,
+.qsc-section-fade-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
 /* Mobile touch & responsive polish */
 input[type="range"] {
   touch-action: pan-y;
@@ -35,5 +222,17 @@ label {
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qsc-home-card,
+  .qsc-section-fade-enter-active,
+  .qsc-section-fade-leave-active {
+    transition: none;
+  }
+
+  .qsc-home-card-interactive:hover {
+    transform: none;
   }
 }

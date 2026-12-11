@@ -12,7 +12,7 @@
   "*.{json,html,yml,yaml}": ["prettier --write --ignore-unknown"],
   "*.md": [
     "node tooling/scripts/lint-cjk.mjs --fix",
-    "prettier --write --ignore-unknown",
+    "node tooling/scripts/format-md.mjs",
     "markdownlint-cli2 --fix"
   ],
   "*.py": ["node tooling/scripts/lint-py.mjs --fix"],
