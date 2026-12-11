@@ -2,8 +2,8 @@
 const { locale, locales, switchLocalePath } = useDocusI18n();
 
 const currentLabel = computed(() => {
-  if (locale.value === "zh") return "中文";
-  if (locale.value === "en") return "EN";
+  if (locale.value.toLowerCase().startsWith("zh")) return "中文";
+  if (locale.value.toLowerCase().startsWith("en")) return "EN";
   return locales.find((item) => item.code === locale.value)?.name || locale.value;
 });
 </script>

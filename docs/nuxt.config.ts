@@ -15,9 +15,9 @@ export default defineNuxtConfig({
   },
 
   i18n: {
-    defaultLocale: "zh",
+    defaultLocale: "zh-CN",
     locales: [
-      { code: "zh", name: "简体中文", language: "zh-CN", file: "zh.json" },
+      { code: "zh-CN", name: "简体中文", language: "zh-CN" },
       { code: "en", name: "English", language: "en-US" },
     ],
   },
@@ -70,7 +70,7 @@ export default defineNuxtConfig({
 
   nitro: {
     prerender: {
-      routes: ["/zh", "/en"],
+      routes: ["/zh-cn", "/en"],
       crawlLinks: true,
     },
   },

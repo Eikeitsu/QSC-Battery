@@ -117,8 +117,8 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
       titleSuffix: "。",
       description:
         "适用于 Magisk / KernelSU / APatch 的充电控制模块。默认策略温和稳妥，支持电量与温度停充、可选旁路供电与限流、分级省电待机，配套 WebUI、伴侣 APP 与快捷磁贴。",
-      primaryCta: { label: "快速安装", to: "/zh/guide/install" },
-      secondaryCta: { label: "功能介绍", to: "/zh/guide/features" },
+      primaryCta: { label: "快速安装", to: "/zh-cn/guide/install" },
+      secondaryCta: { label: "功能介绍", to: "/zh-cn/guide/features" },
       githubLabel: "GitHub",
       chips: ["Magisk / KSU / APatch", "不改系统温控", "开源免费"],
     },
@@ -165,7 +165,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "自定义停充与恢复阈值、过热自动停充、定时段与按 App 停充；无线充电可独立设置策略，整夜插电也不必担心高压满充。",
           icon: "i-lucide-battery-charging",
-          to: "/zh/guide/features",
+          to: "/zh-cn/guide/features",
           tag: "核心保护",
           featured: true,
           viz: "stop-curve",
@@ -178,7 +178,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "安装时按需启用。支持旁路直供主板、慢充、温度阶梯限流、游戏限流与拦截电脑 USB 低速微充，边玩边充不再发烫。",
           icon: "i-lucide-zap",
-          to: "/zh/guide/features",
+          to: "/zh-cn/guide/features",
           tag: "进阶可选",
           featured: true,
           viz: "bypass-flow",
@@ -191,7 +191,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "未插电自动进入日常/深度休眠与夜间省电，插拔充电器通过 qscd 即时唤醒，尽量贴近原生待机功耗。",
           icon: "i-lucide-moon",
-          to: "/zh/interfaces/qscd",
+          to: "/zh-cn/interfaces/qscd",
           tag: "低功耗",
         },
         {
@@ -201,7 +201,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "在 KernelSU / APatch / WebUI-X 开箱即用，实时电量曲线、状态诊断与全部开关一屏掌控。",
           icon: "i-lucide-layout-dashboard",
-          to: "/zh/interfaces/webui",
+          to: "/zh-cn/interfaces/webui",
           tag: "可视化",
         },
         {
@@ -211,7 +211,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "原生 Android 应用与控制中心磁贴，一键暂停模块或临时充满，配置与模块实时同步。",
           icon: "i-lucide-smartphone",
-          to: "/zh/interfaces/app",
+          to: "/zh-cn/interfaces/app",
           tag: "原生体验",
         },
         {
@@ -221,7 +221,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "完整命令行接口，可接入 Tasker、MacroDroid 或快捷方式，按电量、时间与场景自动切换策略。",
           icon: "i-lucide-terminal",
-          to: "/zh/interfaces/cli",
+          to: "/zh-cn/interfaces/cli",
           tag: "自动化",
         },
       ],
@@ -271,7 +271,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "日常推荐 full 或 rust 版本；追求极致精简可选 sh / lite，文档内提供互动选型器。",
           icon: "i-lucide-package-check",
-          to: "/zh/guide/install",
+          to: "/zh-cn/guide/install",
           action: "打开选型器",
         },
         {
@@ -280,7 +280,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "在 Magisk / KernelSU / APatch 中刷入 zip，安装过程中可按音量键选择是否开启电流控制。",
           icon: "i-lucide-download",
-          to: "/zh/guide/install",
+          to: "/zh-cn/guide/install",
           action: "查看安装指南",
         },
         {
@@ -289,7 +289,7 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
           description:
             "无需手改文本，直接拖动滑块设定停充阈值、高温上限，或添加快捷磁贴一键控制。",
           icon: "i-lucide-sliders-horizontal",
-          to: "/zh/interfaces/webui",
+          to: "/zh-cn/interfaces/webui",
           action: "了解控制方式",
         },
       ],
@@ -299,8 +299,8 @@ export const HOME_CONTENT: Record<HomeLang, HomeContent> = {
       title: "准备好保护你的电池了吗？",
       description:
         "支持绝大多数主流 Android 机型，提供多种变体包与完善文档，按需选择即可上手。",
-      primary: { label: "立即安装", to: "/zh/guide/install" },
-      secondary: { label: "常见问题", to: "/zh/guide/faq" },
+      primary: { label: "立即安装", to: "/zh-cn/guide/install" },
+      secondary: { label: "常见问题", to: "/zh-cn/guide/faq" },
     },
   },
   en: {

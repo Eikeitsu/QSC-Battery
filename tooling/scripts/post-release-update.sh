@@ -194,11 +194,11 @@ fi
 python3 tooling/scripts/promote-changelog.py --export-docs changelog.md \
   docs/public/changelog.md
 python3 tooling/scripts/promote-changelog.py --export-docs --lang zh changelog.md \
-  docs/content/zh/3.reference/2.changelog.md
+  docs/content/zh-cn/3.reference/2.changelog.md
 python3 tooling/scripts/promote-changelog.py --export-docs --lang en changelog.md \
   docs/content/en/3.reference/2.changelog.md
 
-git add docs/public/changelog.md docs/content/zh/3.reference/2.changelog.md docs/content/en/3.reference/2.changelog.md changelog.md
+git add docs/public/changelog.md docs/content/zh-cn/3.reference/2.changelog.md docs/content/en/3.reference/2.changelog.md changelog.md
 if [ "$PUBLISH_ZIPS" = "true" ]; then
   git add update.json docs/public/update.json module/module.prop
 fi

@@ -179,7 +179,7 @@ def export_docs(text: str, lang: str | None = None) -> str:
         if omitted_legacy:
             out = (
                 out.rstrip() + "\n\n---\n\nEarlier release notes are available in the "
-                "[Chinese changelog](/zh/reference/changelog) and "
+                "[Chinese changelog](/zh-cn/reference/changelog) and "
                 "[GitHub Releases](https://github.com/Eikeitsu/QSC-Battery/releases).\n"
             )
         return out
