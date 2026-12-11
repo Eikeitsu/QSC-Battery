@@ -8,6 +8,7 @@ docs/.output
 docs/.data
 docs/dist
 docs/package-lock.json
+docs/content/*/index.md
 package-lock.json
 *.min.js
 *.min.css
