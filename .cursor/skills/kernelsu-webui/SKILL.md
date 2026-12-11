@@ -95,8 +95,11 @@ All APIs are ESM named exports from `'kernelsu-alt'` (or from the relative path 
 
 `exec` is **blocking**: while a command runs, the WebUI screen freezes until the shell returns.
 
-- Use **`exec`** only for fast, short-lived commands (reading a small config, toggling a flag, quick checks).
-- Use **`spawn`** for long-running scripts, loops, downloads, scans, or anything whose output should stream live — `spawn` is non-blocking and keeps the UI responsive.
+- Use **`exec`** for short-lived commands or any inline shell script that contains quotes, variables, pipes, or newlines.
+- Use **`spawn`** for long-running commands with simple arguments (e.g. `spawn("sh", ["/path/to/script.sh"])` or `spawn("pm", ["list", "packages"])`) or streaming output.
+- **Cross-manager `spawn` caveats (APatch / FolkPatch / older KSU):**
+  - Do **not** pass arbitrary inline scripts via `spawn("sh", ["-c", script])`. Many managers' `WebViewInterface.spawn` join `command` and `args` into a single shell string without proper escaping, which breaks scripts containing quotes, `$VAR`, or newlines. For inline scripts, use `exec(script)` or invoke a standalone script file.
+  - `stdout.on("data", chunk)` / `stderr.on("data", chunk)` are delivered line-by-line **without** trailing `\n` in `libsu`. Append `\n` (or collect into an array and `.join("\n")`) instead of `stdout += chunk`.
 
 ### Edge-to-Edge & Safe-Area Insets
 
@@ -234,7 +237,7 @@ The `io` interface is a `java.io`-like API built on `libsu`.
 
 - General/small file operations can still be implemented via `exec`/`spawn`.
 - Use `io.FileInputStream`, `io.FileOutputStream`, and `io.RandomAccessFile` for **large files**, because transferring large payloads through the WebUI shell bridge is too heavy.
-- Because `io` is relatively new compared to older WebUI APIs, always gate usage with `io.support === true`. If `!io.support`, inform the user to update their KernelSU WebUI provider (or fall back to shell commands when appropriate for small operations).
+- Because `io` is relatively new compared to older WebUI APIs, always gate usage with `io.support === true`. If `!io.support` — **or if `stream.write()` returns `false` / throws at runtime** (some managers expose `io` but fail on specific paths such as `/data/local/tmp`) — close the stream and fall back to a shell writer instead of returning failure immediately.
 
 ### Standard HTML File Upload & Download
 

@@ -1,11 +1,4 @@
-import {
-  exec as ksuExec,
-  io,
-  isKsuWebui,
-  pm,
-  spawn as ksuSpawn,
-  toast as ksuToast,
-} from "kernelsu-alt";
+import { exec as ksuExec, io, isKsuWebui, pm, toast as ksuToast } from "kernelsu-alt";
 import type { ExecResult } from "@/shared/types";
 
 export { io, pm, ksuToast as nativeToast };
@@ -76,53 +69,12 @@ function runExecOnce(cmd: string, timeoutMs: number): Promise<ExecResult> {
 }
 
 /**
- * 非阻塞执行长耗时 shell 命令（底层使用 kernelsu-alt 的 spawn，不冻结 WebUI 界面）。
- * 不支持 spawn 的旧运行时自动降级到 exec。
+ * 执行长耗时 shell 命令。
+ * 注：APatch / FolkPatch / 部分 KSU 的 ksu.spawn 会把 args 直接空格拼接给 sh，
+ * 传入含引号、换行或变量的脚本会被截断，因此统一走低优先级异步队列 exec。
  */
 export function spawnExec(cmd: string, timeoutMs = 60_000): Promise<ExecResult> {
-  if (!hasBridge()) {
-    return Promise.resolve({ errno: -1, stdout: "", stderr: "no_ksu_bridge" });
-  }
-  const rawKsu = (globalThis as unknown as { ksu?: { spawn?: unknown } }).ksu;
-  if (typeof rawKsu?.spawn !== "function") {
-    return exec(cmd, timeoutMs, "low");
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    let stdout = "";
-    let stderr = "";
-    const finish = (result: ExecResult) => {
-      if (settled) return;
-      settled = true;
-      resolve(result);
-    };
-
-    const timer = setTimeout(() => {
-      finish({ errno: -2, stdout, stderr: stderr || "timeout" });
-    }, timeoutMs);
-
-    try {
-      const child = ksuSpawn("sh", ["-c", cmd]);
-      child.stdout.on("data", (chunk: string) => {
-        stdout += chunk;
-      });
-      child.stderr.on("data", (chunk: string) => {
-        stderr += chunk;
-      });
-      child.on("exit", (code: number) => {
-        clearTimeout(timer);
-        finish({ errno: typeof code === "number" ? code : 0, stdout, stderr });
-      });
-      child.on("error", (err: Error) => {
-        clearTimeout(timer);
-        finish({ errno: -1, stdout, stderr: stderr || String(err) });
-      });
-    } catch (error) {
-      clearTimeout(timer);
-      finish({ errno: -1, stdout, stderr: String(error) });
-    }
-  });
+  return exec(cmd, timeoutMs, "low");
 }
 
 function pickNextTask(): QueuedExec | null {

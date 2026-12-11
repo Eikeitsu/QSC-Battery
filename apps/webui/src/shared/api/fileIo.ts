@@ -27,19 +27,21 @@ export async function writeBinaryFile(dest: string, data: ArrayBuffer): Promise<
       const stream = io.FileOutputStream();
       const id = stream.open(dest, false);
       if (id) {
+        let ioOk = true;
         try {
           const ioChunk = 1024 * 1024;
           for (let i = 0; i < bytes.length; i += ioChunk) {
             const slice = bytes.subarray(i, Math.min(i + ioChunk, bytes.length));
             if (!stream.write(id, bytesToBase64(slice))) {
-              return false;
+              ioOk = false;
+              break;
             }
           }
-          stream.flush(id);
+          if (ioOk) stream.flush(id);
         } finally {
           stream.close(id);
         }
-        return io.File(dest).length() > 0;
+        if (ioOk && io.File(dest).length() > 0) return true;
       }
     } catch {
       /* fall back to shell writer */
