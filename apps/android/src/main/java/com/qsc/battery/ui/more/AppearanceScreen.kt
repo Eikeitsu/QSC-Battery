@@ -155,7 +155,7 @@ fun AppearanceScreen(
 
             ChargeSection(title = t("android.config.more")) {
                 ChargeListRow(
-                    title = t("android.appearance.palette"),
+                    title = t("android.appearance.palette_title"),
                     summary = t("android.appearance.palette_summary"),
                     onClick = onOpenPalette,
                 )

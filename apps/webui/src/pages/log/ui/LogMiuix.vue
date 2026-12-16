@@ -98,7 +98,7 @@ const store = useAppStore();
           :disabled="exporting"
           @click="$emit('export')"
         >
-          {{ exporting ? t("webui.log.exporting") : t("webui.log.export") }}
+          {{ exporting ? t("webui.log.exporting") : t("webui.log.export_action") }}
         </button>
       </div>
     </section>
@@ -137,7 +137,7 @@ const store = useAppStore();
           :disabled="exporting"
           @click="$emit('export')"
         >
-          {{ exporting ? t("webui.log.exporting") : t("webui.log.export") }}
+          {{ exporting ? t("webui.log.exporting") : t("webui.log.export_action") }}
         </button>
       </div>
       <div class="events-miuix__body">

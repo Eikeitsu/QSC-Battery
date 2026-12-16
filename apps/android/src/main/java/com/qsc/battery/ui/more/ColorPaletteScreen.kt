@@ -64,7 +64,7 @@ fun ColorPaletteScreen(
     val selectedLabel = t("android.common.selected")
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = t("android.appearance.palette"), onBack = onBack)
+        ChargeTopBar(title = t("android.appearance.palette_title"), onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()

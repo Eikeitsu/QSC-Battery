@@ -150,7 +150,7 @@ const {
     </template>
 
     <template v-if="theme.uiCustom && theme.themePack === ThemePack.Md3">
-      <van-cell :title="t('webui.appearance.md3_seed')" :label="theme.md3Seed" />
+      <van-cell :title="t('webui.appearance.md3_seed_label')" :label="theme.md3Seed" />
       <div class="pad">
         <ChipGroup
           :options="MD3_SEED_PRESETS"

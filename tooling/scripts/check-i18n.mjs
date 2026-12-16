@@ -200,6 +200,26 @@ if (zh && en) {
   }
 }
 
+// Leaf keys must not also be parents — WebUI expands flat keys into nested objects for
+// vue-i18n, so `foo.bar` + `foo.bar.baz` makes `t('foo.bar')` return the raw key.
+for (const locale of requiredLocales) {
+  const flat = messagesByLocale.get(locale);
+  if (!flat) continue;
+  const keys = Object.keys(flat).sort();
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const prefix = `${key}.`;
+    for (let j = i + 1; j < keys.length; j++) {
+      const child = keys[j];
+      if (!child.startsWith(prefix)) break;
+      fail(
+        `${locale}: nest conflict — leaf "${key}" has child "${child}" (rename the leaf, e.g. ${key}_label)`,
+      );
+      break;
+    }
+  }
+}
+
 // Scoped packs (i18n/scoped) and shipped mirrors must equal the scope of the source.
 if (catalog?.locales && typeof catalog.locales === "object") {
   for (const locale of messagesByLocale.keys()) {

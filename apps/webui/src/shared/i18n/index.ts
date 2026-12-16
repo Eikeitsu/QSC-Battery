@@ -27,8 +27,11 @@ const BUILTIN_MESSAGES: Record<UiLocale, FlatMessages> = {
 };
 
 function expandMessages(flat: FlatMessages): NestedMessages {
+  // Longest paths first so leaf parents like `webui.log.export` are not wiped by
+  // later child keys (`webui.log.export.err.*`). Prefer renaming conflicts instead.
+  const entries = Object.entries(flat).sort((a, b) => b[0].length - a[0].length);
   const root: NestedMessages = {};
-  for (const [path, message] of Object.entries(flat)) {
+  for (const [path, message] of entries) {
     const parts = path.split(".").filter(Boolean);
     if (
       !parts.length ||
@@ -37,15 +40,33 @@ function expandMessages(flat: FlatMessages): NestedMessages {
       continue;
     }
     let node = root;
-    parts.forEach((part, index) => {
+    let skipped = false;
+    for (let index = 0; index < parts.length; index++) {
+      const part = parts[index]!;
       if (index === parts.length - 1) {
+        const current = node[part];
+        if (current && typeof current === "object") {
+          console.warn(
+            `[i18n] nest conflict: leaf "${path}" skipped because child keys already exist`,
+          );
+          skipped = true;
+          break;
+        }
         node[part] = message;
-        return;
+        break;
       }
       const current = node[part];
-      if (!current || typeof current === "string") node[part] = {};
+      if (typeof current === "string") {
+        console.warn(
+          `[i18n] nest conflict: cannot nest under leaf "${parts.slice(0, index + 1).join(".")}" for "${path}"`,
+        );
+        skipped = true;
+        break;
+      }
+      if (!current) node[part] = {};
       node = node[part] as NestedMessages;
-    });
+    }
+    void skipped;
   }
   return root;
 }

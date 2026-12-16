@@ -76,10 +76,10 @@ export const BYPASS_MODE_PRESETS: ChipOption[] = [
 /** id 为空表示不过滤（全部） */
 export const LOG_LEVEL_PRESETS: ChipOption[] = [
   { id: "", l: "webui.common.all" },
-  { id: LogLevel.Info, l: "Info" },
-  { id: LogLevel.Warn, l: "Warn" },
-  { id: LogLevel.Error, l: "Error" },
-  { id: LogLevel.Debug, l: "Debug" },
+  { id: LogLevel.Info, l: "webui.log.level_info" },
+  { id: LogLevel.Warn, l: "webui.log.level_warn" },
+  { id: LogLevel.Error, l: "webui.log.level_error" },
+  { id: LogLevel.Debug, l: "webui.log.level_debug" },
 ];
 
 export const SMALL_CURRENT_PRESETS: ChipOption[] = [

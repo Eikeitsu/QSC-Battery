@@ -32,7 +32,7 @@ internal fun UpdateChannelSection(
     onPendingCi: () -> Unit,
     session: UpdatesSession,
 ) {
-    ChargeSection(title = t("android.updates.channel")) {
+    ChargeSection(title = t("android.updates.channel_title")) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier

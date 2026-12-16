@@ -79,7 +79,7 @@ const store = useAppStore();
             {{ t("webui.log.clear") }}
           </van-button>
           <van-button size="small" plain :loading="exporting" @click="$emit('export')">
-            {{ t("webui.log.export") }}
+            {{ t("webui.log.export_action") }}
           </van-button>
         </div>
       </div>
@@ -120,7 +120,7 @@ const store = useAppStore();
             {{ t("webui.log.clear") }}
           </van-button>
           <van-button size="small" plain :loading="exporting" @click="$emit('export')">
-            {{ t("webui.log.export") }}
+            {{ t("webui.log.export_action") }}
           </van-button>
         </div>
       </div>
