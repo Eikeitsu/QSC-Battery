@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use crate::alarm::{hold_wakelock, AlarmWait, HOLD_MS_CAP, TOKEN_FILE, TOKEN_SOCK};
 use crate::common::{
     parse_secs, read_int, read_text, BatterySnapshot, UeventSocket, EXIT_OK, EXIT_UNUSABLE,
     RECV_BUF, RECV_MIN_TIMEOUT, WAIT_FLOOR_DEFAULT, WAIT_MAX_CAP, WAIT_MAX_DEFAULT,
 };
-use crate::alarm::{hold_wakelock, AlarmWait, HOLD_MS_CAP, TOKEN_FILE, TOKEN_SOCK};
 use crate::wake::{alarm_uevent_or_wake, poll_uevent_or_wake, WakeSource, WakeWatch};
 
 /// watch 的阈值参数。None = 该项不参与判断
@@ -335,7 +335,10 @@ fn watch_inner(max_secs: u64, floor_secs: u64, th: &Thresholds) -> u8 {
         None
     };
     if th.alarm {
-        eprintln!("qscd: alarm={}", alarm.as_ref().map_or("off", AlarmWait::kind));
+        eprintln!(
+            "qscd: alarm={}",
+            alarm.as_ref().map_or("off", AlarmWait::kind)
+        );
     }
     if floor_secs > 0 {
         match &alarm {

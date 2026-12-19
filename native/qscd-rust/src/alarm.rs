@@ -77,7 +77,12 @@ impl AlarmWait {
         let mut evs: [libc::epoll_event; 4] = unsafe { std::mem::zeroed() };
         // SAFETY: evs 在调用期间有效，长度与 maxevents 一致
         let n = unsafe {
-            libc::epoll_wait(self.epoll, evs.as_mut_ptr(), evs.len() as libc::c_int, timeout_ms)
+            libc::epoll_wait(
+                self.epoll,
+                evs.as_mut_ptr(),
+                evs.len() as libc::c_int,
+                timeout_ms,
+            )
         };
         if n < 0 {
             let err = std::io::Error::last_os_error();
@@ -139,5 +144,6 @@ pub(crate) fn hold_wakelock(root: &str, ms: u64) -> bool {
         return false;
     };
     let ns = ms.saturating_mul(1_000_000);
-    f.write_all(format!("{HOLD_LOCK_NAME} {ns}\n").as_bytes()).is_ok()
+    f.write_all(format!("{HOLD_LOCK_NAME} {ns}\n").as_bytes())
+        .is_ok()
 }

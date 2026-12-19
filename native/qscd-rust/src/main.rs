@@ -976,7 +976,10 @@ mod tests {
         let root_s = root.to_string_lossy().to_string();
         assert!(!crate::alarm::hold_wakelock(&root_s, 0));
         assert!(crate::alarm::hold_wakelock(&root_s, 3000));
-        assert_eq!(std::fs::read_to_string(&node).unwrap(), "qscd_hold 3000000000\n");
+        assert_eq!(
+            std::fs::read_to_string(&node).unwrap(),
+            "qscd_hold 3000000000\n"
+        );
         std::fs::remove_dir_all(&root).ok();
     }
 
