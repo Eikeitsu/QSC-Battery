@@ -122,6 +122,12 @@ if [ "$charge_eval" = "1" ]; then
 		if [ ! -f "$DATADIR/power_switch" ]; then
 			first_stop=1
 		fi
+		# 判定到写完节点之间不许进休眠：延时与短等的 sleep 走单调时钟，
+		# 息屏休眠会把这几秒拖到下一次电量事件（实测 1 分钟上下，冲过 1~2%）
+		if [ "$first_stop" = "1" ]; then
+			_seq_hold="$(qsc_clamp_int "${QSCV_power_stop_time}" 1 120 3)"
+			qsc_wakelock_hold qsc_stop_seq "$((_seq_hold + 30))"
+		fi
 		if [ "$cpu_log" = "0" -a "$charge_full" != "1" -a "$first_stop" = "1" ]; then
 			power_stop_time="${QSCV_power_stop_time}"
 			power_stop_time="$(qsc_clamp_int "$power_stop_time" 1 120 3)"
@@ -208,6 +214,7 @@ if [ "$charge_eval" = "1" ]; then
 		if [ -f "$DATADIR/power_switch" -a "$battery_stop_reason" = "1" ]; then
 			touch "$DATADIR/battery_switch"
 		fi
+		[ "$first_stop" = "1" ] && qsc_wakelock_release qsc_stop_seq
 	else
 		reset_log=1
 	fi

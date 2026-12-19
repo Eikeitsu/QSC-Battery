@@ -174,8 +174,6 @@
   "android.config.advanced.maintain_interval": "Maintenance interval",
   "android.config.advanced.minimum_uptime": "Minimum uptime before shutdown",
   "android.config.advanced.minimum_uptime_unit": "seconds · default 900, 0=unlimited",
-  "android.config.advanced.near_interval": "Near-threshold interval",
-  "android.config.advanced.near_window": "Near window",
   "android.config.advanced.night_saver": "Night power saving",
   "android.config.advanced.night_schedule": "Night schedule",
   "android.config.advanced.night_schedule_empty": "Not configured (tap to add; overnight ranges supported)",

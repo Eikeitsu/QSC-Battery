@@ -14,7 +14,7 @@
  *   data    预置的 data/ 标记文件，值为文件内容
  *   node    注入的停充开关节点：initial=初值，stop/start=写入值，
  *           missing=不创建该文件（用来构造写入失败）
- *   expect  断言；node 省略时不检查节点值
+ *   expect  断言；node 省略时不检查节点值；dataEquals 比对 data/ 文件内容
  */
 
 // 电池温度 sysfs 是 0.1°C 单位；300 = 30.0°C
@@ -646,4 +646,28 @@ export const cases = [
       files: { "charge_history.csv.pending": true, history_last_ts: true },
     },
   },
+
+  // 近阈值阶梯：离停充越近间隔越短；最后 1% 只在真在充时才 3 秒
+  ...[
+    { level: "82", current: "2000000", sleep: "30", note: "差 3%" },
+    { level: "83", current: "2000000", sleep: "15", note: "差 2%" },
+    { level: "84", current: "2000000", sleep: "3", note: "差 1% 且在充" },
+    { level: "84", current: "0", sleep: "15", note: "差 1% 但没在充" },
+  ].map(({ level, current, sleep, note }) => ({
+    name: `近阈值阶梯：${note} → 下一轮 ${sleep}s`,
+    sysfs: {
+      "battery/capacity": level,
+      "battery/status": "Charging",
+      "battery/temp": COOL,
+      "battery/current_now": current,
+      "usb/online": "1",
+    },
+    config: { ...FAST, power_stop: "85", power_start: "80", temperature_switch: "0" },
+    node: { initial: "0", stop: "1", start: "0" },
+    expect: {
+      node: "0",
+      files: { power_switch: false },
+      dataEquals: { loop_sleep: sleep },
+    },
+  })),
 ];

@@ -71,6 +71,7 @@ qsc_service_lean_idle_step() {
 	fi
 	QSC_PS_LAST_PARK_SEC="${QSC_PS_IDLE_EFF:-30}"
 	QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
+	type qsc_ps_near_release >/dev/null 2>&1 && qsc_ps_near_release
 	qsc_ps_wait "${QSC_PS_IDLE_EFF:-30}"
 	# region agent log
 	_wait_rc="$?"
@@ -149,6 +150,10 @@ qsc_service_lean_maintain_step() {
 		[ "$_m" -lt 5 ] 2>/dev/null && _m=5
 	fi
 	# qscd 失效时的兜底睡眠：未拉长的基础值，且不超过本轮巡检时长
+	# 接近恢复阈值：按阶梯收紧，闹钟保证息屏休眠中也按时复查
+	if type qsc_ps_near_plan >/dev/null 2>&1 && qsc_ps_near_plan "$_m"; then
+		_m="$QSC_PS_NEAR_EFF"
+	fi
 	_fb="${QSC_PS_MAINTAIN_BASE_EFF:-$_m}"
 	[ "$_fb" -gt "$_m" ] 2>/dev/null && _fb="$_m"
 	QSC_PS_WAIT_FALLBACK="$_fb"
@@ -159,5 +164,6 @@ qsc_service_lean_maintain_step() {
 	qsc_ps_wait "$_m"
 	_wait_rc="$?"
 	qsc_runtime_trace "H1" "wait_exit" "$_wait_rc"
+	type qsc_ps_near_after_wait >/dev/null 2>&1 && qsc_ps_near_after_wait
 	return 0
 }

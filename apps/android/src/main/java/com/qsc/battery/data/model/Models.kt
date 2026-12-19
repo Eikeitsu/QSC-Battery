@@ -35,10 +35,10 @@ object ConfigKeys {
         "power_saver", "power_profile", "screen_off_saver", "night_saver",
         "deep_idle_enable", "deep_after_sec", "deep_idle_sec", "deep_full_gap_sec",
         "heartbeat_sec", "screen_probe_dumpsys",
-        "loop_interval_sec", "loop_interval_maintain_sec",
+        "loop_interval_maintain_sec",
         "loop_interval_idle_sec", "loop_interval_idle_native_sec",
         "loop_interval_plugged_sec", "loop_interval_plugged_native_sec",
-        "loop_interval_near_window", "native_daemon", "native_impl",
+        "native_daemon", "native_impl",
         "description_enable",
     )
 
@@ -60,7 +60,7 @@ object ConfigKeys {
         "notify_power_status", "low_batt_warn", "low_batt_shutdown", "low_batt_shutdown_delay_sec",
         "low_batt_shutdown_min_uptime_sec", "low_batt_temp_shutdown",
         "temperature_switch", "temperature_switch_stop",
-        "temperature_switch_start", "loop_interval_sec", "loop_interval_maintain_sec",
+        "temperature_switch_start", "loop_interval_maintain_sec",
         "switch_verify_sec", "switch_batch_blind", "switch_hard_verify", "wireless_policy", "app_stop", "app_stop_list",
         "history_enable", "history_interval_sec", "description_enable", "power_saver",
         "power_profile", "screen_off_saver", "night_saver", "deep_idle_enable",
@@ -68,7 +68,7 @@ object ConfigKeys {
         "screen_probe_dumpsys",
         "loop_interval_idle_sec", "loop_interval_idle_native_sec",
         "loop_interval_plugged_sec", "loop_interval_plugged_native_sec",
-        "loop_interval_near_window", "native_daemon", "native_impl", "chart_show",
+        "native_daemon", "native_impl", "chart_show",
     )
 
     val DEFAULTS = mapOf(
@@ -92,7 +92,6 @@ object ConfigKeys {
         "temperature_switch" to "1",
         "temperature_switch_stop" to "60",
         "temperature_switch_start" to "50",
-        "loop_interval_sec" to "3",
         "loop_interval_maintain_sec" to "30",
         "switch_verify_sec" to "1",
         "switch_batch_blind" to "1",
@@ -117,7 +116,6 @@ object ConfigKeys {
         "loop_interval_idle_native_sec" to "1800",
         "loop_interval_plugged_sec" to "15",
         "loop_interval_plugged_native_sec" to "90",
-        "loop_interval_near_window" to "3",
         "native_daemon" to "1",
         "native_impl" to "rust",
         "chart_show" to "1",

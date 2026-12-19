@@ -11,6 +11,8 @@
 //!       其余事件就地吞掉继续等。目的是把充电中「离阈值还远」那段的
 //!       shell 轮次整段省掉，而不牺牲跨阈值的及时性。
 //!       不给任何阈值时行为等同 wait-event。
+//!       `--alarm [--hold-ms N]`：近阈值用。超时改由 CLOCK_BOOTTIME_ALARM 定时器
+//!       计时（休眠中也会到点叫醒），退出前挂一把 N 毫秒自动失效的内核短锁交给 shell。
 //!       退出 0 = 该跑一轮；退出 2 = 不可用（调用方应退回 sleep）
 //!   qscd pkgs <包名列表文件> [--proc-root DIR]
 //!       遍历 /proc/<pid>/cmdline 判断列表里的包有没有在跑主进程。
@@ -26,10 +28,11 @@
 //!       检查 netlink、事件过滤和电源节点读取能力，只读不写。
 //!
 //! 设计约束：本程序不写任何充电节点，也不做停充/恢复决策，只负责「等」与
-//! 「该不该叫醒 shell」。`--maintain` 仅向 datadir 写 `.qscd_maintain_stable`
+//! 「该不该叫醒 shell」。唯一的写入例外是 `--hold-ms` 的带超时短锁。`--maintain` 仅向 datadir 写 `.qscd_maintain_stable`
 //! 标记供 shell lean 跳轮。阈值判定的唯一真理仍在 shell 里——无本二进制
 //! （或 C 版无 maintain-stable）时退回定时/满轮。异常退出最坏是退化轮询。
 
+mod alarm;
 mod common;
 mod diagnose;
 mod plugged;
@@ -51,7 +54,7 @@ use watch::{parse_watch_args, watch};
 
 /// 支持的扩展子命令；features 子命令原样打印
 const FEATURES: &str =
-    "watch pkgs selftest plugged diagnose wake-file maintain-stable maintain-resume maintain-resume-temp";
+    "watch pkgs selftest plugged diagnose wake-file maintain-stable maintain-resume maintain-resume-temp alarm";
 
 /// 判断包名列表里有没有包在跑主进程。
 /// 匹配规则是「cmdline 首字段与包名完全相等」：Android 应用主进程的 cmdline
@@ -254,7 +257,7 @@ fn main() -> ExitCode {
         _ => {
             eprintln!(
                 "usage: qscd wait-event <max_secs> [floor_secs]\n       \
-                 qscd watch --max N [--floor N] [--stop N] [--near N] [--temp-stop N]\n       \
+                 qscd watch --max N [--floor N] [--stop N] [--near N] [--temp-stop N] [--alarm --hold-ms N]\n       \
                  qscd watch --maintain --marker F --active-switch F --datadir D [--resume N] ...\n       \
                  qscd pkgs <list_file> [--proc-root DIR]\n       \
                  qscd plugged | qscd diagnose | qscd probe | qscd features\n       \
@@ -950,5 +953,40 @@ mod tests {
         assert!(th.is_empty());
         assert_eq!(th.wake_reason(true), Some("event"));
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn parse_watch_args_bare_alarm_does_not_eat_next_flag() {
+        let args: Vec<String> = ["--alarm", "--stop", "85", "--hold-ms", "99999"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (_, _, th) = parse_watch_args(&args);
+        assert!(th.alarm);
+        assert_eq!(th.stop, Some(85));
+        assert_eq!(th.hold_ms, crate::alarm::HOLD_MS_CAP);
+    }
+
+    #[test]
+    fn hold_wakelock_writes_timed_lock() {
+        let root = fake_sysfs(&[("battery/capacity", "84")]);
+        let node = root.join("sys/power/wake_lock");
+        std::fs::create_dir_all(node.parent().unwrap()).unwrap();
+        std::fs::write(&node, "").unwrap();
+        let root_s = root.to_string_lossy().to_string();
+        assert!(!crate::alarm::hold_wakelock(&root_s, 0));
+        assert!(crate::alarm::hold_wakelock(&root_s, 3000));
+        assert_eq!(std::fs::read_to_string(&node).unwrap(), "qscd_hold 3000000000\n");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn alarm_timer_fires_within_floor_wait() {
+        // 无 CAP_WAKE_ALARM 的 CI 会退到 CLOCK_BOOTTIME，到期行为一致
+        let Some(a) = crate::alarm::AlarmWait::open(1) else {
+            return;
+        };
+        assert!(matches!(a.kind(), "boottime_alarm" | "boottime"));
+        assert!(a.wait_timer(std::time::Duration::from_secs(5)));
     }
 }

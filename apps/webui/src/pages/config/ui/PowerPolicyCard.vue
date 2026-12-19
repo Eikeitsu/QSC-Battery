@@ -164,24 +164,10 @@ const customOpen = computed(() => store.settings.power_profile === "custom");
           @change="persist"
         />
         <van-field
-          v-model="store.settings.loop_interval_sec"
-          type="digit"
-          :label="t('webui.config.policy.near_sec')"
-          input-align="right"
-          @change="persist"
-        />
-        <van-field
           v-model="store.settings.loop_interval_maintain_sec"
           type="digit"
           :label="t('webui.config.policy.maintain')"
           :placeholder="t('webui.config.policy.maintain_ph')"
-          input-align="right"
-          @change="persist"
-        />
-        <van-field
-          v-model="store.settings.loop_interval_near_window"
-          type="digit"
-          :label="t('webui.config.policy.near_window')"
           input-align="right"
           @change="persist"
         />

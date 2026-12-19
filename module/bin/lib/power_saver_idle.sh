@@ -3,6 +3,7 @@
 
 . "$LIBDIR/power_saver_native.sh"
 . "$LIBDIR/power_saver_xp_edge.sh"
+. "$LIBDIR/power_saver_near.sh"
 
 # 简介开时：qscd 与 viewer 边沿竞速。
 # 返回：0=viewer 打断或 native 成功；1=无法竞速（调用方走可打断短片，勿整段盲等）；其它=native 失败码
@@ -332,14 +333,16 @@ qsc_ps_next_sleep() {
 		return 0
 	fi
 
-	# 插电且接近电量阈值 → 短间隔，保证不冲过阈值
+	# 插电且接近电量阈值 → 按阶梯收紧，保证不冲过阈值（唤醒方式由主服务睡前落实）
 	case "$level$stop" in
 		""|*[!0-9]*) echo "${QSC_PS_LOOP:-3}"; return 0 ;;
 	esac
 	if [ "$stop" -le 100 ] 2>/dev/null \
 		&& [ "$((stop - level))" -le "${QSC_PS_NEAR:-3}" ] 2>/dev/null; then
-		QSC_PS_WAIT_FALLBACK="${QSC_PS_LOOP:-3}"
-		echo "${QSC_PS_LOOP:-3}"
+		_pl="${QSC_PS_LOOP:-3}"
+		qsc_ps_near_tier && _pl="$QSC_PS_NEAR_SECS"
+		QSC_PS_WAIT_FALLBACK="$_pl"
+		echo "$_pl"
 		return 0
 	fi
 

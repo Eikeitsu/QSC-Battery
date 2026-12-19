@@ -34,6 +34,10 @@ if [ -f "$MODDIR/bin/common.sh" ]; then
 		qsc_restore_mca_charge 2>/dev/null || true
 	fi
 	[ -f /sys/power/wake_unlock ] && echo "qsc_stop_chg" > /sys/power/wake_unlock 2>/dev/null || true
+	# 近阈值 / 停充流程短锁本有超时，这里只是不等它自然过期
+	for _wl in qsc_near qsc_stop_seq qscd_hold; do
+		[ -f /sys/power/wake_unlock ] && echo "$_wl" > /sys/power/wake_unlock 2>/dev/null || true
+	done
 	rm -f "$MODDIR/data/wakelock_held" 2>/dev/null || true
 	qsc_clear_active_switch 2>/dev/null || true
 fi

@@ -5,7 +5,8 @@ use crate::common::{
     parse_secs, read_int, read_text, BatterySnapshot, UeventSocket, EXIT_OK, EXIT_UNUSABLE,
     RECV_BUF, RECV_MIN_TIMEOUT, WAIT_FLOOR_DEFAULT, WAIT_MAX_CAP, WAIT_MAX_DEFAULT,
 };
-use crate::wake::{poll_uevent_or_wake, WakeSource, WakeWatch};
+use crate::alarm::{hold_wakelock, AlarmWait, HOLD_MS_CAP, TOKEN_FILE, TOKEN_SOCK};
+use crate::wake::{alarm_uevent_or_wake, poll_uevent_or_wake, WakeSource, WakeWatch};
 
 /// watch 的阈值参数。None = 该项不参与判断
 #[derive(Default, Debug, PartialEq)]
@@ -32,6 +33,10 @@ pub(crate) struct Thresholds {
     pub(crate) resume: Option<i64>,
     /// maintain 恢复充电温度（°C）：温度由高于它降到 ≤ 它时叫醒 shell
     pub(crate) resume_temp: Option<i64>,
+    /// 近阈值：超时改用能把系统从休眠里叫醒的闹钟定时器
+    pub(crate) alarm: bool,
+    /// alarm 模式退出前挂的内核短锁时长（毫秒），0 = 不挂
+    pub(crate) hold_ms: u64,
 }
 
 impl Thresholds {
@@ -140,6 +145,14 @@ impl Thresholds {
     /// 超时收尾：仍稳态则允许 shell 继续 lean。
     /// 恢复条件不在这里判：「满轮是否会恢复」由 shell 按 switch_apply 同口径判定。
     /// 这里若按阈值判，温度卡住、电量已低于恢复值时会反复退出 lean，满轮空转。
+    /// 到点收工：maintain 写稳态标记，其余直接返回
+    fn finish_timeout(&self) -> u8 {
+        if self.maintain {
+            self.finish_maintain();
+        }
+        EXIT_OK
+    }
+
     fn finish_maintain(&self) {
         let stable = self.is_maintain_stable();
         self.write_maintain_stable(stable);
@@ -267,6 +280,17 @@ pub(crate) fn parse_watch_args(args: &[String]) -> (u64, u64, Thresholds) {
                 i += 1;
                 continue;
             }
+            "--alarm" => {
+                th.alarm = true;
+                i += 1;
+                continue;
+            }
+            "--hold-ms" => {
+                th.hold_ms = val
+                    .and_then(|v| v.trim().parse::<u64>().ok())
+                    .unwrap_or(0)
+                    .min(HOLD_MS_CAP)
+            }
             "--marker" => th.marker = val.unwrap_or("").trim().to_string(),
             "--active-switch" => th.active_switch = val.unwrap_or("").trim().to_string(),
             "--datadir" => th.datadir = val.unwrap_or("").trim().to_string(),
@@ -296,33 +320,67 @@ pub(crate) fn parse_watch_args(args: &[String]) -> (u64, u64, Thresholds) {
 }
 
 pub(crate) fn watch(max_secs: u64, floor_secs: u64, th: &Thresholds) -> u8 {
+    let rc = watch_inner(max_secs, floor_secs, th);
+    if th.alarm && rc == EXIT_OK {
+        hold_wakelock(&th.root, th.hold_ms);
+    }
+    rc
+}
+
+fn watch_inner(max_secs: u64, floor_secs: u64, th: &Thresholds) -> u8 {
+    // 闹钟要在 floor 之前就上弦：floor 期间进休眠同样会被拖住
+    let mut alarm = if th.alarm && max_secs > 0 {
+        AlarmWait::open(max_secs)
+    } else {
+        None
+    };
+    if th.alarm {
+        eprintln!("qscd: alarm={}", alarm.as_ref().map_or("off", AlarmWait::kind));
+    }
     if floor_secs > 0 {
-        std::thread::sleep(Duration::from_secs(floor_secs));
+        match &alarm {
+            Some(a) => {
+                if a.wait_timer(Duration::from_secs(floor_secs)) {
+                    return th.finish_timeout();
+                }
+            }
+            None => std::thread::sleep(Duration::from_secs(floor_secs)),
+        }
     }
     let remaining = max_secs.saturating_sub(floor_secs);
     if remaining == 0 {
-        if th.maintain {
-            th.finish_maintain();
-        }
-        return EXIT_OK;
+        return th.finish_timeout();
     }
     let Some(sock) = UeventSocket::open() else {
         eprintln!("qscd: reason=netlink_open");
         return EXIT_UNUSABLE;
     };
     let wake = WakeWatch::open(&th.wake_files);
+    if let Some(a) = &alarm {
+        let sock_ok = a.add(sock.raw_fd(), TOKEN_SOCK);
+        let wake_ok = match &wake {
+            Some(w) => a.add(w.raw_fd(), TOKEN_FILE),
+            None => true,
+        };
+        if !sock_ok || !wake_ok {
+            eprintln!("qscd: alarm=off");
+            alarm = None;
+        }
+    }
     let start = BatterySnapshot::read(&th.root);
     let deadline = Instant::now() + Duration::from_secs(remaining);
     let mut buf = [0u8; RECV_BUF];
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left < RECV_MIN_TIMEOUT {
-            if th.maintain {
-                th.finish_maintain();
-            }
-            return EXIT_OK;
+            return th.finish_timeout();
         }
-        match poll_uevent_or_wake(&sock, wake.as_ref(), &mut buf, left) {
+        let polled = match &alarm {
+            Some(a) => alarm_uevent_or_wake(a, &sock, wake.as_ref(), &mut buf, left),
+            None => poll_uevent_or_wake(&sock, wake.as_ref(), &mut buf, left),
+        };
+        match polled {
+            Ok(WakeSource::Alarm) => return th.finish_timeout(),
             Ok(WakeSource::File { screen_only }) => {
                 // 仅亮灭屏边沿：维持稳态不变，shell 下一步只重算屏幕相关的锁与间隔
                 if th.maintain && !screen_only {

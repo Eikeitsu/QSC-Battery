@@ -222,7 +222,11 @@ qsc_ps_native_wait() {
 				;;
 		esac
 	fi
-	qsc_dbg "qscd wait 进入 secs=$secs floor=$floor watch=$([ -x "$BINDIR/qscd" ] && qsc_ps_watch_supported && echo 1 || echo 0) switch=$([ -f "$DATADIR/power_switch" ] && echo 1 || echo 0)"
+	qsc_dbg "qscd wait 进入 secs=$secs floor=$floor watch=$([ -x "$BINDIR/qscd" ] && qsc_ps_watch_supported && echo 1 || echo 0) switch=$([ -f "$DATADIR/power_switch" ] && echo 1 || echo 0) alarm=${QSC_PS_NEAR_ALARM:-0}"
+	# 近阈值闹钟（qsc_ps_near_plan 置位且守护支持时）：休眠中到点叫醒并交接短锁
+	_near_args=""
+	[ "${QSC_PS_NEAR_ALARM:-0}" = "1" ] &&
+		_near_args="--alarm --hold-ms ${QSC_NEAR_HANDOFF_MS:-5000}"
 	if qsc_ps_watch_supported; then
 		QSC_PS_NATIVE_MODE=watch
 		# region agent log
@@ -233,7 +237,7 @@ qsc_ps_native_wait() {
 			# shellcheck disable=SC2086
 			qsc_ps_native_exec "$secs" "$BINDIR/qscd" watch --max "$secs" --floor "$floor" \
 				--stop "${QSC_PS_STOP:-101}" --near "${QSC_PS_NEAR:-3}" \
-				--temp-stop "${QSC_PS_TEMP_STOP:-999}" $wake_args > /dev/null 2>"$error_file"
+				--temp-stop "${QSC_PS_TEMP_STOP:-999}" $_near_args $wake_args > /dev/null 2>"$error_file"
 			rc="$?"
 		elif [ -f "$DATADIR/power_switch" ] && qsc_ps_plugged &&
 			type qsc_native_has >/dev/null 2>&1 && qsc_native_has maintain-stable; then
@@ -264,7 +268,7 @@ qsc_ps_native_wait() {
 				--marker "$DATADIR/power_switch" \
 				--active-switch "$DATADIR/active_switch" \
 				--datadir "$DATADIR" \
-				$_resume_args $wake_args > /dev/null 2>"$error_file"
+				$_resume_args $_near_args $wake_args > /dev/null 2>"$error_file"
 			rc="$?"
 		else
 			# 未插电 DeepPark：

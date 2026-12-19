@@ -174,8 +174,6 @@
   "android.config.advanced.maintain_interval": "维持间隔",
   "android.config.advanced.minimum_uptime": "开机满秒才关",
   "android.config.advanced.minimum_uptime_unit": "秒 · 默认 900，0=不限",
-  "android.config.advanced.near_interval": "近阈值间隔",
-  "android.config.advanced.near_window": "近窗口",
   "android.config.advanced.night_saver": "夜间省电",
   "android.config.advanced.night_schedule": "夜间时段",
   "android.config.advanced.night_schedule_empty": "未配置（点此添加，支持跨天）",

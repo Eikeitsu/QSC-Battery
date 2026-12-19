@@ -279,8 +279,6 @@
   "webui.config.policy.idle_sec": "Unplugged interval",
   "webui.config.policy.maintain": "Stop maintain",
   "webui.config.policy.maintain_ph": "Baseline; screen-off/night non-MCA may stretch further",
-  "webui.config.policy.near_sec": "Near-threshold interval",
-  "webui.config.policy.near_window": "Near window (%)",
   "webui.config.policy.night": "Night saver",
   "webui.config.policy.night_add": "Add night period",
   "webui.config.policy.night_edit": "Edit night period",

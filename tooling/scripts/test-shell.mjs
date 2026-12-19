@@ -152,6 +152,14 @@ function checkCase(tc, ctx) {
     const got = existsSync(join(ctx.mod, "data", name));
     if (got !== want) errors.push(`data/${name} 存在性应为 ${want}，实际 ${got}`);
   }
+  for (const [name, want] of Object.entries(tc.expect.dataEquals ?? {})) {
+    const got = readTrimmed(join(ctx.mod, "data", name));
+    if (got !== want) {
+      errors.push(
+        `data/${name} 应为 ${JSON.stringify(want)}，实际 ${JSON.stringify(got)}`,
+      );
+    }
+  }
   if (tc.expect.descIncludes) {
     const prop = readTrimmed(join(ctx.mod, "module.prop"));
     const desc = prop.split("\n").find((l) => l.startsWith("description=")) ?? "";

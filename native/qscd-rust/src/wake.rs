@@ -5,6 +5,7 @@ use std::ffi::CString;
 use std::path::Path;
 use std::time::Duration;
 
+use crate::alarm::{AlarmWait, TOKEN_FILE, TOKEN_SOCK, TOKEN_TIMER};
 use crate::common::{UeventSocket, RECV_MIN_TIMEOUT};
 
 /// 亮灭屏旁路文件名。停充维持中它只需让 shell 重新读一次屏幕状态，不必作废稳态
@@ -74,6 +75,10 @@ impl WakeWatch {
         }
     }
 
+    pub(crate) fn raw_fd(&self) -> libc::c_int {
+        self.fd
+    }
+
     fn is_screen_wd(&self, wd: libc::c_int) -> bool {
         self.watched
             .iter()
@@ -123,11 +128,43 @@ impl Drop for WakeWatch {
 /// - Ok(WakeSource::File { screen_only }) 命中旁路文件；screen_only 表示只来自亮灭屏文件
 /// - Ok(WakeSource::Timeout) 本轮超时
 /// - Err 套接字不可用
+/// - Ok(WakeSource::Alarm) 近阈值闹钟到期（休眠期间也计时）
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum WakeSource {
     Power,
     File { screen_only: bool },
     Timeout,
+    Alarm,
+}
+
+/// 与 poll_uevent_or_wake 同口径，改由 AlarmWait 的 epoll 等待（fd 须已注册）
+pub(crate) fn alarm_uevent_or_wake(
+    alarm: &AlarmWait,
+    sock: &UeventSocket,
+    wake: Option<&WakeWatch>,
+    buf: &mut [u8],
+    timeout: Duration,
+) -> std::io::Result<WakeSource> {
+    if timeout < RECV_MIN_TIMEOUT {
+        return Ok(WakeSource::Timeout);
+    }
+    let ready = alarm.wait(timeout)?;
+    if let Some(w) = wake {
+        if ready.contains(&TOKEN_FILE) {
+            return Ok(WakeSource::File {
+                screen_only: w.drain_screen_only(),
+            });
+        }
+    }
+    if ready.contains(&TOKEN_SOCK) {
+        if let Some(true) = sock.recv_nonblock(buf)? {
+            return Ok(WakeSource::Power);
+        }
+    }
+    if ready.contains(&TOKEN_TIMER) && alarm.fired() {
+        return Ok(WakeSource::Alarm);
+    }
+    Ok(WakeSource::Timeout)
 }
 
 pub(crate) fn poll_uevent_or_wake(

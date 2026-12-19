@@ -6,11 +6,16 @@
 
 - **文档**：重写使用文档，全新官网体验
 - **修复**：修复无法在 webui 更新 CI 版
+- **翻译**：补全多语言翻译遗漏的地方
+- **修复**：息屏充电时停充会冲过阈值（如设 85% 实际停在 87%）。系统休眠时模块的计时会暂停，近阈值的短间隔和停充延时都被拖到下一次电量变化（约 1 分钟）。现改为近阈值阶梯：离停充 3%/2%/1% 时按 30/15/3 秒检查，离恢复阈值 3%/2%/1% 时按 120/60/30 秒检查；Rust 守护用系统闹钟定时器在休眠中按时叫醒，最后 1% 与停充写入期间持带超时的短锁（到点由内核自动释放）
+- **移除「近阈值间隔」「近窗口」设置**：阶梯改由模块内置，不再需要手调
 
 ### English
 
 - **Docs**: Rewrote the user documentation, with a brand-new website experience.
 - **Fix**: Fixed the issue where the CI build could not be updated from the WebUI.
+- **Fix**: Charging could overshoot the stop threshold with the screen off (for example, set to 85% but stopping at 87%). While the system sleeps, the module's timers pause, so the short near-threshold interval and the stop delay were pushed back to the next battery-level change (about 1 minute). The module now uses a near-threshold ladder: it checks every 30/15/3 seconds when 3%/2%/1% away from the stop level, and every 120/60/30 seconds when 3%/2%/1% away from the resume level. The Rust daemon uses a system alarm timer to wake on time during sleep, and the last 1% plus the stop write are covered by a short wakelock with a timeout that the kernel releases automatically.
+- **Removed the "Near-threshold interval" and "Near window" settings**: the ladder is now built into the module and no longer needs manual tuning.
 
 ## 2026.12.09
 

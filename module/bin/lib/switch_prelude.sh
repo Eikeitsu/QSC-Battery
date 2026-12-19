@@ -46,7 +46,6 @@ if [ "$wireless_policy" = "ignore" ] && [ "$charge_source" = "wireless" ]; then
 	wireless_skip=1
 fi
 
-loop_interval_sec="${QSCV_loop_interval_sec}"
 loop_interval_maintain_sec="${QSCV_loop_interval_maintain_sec}"
 history_enable="${QSCV_history_enable}"
 history_interval_sec="${QSCV_history_interval_sec}"

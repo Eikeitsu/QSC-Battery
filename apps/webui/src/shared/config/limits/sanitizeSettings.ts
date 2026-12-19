@@ -143,14 +143,6 @@ export function sanitizeSettings(input: Settings): SanitizeResult<Settings> {
   next.temperature_switch_stop = String(tempStop);
   next.temperature_switch_start = String(tempStart);
 
-  const loopN = clampInt(
-    next.loop_interval_sec,
-    2,
-    30,
-    Number(DEFAULTS.loop_interval_sec),
-  );
-  if (String(loopN) !== String(input.loop_interval_sec)) mark(true);
-  next.loop_interval_sec = String(loopN);
   const loopM = clampInt(
     next.loop_interval_maintain_sec,
     3,
@@ -287,14 +279,6 @@ export function sanitizeSettings(input: Settings): SanitizeResult<Settings> {
   );
   if (String(plugNativeI) !== String(input.loop_interval_plugged_native_sec)) mark(true);
   next.loop_interval_plugged_native_sec = String(plugNativeI);
-  const nearW = clampInt(
-    next.loop_interval_near_window,
-    1,
-    20,
-    Number(DEFAULTS.loop_interval_near_window),
-  );
-  if (String(nearW) !== String(input.loop_interval_near_window)) mark(true);
-  next.loop_interval_near_window = String(nearW);
 
   next.native_daemon =
     next.native_daemon === BinaryFlag.Off ? BinaryFlag.Off : BinaryFlag.On;

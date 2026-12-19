@@ -147,7 +147,7 @@ if type qsc_ps_load_conf >/dev/null 2>&1; then
 		"$(qsc_ps_next_sleep "$battery_level" "$power_stop" "$_plugged" \
 			"$temperature" "$_temp_stop")"
 elif type qsc_write_loop_sleep >/dev/null 2>&1; then
-	qsc_write_loop_sleep "$loop_interval_sec" "$loop_interval_maintain_sec"
+	qsc_write_loop_sleep 3 "$loop_interval_maintain_sec"
 fi
 
 qsc_refresh_module_description

@@ -279,8 +279,6 @@
   "webui.config.policy.idle_sec": "未插电间隔",
   "webui.config.policy.maintain": "停充维持",
   "webui.config.policy.maintain_ph": "基线；息屏/夜间非 MCA 会再拉长",
-  "webui.config.policy.near_sec": "近阈值间隔",
-  "webui.config.policy.near_window": "近窗口(%)",
   "webui.config.policy.night": "夜间省电",
   "webui.config.policy.night_add": "添加夜间时段",
   "webui.config.policy.night_edit": "编辑夜间时段",

@@ -212,7 +212,7 @@ pub(crate) fn wait_event_with_wake(max_secs: u64, floor_secs: u64, wake_files: &
                 }
                 return EXIT_OK;
             }
-            Ok(WakeSource::Timeout) => {
+            Ok(WakeSource::Timeout) | Ok(WakeSource::Alarm) => {
                 if std::env::var_os("QSCD_DEBUG").is_some() {
                     eprintln!("qscd: wake=timeout 等待超时，继续监听供电事件");
                 }

@@ -152,7 +152,7 @@ qsc_conf_scan_file() {
 		case "$k" in
 			power_stop|power_start|power_stop_time|charge_full|charge_full_mode \
 			|charge_full_wait_sec|power_reset|unplug_restore \
-			|compatibility_mode|shut_down|loop_interval_sec \
+			|compatibility_mode|shut_down \
 			|loop_interval_maintain_sec|switch_verify_sec|switch_batch_blind|switch_hard_verify|wireless_policy \
 			|app_stop|app_stop_list|history_enable|history_interval_sec \
 			|temperature_switch|temperature_switch_stop|temperature_switch_start \
@@ -656,6 +656,21 @@ $(grep '^power_stop_schedule=' "$CONF" 2>/dev/null)
 EOF
 	[ "$any" = "0" ] && return 0
 	return 1
+}
+
+# 带超时的内核短锁（$1=锁名 $2=秒）。超时由内核自动释放，进程被杀也不会残留。
+# 纳秒用字符串拼接：mksh 算术是 32 位
+qsc_wakelock_hold() {
+	local node="${QSC_SYSFS_ROOT:-}/sys/power/wake_lock"
+	case "$2" in ""|0|*[!0-9]*) return 1 ;; esac
+	[ -w "$node" ] || return 1
+	echo "$1 ${2}000000000" >"$node" 2>/dev/null
+}
+
+qsc_wakelock_release() {
+	local node="${QSC_SYSFS_ROOT:-}/sys/power/wake_unlock"
+	[ -w "$node" ] || return 1
+	echo "$1" >"$node" 2>/dev/null
 }
 
 # 兼容旧名

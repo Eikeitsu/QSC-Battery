@@ -315,6 +315,7 @@ qsc_service_loop_once() {
 		if [ "$_skip_rc" -eq 0 ]; then
 			QSC_SERVICE_SKIP_ROUNDS=$((${QSC_SERVICE_SKIP_ROUNDS:-0} + 1))
 			QSC_SERVICE_LEAN_IDLE=1
+			type qsc_ps_near_release >/dev/null 2>&1 && qsc_ps_near_release
 			# 未插电不再发供电状态通知（无充电态可报）
 			if type qsc_ps_idle_secs >/dev/null 2>&1; then
 				qsc_ps_idle_secs
@@ -376,6 +377,10 @@ qsc_service_loop_once() {
 	esac
 	[ "$_sleep" -ge 2 ] 2>/dev/null || _sleep=3
 	[ "$_sleep" -le 300 ] 2>/dev/null || _sleep=300
+	# 近阈值阶梯：收紧间隔，并保证息屏休眠中也按时醒来
+	if type qsc_ps_near_plan >/dev/null 2>&1 && qsc_ps_near_plan "$_sleep"; then
+		_sleep="$QSC_PS_NEAR_EFF"
+	fi
 	QSC_PS_WAIT_FALLBACK="$_sleep"
 	# region agent log
 	qsc_runtime_trace "H1" "wait_enter" "$_sleep"
@@ -385,4 +390,5 @@ qsc_service_loop_once() {
 	_wait_rc="$?"
 	qsc_runtime_trace "H1" "wait_exit" "$_wait_rc"
 	# endregion
+	type qsc_ps_near_after_wait >/dev/null 2>&1 && qsc_ps_near_after_wait
 }
