@@ -36,6 +36,8 @@ qsc_service_lean_idle_step() {
 	[ "${QSC_SERVICE_LEAN_IDLE:-0}" = "1" ] || return 1
 	[ ! -f "$MODULE_OFF_FLAG" ] || return 1
 	type qsc_ps_plugged >/dev/null 2>&1 || return 1
+	# 插电缓存按秒记，可能是上次醒来那一刻、充电器还没握手完时读的：重扫
+	QSC_PS_PLUG_CACHE_AT=0
 	qsc_ps_plugged && return 1
 	if type qsc_ps_charging_current_live >/dev/null 2>&1 &&
 		qsc_ps_charging_current_live; then
@@ -67,6 +69,14 @@ qsc_service_lean_idle_step() {
 		qsc_unplug_restore_enabled; then
 		QSC_SERVICE_LEAN_IDLE=0
 		qsc_runtime_trace "H1" "lean_exit_after_housekeep" "$QSC_SERVICE_LOOP_COUNT"
+		return 1
+	fi
+	# 本步途中才判出插电（拔线保留停充时 input_suspend=1，系统与 XP 都看不到插电，
+	# qscd 又以启动时的插电态为基线）：此时按未插电长睡，要等下次被别的事叫醒才恢复充电
+	QSC_PS_PLUG_CACHE_AT=0
+	if qsc_ps_plugged; then
+		QSC_SERVICE_LEAN_IDLE=0
+		qsc_runtime_trace "H1" "lean_exit_plugged" "$QSC_SERVICE_LOOP_COUNT"
 		return 1
 	fi
 	QSC_PS_LAST_PARK_SEC="${QSC_PS_IDLE_EFF:-30}"
