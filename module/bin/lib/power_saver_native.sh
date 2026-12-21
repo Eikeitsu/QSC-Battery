@@ -292,6 +292,12 @@ qsc_ps_native_wait() {
 			else
 				_do_park_seg=0
 			fi
+			# 拔线保留停充：跌破恢复点叫醒一次，满轮提前解除停充（旧二进制忽略该参数）
+			_idle_resume=""
+			if [ -f "$DATADIR/power_switch" ] && qsc_ps_resume_points &&
+				[ -n "$QSC_PS_RESUME" ]; then
+				_idle_resume="--resume $QSC_PS_RESUME"
+			fi
 			_park_left=$secs
 			rc=124
 			_ran=0
@@ -306,7 +312,7 @@ qsc_ps_native_wait() {
 				# shellcheck disable=SC2086
 				qsc_ps_native_exec "$_this" "$BINDIR/qscd" watch --max "$_this" --floor "$floor" \
 					--stop "${QSC_PS_STOP:-80}" --near "${QSC_PS_NEAR:-3}" \
-					--temp-stop 999 $wake_args > /dev/null 2>"$error_file"
+					--temp-stop 999 $_idle_resume $wake_args > /dev/null 2>"$error_file"
 				rc="$?"
 				_ran=1
 				qsc_ps_native_parse_stderr "$error_file"

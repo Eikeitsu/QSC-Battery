@@ -9,7 +9,7 @@
 - **翻译**：补全多语言翻译遗漏的地方
 - **修复**：息屏充电时停充会冲过阈值（如设 85% 实际停在 87%）。系统休眠时模块的计时会暂停，近阈值的短间隔和停充延时都被拖到下一次电量变化（约 1 分钟）。现改为近阈值阶梯：离停充 3%/2%/1% 时按 30/15/3 秒检查，离恢复阈值 3%/2%/1% 时按 120/60/30 秒检查；Rust 守护用系统闹钟定时器在休眠中按时叫醒，最后 1% 与停充写入期间持带超时的短锁（到点由内核自动释放）
 - **移除「近阈值间隔」「近窗口」设置**：阶梯改由模块内置，不再需要手调
-- **修复**：关闭「拔线恢复充电」时，停充后拔线、电量降到恢复阈值以下再插电，可能要等好几分钟甚至刷新状态才恢复充电（[#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)）。插电瞬间充电器还没握手完，模块按「未插电」进入长睡，而停充状态下系统看不到插电、不会再叫醒模块。现在进入长睡前会重新确认插电状态
+- **修复**：关闭「拔线恢复充电」时，停充后拔线、电量降到恢复阈值以下再插电，可能要等好几分钟甚至刷新状态才恢复充电（[#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)）。插电瞬间充电器还没握手完，模块按「未插电」进入长睡，而停充状态下系统看不到插电、不会再叫醒模块。现在进入长睡前会重新确认插电状态；并且未插电时电量一降到恢复阈值就提前解除停充，再插电就是普通插电，直接开始充
 
 ### English
 
@@ -17,7 +17,7 @@
 - **Fix**: Fixed the issue where the CI build could not be updated from the WebUI.
 - **Fix**: Charging could overshoot the stop threshold with the screen off (for example, set to 85% but stopping at 87%). While the system sleeps, the module's timers pause, so the short near-threshold interval and the stop delay were pushed back to the next battery-level change (about 1 minute). The module now uses a near-threshold ladder: it checks every 30/15/3 seconds when 3%/2%/1% away from the stop level, and every 120/60/30 seconds when 3%/2%/1% away from the resume level. The Rust daemon uses a system alarm timer to wake on time during sleep, and the last 1% plus the stop write are covered by a short wakelock with a timeout that the kernel releases automatically.
 - **Removed the "Near-threshold interval" and "Near window" settings**: the ladder is now built into the module and no longer needs manual tuning.
-- **Fix**: With "Resume charging on unplug" turned off, unplugging after a charge stop and plugging back in below the resume level could take several minutes, or a manual status refresh, before charging resumed ([#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)). At the moment of plugging in, the charger had not finished its handshake, so the module treated the phone as unplugged and went into a long sleep; while charging is stopped, the system does not see the charger either, so nothing woke the module again. The module now re-checks the plug state before a long sleep.
+- **Fix**: With "Resume charging on unplug" turned off, unplugging after a charge stop and plugging back in below the resume level could take several minutes, or a manual status refresh, before charging resumed ([#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)). At the moment of plugging in, the charger had not finished its handshake, so the module treated the phone as unplugged and went into a long sleep; while charging is stopped, the system does not see the charger either, so nothing woke the module again. The module now re-checks the plug state before a long sleep, and while unplugged it releases the charge stop as soon as the battery drops to the resume level, so plugging back in is a normal plug-in and charging starts right away.
 
 ## 2026.12.09
 

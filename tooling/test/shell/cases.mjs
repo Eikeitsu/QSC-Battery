@@ -507,6 +507,32 @@ export const cases = [
   },
 
   {
+    // #51：拔线保留停充时节点一直停着，再插电系统看不到充电器；
+    // 未插电跌到恢复点就得在满轮里提前解除
+    name: "拔线保留停充、未插电跌到恢复点 → 提前解除停充",
+    sysfs: {
+      "battery/capacity": "88",
+      "battery/status": "Discharging",
+      "battery/temp": COOL,
+      "battery/current_now": "300000",
+    },
+    config: {
+      ...FAST,
+      power_stop: "98",
+      power_start: "90",
+      temperature_switch: "0",
+      unplug_restore: "0",
+    },
+    node: { initial: "1", stop: "1", start: "0" },
+    data: { power_switch: "", battery_switch: "" },
+    activeSwitch: true,
+    expect: {
+      node: "0",
+      files: { power_switch: false, battery_switch: false },
+    },
+  },
+
+  {
     name: "关掉总开关但还原失败 → 保留标记并在简介里报警",
     sysfs: {
       "battery/capacity": "85",

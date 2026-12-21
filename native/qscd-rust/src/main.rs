@@ -13,6 +13,8 @@
 //!       不给任何阈值时行为等同 wait-event。
 //!       `--alarm [--hold-ms N]`：近阈值用。超时改由 CLOCK_BOOTTIME_ALARM 定时器
 //!       计时（休眠中也会到点叫醒），退出前挂一把 N 毫秒自动失效的内核短锁交给 shell。
+//!       `--resume N`（非 maintain）：未插电时电量由高于 N 跌到 ≤ N 叫醒一次，
+//!       供拔线保留停充时提前解除停充。
 //!       退出 0 = 该跑一轮；退出 2 = 不可用（调用方应退回 sleep）
 //!   qscd pkgs <包名列表文件> [--proc-root DIR]
 //!       遍历 /proc/<pid>/cmdline 判断列表里的包有没有在跑主进程。
@@ -257,7 +259,7 @@ fn main() -> ExitCode {
         _ => {
             eprintln!(
                 "usage: qscd wait-event <max_secs> [floor_secs]\n       \
-                 qscd watch --max N [--floor N] [--stop N] [--near N] [--temp-stop N] [--alarm --hold-ms N]\n       \
+                 qscd watch --max N [--floor N] [--stop N] [--near N] [--temp-stop N] [--resume N] [--alarm --hold-ms N]\n       \
                  qscd watch --maintain --marker F --active-switch F --datadir D [--resume N] ...\n       \
                  qscd pkgs <list_file> [--proc-root DIR]\n       \
                  qscd plugged | qscd diagnose | qscd probe | qscd features\n       \
@@ -717,6 +719,28 @@ mod tests {
             th.wake_reason_since(true, Some(77), None),
             Some("near_level")
         );
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn unplugged_latch_wakes_once_when_level_drops_to_resume() {
+        let root = fake_sysfs(&[
+            ("battery/capacity", "90"),
+            ("battery/temp", "300"),
+            ("battery/status", "Discharging"),
+        ]);
+        let mut th = th_for(&root, Some(98), None);
+        th.resume = Some(90);
+        // 91 → 90：跌到恢复点，叫醒
+        assert_eq!(
+            th.wake_reason_since(false, Some(91), None),
+            Some("resume_level")
+        );
+        // 起始已 ≤ 恢复点：不再每个事件叫醒
+        assert!(th.wake_reason_since(false, Some(90), None).is_none());
+        // 未传 --resume（无停充标记）：未插电照旧不因电量叫醒
+        th.resume = None;
+        assert!(th.wake_reason_since(false, Some(91), None).is_none());
         std::fs::remove_dir_all(&root).ok();
     }
 

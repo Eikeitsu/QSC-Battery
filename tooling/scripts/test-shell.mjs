@@ -10,6 +10,7 @@
  *
  * 本机没有 POSIX shell（Windows）时打印跳过并退出 0；CI 或
  * REQUIRE_SHELL_TESTS=1 时视为失败。
+ * QSC_TEST_FILTER=<子串>：只跑名称含该子串的用例（本地排障用）。
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -189,9 +190,11 @@ function main() {
   }
   console.log(`[test:shell] 使用 ${shell.label}`);
 
+  const filter = process.env.QSC_TEST_FILTER;
+  const selected = filter ? cases.filter((tc) => tc.name.includes(filter)) : cases;
   let failed = 0;
   const summary = [];
-  for (const tc of cases) {
+  for (const tc of selected) {
     const ctx = setupCase(tc);
     const run = spawnSync(
       shell.cmd,
@@ -230,7 +233,7 @@ function main() {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, [...head, ...summary, ""].join("\n"));
   }
 
-  console.log(`[test:shell] ${cases.length - failed}/${cases.length} 通过`);
+  console.log(`[test:shell] ${selected.length - failed}/${selected.length} 通过`);
   if (failed > 0) process.exit(1);
 }
 

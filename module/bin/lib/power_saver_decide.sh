@@ -30,6 +30,11 @@ qsc_ps_can_skip_round() {
 				return 1
 				;;
 		esac
+		# 拔线保留停充但已到恢复条件：满轮提前解除，免得再插电时系统看不到充电器
+		if type qsc_ps_resume_ready >/dev/null 2>&1 && qsc_ps_resume_ready; then
+			qsc_ps_dbg ps_skip debug "禁止 lean：拔线保留停充已到恢复点，需满轮解除"
+			return 1
+		fi
 	fi
 	# 未插电：不按 FULL_MAX_GAP/deep_full_gap 强行满轮（简介靠 worker/XP + viewer 门）
 	# 仅当显式要求（QSC_PS_FORCE_FULL=1）才走满轮。

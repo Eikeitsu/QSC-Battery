@@ -224,6 +224,14 @@ impl Thresholds {
         if snapshot.plugged != plugged_at_start {
             return Some("plug_changed");
         }
+        // 拔线保留停充：未插电时跌破恢复点就叫醒，让 shell 提前解除停充。
+        // 否则再插电时节点仍停着，系统看不到充电器，没有事件能叫醒 shell
+        if !snapshot.plugged
+            && self.resume_reached(snapshot.level)
+            && !self.resume_reached(level_at_start)
+        {
+            return Some("resume_level");
+        }
         // 电量/温度阈值仅在「当前判为插电」时叫醒，避免未插电 DeepPark 被高电量误醒
         if snapshot.plugged {
             if let (Some(stop), Some(level)) = (self.stop, snapshot.level) {

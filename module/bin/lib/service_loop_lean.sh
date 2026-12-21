@@ -12,10 +12,19 @@
 #   - 电量 ≤ 恢复阈值
 #   - 无适配器供电（VBUS/MCA 假插电）
 
+# 拔线保留停充且已满足恢复条件：该交满轮提前解除停充（switch_apply 未插电也会恢复）。
+# 否则再插电时节点仍停着，系统看不到充电器、不发插电广播，只能等驻停超时
+qsc_service_unplugged_latch_due() {
+	[ -f "$DATADIR/power_switch" ] || return 1
+	type qsc_ps_resume_ready >/dev/null 2>&1 || return 1
+	qsc_ps_resume_ready
+}
+
 # 评估是否应打断未插电 lean；返回 0=应打断
 qsc_service_lean_idle_should_break() {
 	[ "${_adapter_edge:-0}" = "1" ] && return 0
 	[ -f "$DATADIR/power_on" ] && return 0
+	qsc_service_unplugged_latch_due && return 0
 	if [ -f "$DATADIR/power_switch" ] &&
 		type qsc_unplug_restore_enabled >/dev/null 2>&1 &&
 		qsc_unplug_restore_enabled; then
@@ -77,6 +86,11 @@ qsc_service_lean_idle_step() {
 	if qsc_ps_plugged; then
 		QSC_SERVICE_LEAN_IDLE=0
 		qsc_runtime_trace "H1" "lean_exit_plugged" "$QSC_SERVICE_LOOP_COUNT"
+		return 1
+	fi
+	if qsc_service_unplugged_latch_due; then
+		QSC_SERVICE_LEAN_IDLE=0
+		qsc_runtime_trace "H1" "lean_exit_latch_due" "$QSC_SERVICE_LOOP_COUNT"
 		return 1
 	fi
 	QSC_PS_LAST_PARK_SEC="${QSC_PS_IDLE_EFF:-30}"
