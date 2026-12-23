@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.core.PermStatus
 import com.qsc.battery.core.PermissionChecker
 import com.qsc.battery.core.PermissionSnapshot
+import com.qsc.battery.core.RootFailureKind
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.BannerTone
@@ -130,14 +131,11 @@ fun OnboardingScreen(
                         detail = when (root) {
                             PermStatus.Ok -> t("android.onboarding.granted")
 
-                            else -> {
-                                val diag = container.root.lastDiagnostic()
-                                t("android.onboarding.root_missing") +
-                                    if (diag != null) {
-                                        "\n" + t("android.onboarding.root_diag", mapOf("detail" to diag.summary()))
-                                    } else {
-                                        ""
-                                    }
+                            else -> when (container.root.lastDiagnostic()?.kind) {
+                                RootFailureKind.SuHidden -> t("android.onboarding.root_su_hidden")
+                                RootFailureKind.Timeout -> t("android.onboarding.root_timeout")
+                                RootFailureKind.Rejected -> t("android.onboarding.root_rejected")
+                                null -> t("android.onboarding.root_missing")
                             }
                         },
                     )

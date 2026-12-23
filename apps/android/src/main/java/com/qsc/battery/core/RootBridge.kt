@@ -20,29 +20,35 @@ data class ExecResult(
     val ok: Boolean get() = code == 0
 }
 
+enum class RootFailureKind {
+    /** App 进程看不到任何 su（KernelSU 未授权常态，或 Magisk 排除列表 / Shamiko 白名单等隐藏了 su） */
+    SuHidden,
+
+    /** 找到了 su，但等待授权超时（弹窗未点或被系统拦截） */
+    Timeout,
+
+    /** 找到了 su，但请求被立即拒绝 */
+    Rejected,
+}
+
 data class RootDiag(
-    /** libsu 缓存 shell 的状态：0=非 root（已退回 sh），null=没有缓存 shell */
+    val kind: RootFailureKind,
     val shellStatus: Int?,
     val elapsedMs: Long,
-    /** App 进程里能看到的 su 文件；none = 找不到，不会向 Magisk 发请求 */
     val suFound: String,
-    /** 直接 exec `su -c id` 的结果；只在手动重新检测时探测 */
     val probe: String?,
 ) {
-    fun summary(): String = buildString {
-        append("shell=").append(shellStatus ?: "none")
-        append(" t=").append(elapsedMs).append("ms")
-        append("\nsu=").append(suFound)
-        append("\nprobe=").append(probe ?: "-")
-    }
+    fun logSummary(): String = "kind=$kind shell=${shellStatus ?: "none"} t=${elapsedMs}ms su=$suFound probe=${probe ?: "-"}"
 }
 
 class RootBridge {
     /**
-     * @param retry true = 用户主动「重新检测」：丢掉缓存的非 root shell 重新请求 su，并做诊断探测
+     * @param retry true = 用户主动「重新检测」或进入引导页：丢掉缓存的非 root shell 重新请求 su
      */
     suspend fun isRootAvailable(retry: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         if (retry) dropNonRootShell()
+        // 若已有缓存的非 root shell，本次不会真正执行 su，别用 0ms 空结果覆盖上次真实诊断
+        val hadCachedShell = Shell.getCachedShell() != null
         val started = SystemClock.elapsedRealtime()
         // 主动申请时给足弹窗时间（Magisk 默认倒计时 10s）；普通首页刷新保持 8s 避免卡骨架屏
         val timeoutMs = if (retry) 20_000L else 8_000L
@@ -51,15 +57,12 @@ class RootBridge {
         } ?: false
         if (ok) {
             lastDiag = null
-        } else {
+        } else if (!hadCachedShell || lastDiag == null) {
             recordFailure(SystemClock.elapsedRealtime() - started, allowProbe = retry)
         }
         ok
     }
 
-    // 失败时记下「为什么没拿到 root」：
-    // - su 文件在 App 进程里找得到吗（找不到或被排除列表隐藏，就不会向 Magisk 发请求，列表里也不会有记录）
-    // - 若 <1.5s 就立刻失败（根本没弹授权窗），再跑一次短探测拿到具体报错；若已等过弹窗则不再二次执行 su，避免连弹两次
     private fun recordFailure(elapsedMs: Long, allowProbe: Boolean) {
         val cached = Shell.getCachedShell()
         val suFound = SU_DIRS.plus(System.getenv("PATH").orEmpty().split(':'))
@@ -68,8 +71,14 @@ class RootBridge {
             .map { File(it, "su") }
             .filter { it.exists() }
             .joinToString(",") { it.path + if (it.canExecute()) "" else "(noexec)" }
-        val probeResult = if (allowProbe && elapsedMs < 1_500L) probeSuQuick() else null
+        val probeResult = if (allowProbe && suFound.isNotEmpty() && elapsedMs < 1_500L) probeSuQuick() else null
+        val kind = when {
+            suFound.isEmpty() -> RootFailureKind.SuHidden
+            elapsedMs >= 7_500L || probeResult?.startsWith("waiting") == true -> RootFailureKind.Timeout
+            else -> RootFailureKind.Rejected
+        }
         val diag = RootDiag(
+            kind = kind,
             shellStatus = cached?.status,
             elapsedMs = elapsedMs,
             suFound = suFound.ifEmpty { "none" },
@@ -77,7 +86,7 @@ class RootBridge {
         )
         lastDiag = diag
         if (probeResult?.contains("uid=0") == true) dropNonRootShell()
-        Log.w(TAG, "root unavailable: ${diag.summary()}")
+        Log.w(TAG, "root unavailable: ${diag.logSummary()}")
     }
 
     private fun probeSuQuick(): String = try {
