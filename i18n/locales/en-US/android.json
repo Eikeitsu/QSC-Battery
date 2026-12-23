@@ -432,6 +432,7 @@
   "android.onboarding.open_settings": "Open settings",
   "android.onboarding.redetect": "Check again",
   "android.onboarding.root_body": "Needed for module config, charge control, and live data/logs.\nWithout Root: themes/updates still work; policies cannot change.",
+  "android.onboarding.root_diag": "Diagnostics (attach when reporting):\n{detail}",
   "android.onboarding.root_missing": "Not authorized. Allow this app in Magisk/KernelSU, then check again.",
   "android.onboarding.root_title": "Root permission",
   "android.onboarding.send_notifications": "Send notifications",

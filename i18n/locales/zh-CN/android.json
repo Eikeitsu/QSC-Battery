@@ -432,6 +432,7 @@
   "android.onboarding.open_settings": "打开设置",
   "android.onboarding.redetect": "重新检测",
   "android.onboarding.root_body": "为什么需要：读写模块配置、启停充电控制、查看实时电量与日志。\n拒绝会怎样：仍可改主题、检查更新；无法改停充策略或启停模块。",
+  "android.onboarding.root_diag": "诊断（反馈时请附上）：\n{detail}",
   "android.onboarding.root_missing": "未授权。请在 Magisk/KernelSU 中允许本应用，然后点「重新检测」",
   "android.onboarding.root_title": "Root 权限",
   "android.onboarding.send_notifications": "发送通知",

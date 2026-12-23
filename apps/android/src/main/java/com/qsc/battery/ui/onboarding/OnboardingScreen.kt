@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +60,8 @@ fun OnboardingScreen(
     var snap by remember { mutableStateOf<PermissionSnapshot?>(null) }
     var xp by remember { mutableStateOf<XpRuntime.Status?>(null) }
 
-    suspend fun refresh() {
+    suspend fun refresh(retryRoot: Boolean = false) {
+        if (retryRoot) container.root.isRootAvailable(retry = true)
         val st = container.statusRepository.load()
         snap = checker.snapshot(st.modulePresent, container.root)
         xp = XpRuntime.probe(
@@ -69,7 +71,17 @@ fun OnboardingScreen(
         )
     }
 
+    // 打开 App 即检测（会申请 Root），从系统设置返回也刷新通知 / 安装权限 / XP 状态
     LifecycleResumeEffect { refresh() }
+
+    // 进入 Root 权限页时，若启动时那次没拿到 Root（被拒/超时/弹窗没出来），再正式申请一次：
+    // libsu 失败后会缓存非 root shell，不主动重建就再也不会执行 su。
+    // 用 LaunchedEffect 而非 ON_RESUME，避免授权窗关闭回到本页时反复弹窗
+    LaunchedEffect(step) {
+        if (step == 1 && snap?.root != PermStatus.Ok) {
+            refresh(retryRoot = true)
+        }
+    }
 
     val notifyLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -117,7 +129,15 @@ fun OnboardingScreen(
                         ok = root == PermStatus.Ok,
                         detail = when (root) {
                             PermStatus.Ok -> t("android.onboarding.granted")
-                            else -> t("android.onboarding.root_missing")
+                            else -> {
+                                val diag = container.root.lastDiagnostic()
+                                t("android.onboarding.root_missing") +
+                                    if (diag != null) {
+                                        "\n" + t("android.onboarding.root_diag", mapOf("detail" to diag.summary()))
+                                    } else {
+                                        ""
+                                    }
+                            }
                         },
                     )
                     Row(
@@ -128,7 +148,7 @@ fun OnboardingScreen(
                             text = t("android.onboarding.redetect"),
                             equalHeight = true,
                             modifier = Modifier.weight(1f),
-                            onClick = { scope.launch { refresh() } },
+                            onClick = { scope.launch { refresh(retryRoot = true) } },
                         )
                         ChargePrimaryButton(
                             text = t(

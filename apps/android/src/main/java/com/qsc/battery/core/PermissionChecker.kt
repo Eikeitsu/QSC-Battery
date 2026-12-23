@@ -11,7 +11,6 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.qsc.battery.xposed.XpRuntime
-import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -32,7 +31,7 @@ class PermissionChecker(private val context: Context) {
         rootBridge: RootBridge = RootBridge(),
         xpOverride: XpRuntime.Status? = null,
     ): PermissionSnapshot = withContext(Dispatchers.IO) {
-        val rootOk = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+        val rootOk = runCatching { rootBridge.isRootAvailable() }.getOrDefault(false)
         // probe 含总线快照；失败/超时不得拖垮「我的」权限条与其它页
         val xp = xpOverride ?: if (rootOk) {
             runCatching { XpRuntime.probe(context, rootBridge) }.getOrNull()
