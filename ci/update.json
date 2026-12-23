@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.21.ci.580",
-  "versionCode": 2026120914,
+  "version": "2026.12.23.ci.581",
+  "versionCode": 2026120915,
   "zipUrl": "https://cdn.jsdelivr.net/gh/Eikeitsu/QSC-Battery@ci-dist/module/QSC-Battery-full.zip",
-  "changelog": "https://github.com/Eikeitsu/QSC-Battery/commit/2d18f7ba2fb8cb4747520a74c1a33d167be4e121",
+  "changelog": "https://github.com/Eikeitsu/QSC-Battery/commit/4b6bc57732e7b0bb03205f242a60b8d2dbec4d84",
   "channel": "ci"
 }
