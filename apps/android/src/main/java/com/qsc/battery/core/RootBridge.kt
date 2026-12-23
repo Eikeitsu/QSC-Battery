@@ -80,24 +80,22 @@ class RootBridge {
         Log.w(TAG, "root unavailable: ${diag.summary()}")
     }
 
-    private fun probeSuQuick(): String {
-        return try {
-            val p = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
-            var out = ""
-            val reader = Thread { out = runCatching { p.inputStream.bufferedReader().readText() }.getOrDefault("") }
-            reader.start()
-            if (!p.waitFor(2, TimeUnit.SECONDS)) {
-                p.destroyForcibly()
-                "waiting(prompt/daemon)"
-            } else {
-                reader.join(300)
-                "exit=${p.exitValue()} out=${out.trim().take(120)}"
-            }
-        } catch (e: IOException) {
-            "exec failed: ${e.message?.take(120)}"
-        } catch (e: SecurityException) {
-            "exec denied: ${e.message?.take(120)}"
+    private fun probeSuQuick(): String = try {
+        val p = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
+        var out = ""
+        val reader = Thread { out = runCatching { p.inputStream.bufferedReader().readText() }.getOrDefault("") }
+        reader.start()
+        if (!p.waitFor(2, TimeUnit.SECONDS)) {
+            p.destroyForcibly()
+            "waiting(prompt/daemon)"
+        } else {
+            reader.join(300)
+            "exit=${p.exitValue()} out=${out.trim().take(120)}"
         }
+    } catch (e: IOException) {
+        "exec failed: ${e.message?.take(120)}"
+    } catch (e: SecurityException) {
+        "exec denied: ${e.message?.take(120)}"
     }
 
     // libsu 首次 su 失败（拒绝/超时/弹窗被系统拦）会退回 sh 并缓存为主 shell，

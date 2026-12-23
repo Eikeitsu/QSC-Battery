@@ -129,6 +129,7 @@ fun OnboardingScreen(
                         ok = root == PermStatus.Ok,
                         detail = when (root) {
                             PermStatus.Ok -> t("android.onboarding.granted")
+
                             else -> {
                                 val diag = container.root.lastDiagnostic()
                                 t("android.onboarding.root_missing") +
