@@ -51,8 +51,11 @@ import com.qsc.battery.ui.update.StartupUpdatePrompt
 
 private val tabRoutes = QscTab.entries.map { it.route }.toSet()
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
-    initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
+    val from = initialState.destination.route
+    val to = targetState.destination.route
+    return from in tabRoutes && to in tabRoutes
+}
 
 // 底部 Tab 之间：旧页快速淡出，新页略微放大淡入（同层级切换，不做方向位移）
 private val tabEnter = fadeIn(

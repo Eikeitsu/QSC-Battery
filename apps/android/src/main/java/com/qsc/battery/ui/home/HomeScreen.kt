@@ -337,9 +337,10 @@ fun HomeScreen(
                                 } else {
                                     null
                                 }
-                                val tempRangeLabel = "${conf["temperature_switch_stop"] ?: "--"}°C / " +
-                                "${conf["temperature_switch_start"] ?: "--"}°C"
-                            val watts = formatWatts(status.current, status.voltage)
+                                val tempStopLabel = conf["temperature_switch_stop"] ?: "--"
+                                val tempStartLabel = conf["temperature_switch_start"] ?: "--"
+                                val tempRangeLabel = "$tempStopLabel°C / $tempStartLabel°C"
+                                val watts = formatWatts(status.current, status.voltage)
                                 ChargeMetricCards(
                                     listOf(
                                         ChargeMetricItem(

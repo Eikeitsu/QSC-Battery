@@ -172,11 +172,12 @@ fun ConfigScreen(
                             )
 
                             if (query.isBlank()) {
+                                val stopLevelLabel = t("android.config.power.stop_level")
                                 ConfigQuickStrip(
                                     conf = conf,
                                     onEditStop = {
                                         edit = ConfigEditField(
-                                            t("android.config.power.stop_level"),
+                                            stopLevelLabel,
                                             "%",
                                             true,
                                             1,
