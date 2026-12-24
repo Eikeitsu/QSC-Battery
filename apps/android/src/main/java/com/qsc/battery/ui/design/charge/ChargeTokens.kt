@@ -31,6 +31,8 @@ data class ChargeColors(
 @Immutable
 data class ChargeTypography(
     val display: TextStyle,
+    /** 可折叠顶栏展开态的大标题；收起时整体缩放到 [title] 的字号 */
+    val largeTitle: TextStyle,
     val title: TextStyle,
     val headline: TextStyle,
     val body: TextStyle,
@@ -126,6 +128,13 @@ fun chargeTypography() = ChargeTypography(
         lineHeight = 58.sp,
         letterSpacing = (-1.5).sp,
         fontFeatureSettings = "tnum",
+    ),
+    largeTitle = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.5).sp,
     ),
     title = TextStyle(
         fontFamily = FontFamily.SansSerif,

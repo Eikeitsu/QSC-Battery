@@ -288,9 +288,7 @@ private fun BatteryBlocksCanvas(
                     val col = blockColor(t, accent).copy(
                         alpha = when {
                             highlight -> 0.82f + 0.18f * ((waveEase - 0.55f) / 0.45f)
-
                             isActive -> 0.88f + 0.12f * pulse
-
                             else -> 0.96f
                         },
                     )
@@ -393,9 +391,7 @@ private fun BatteryBlocksCanvas(
                     val col = blockColor(t, accent).copy(
                         alpha = when {
                             highlight -> 0.82f + 0.18f * ((waveEase - 0.55f) / 0.45f)
-
                             isActive -> 0.86f + 0.14f * pulse
-
                             else -> 0.95f
                         },
                     )
