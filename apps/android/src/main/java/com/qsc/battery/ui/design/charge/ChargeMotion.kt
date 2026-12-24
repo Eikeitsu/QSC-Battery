@@ -5,6 +5,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -35,6 +36,20 @@ object ChargeMotion {
     const val DURATION_SHORT = 150
     const val DURATION_MEDIUM = 300
     const val DURATION_LONG = 420
+
+    /*
+     * Material 3 Expressive 弹簧：位移/尺寸类（spatial）带轻微回弹，透明度/颜色类（effects）不回弹。
+     * 整页切换用 standard 档，卡片展开、元素出现用 expressive 档。
+     */
+    fun <T> standardSpatial(): SpringSpec<T> = spring(dampingRatio = 0.9f, stiffness = 700f)
+
+    fun <T> expressiveSpatialFast(): SpringSpec<T> = spring(dampingRatio = 0.6f, stiffness = 800f)
+
+    fun <T> expressiveSpatial(): SpringSpec<T> = spring(dampingRatio = 0.8f, stiffness = 380f)
+
+    fun <T> effectsFast(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 3800f)
+
+    fun <T> effects(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 1600f)
 }
 
 /** 按下时轻微缩小、松手回弹；返回 State 以便在 graphicsLayer 中读取，不触发重组。 */

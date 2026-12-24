@@ -1,5 +1,6 @@
 package com.qsc.battery.ui.design.charge
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -88,6 +89,34 @@ fun chargeDarkColors(accent: Color, amoled: Boolean) = ChargeColors(
     stroke = Color(0x22E8F0EC),
     scrimTop = if (amoled) Color.Black else Color(0xFF0C120F),
 )
+
+/**
+ * MD3 动态取色：页面底色、卡片、文字层级与描边都取自色板的色调层级，整页随主色带上同一色相。
+ * 浅色下页面比卡片略深，深色下卡片比页面略亮，保持卡片的层次感。
+ */
+fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
+    val base = if (dark) chargeDarkColors(scheme.primary, amoled) else chargeLightColors(scheme.primary)
+    val background = when {
+        dark && amoled -> Color.Black
+        dark -> scheme.surface
+        else -> scheme.surfaceContainer
+    }
+    return base.copy(
+        background = background,
+        surface = when {
+            dark && amoled -> scheme.surfaceContainerLow
+            dark -> scheme.surfaceContainer
+            else -> scheme.surfaceContainerLowest
+        },
+        surfaceStrong = scheme.surfaceContainerHighest,
+        ink = scheme.onSurface,
+        muted = scheme.onSurfaceVariant,
+        onAccent = scheme.onPrimary,
+        danger = scheme.error,
+        stroke = scheme.outlineVariant.copy(alpha = if (dark) 0.45f else 0.6f),
+        scrimTop = background,
+    )
+}
 
 fun chargeTypography() = ChargeTypography(
     display = TextStyle(

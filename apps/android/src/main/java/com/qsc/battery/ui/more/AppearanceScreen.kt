@@ -31,11 +31,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeDivider
+import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
-import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.ui.theme.ColorMode
 import com.qsc.battery.ui.theme.ThemeSettings
 import kotlinx.coroutines.launch
@@ -52,8 +52,7 @@ fun AppearanceScreen(
     val scope = rememberCoroutineScope()
     var showAnimSheet by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = t("android.appearance.title"), onBack = onBack)
+    ChargeLargeTopBarPage(title = t("android.appearance.title"), onBack = onBack) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

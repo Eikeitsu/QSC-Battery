@@ -15,12 +15,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 
 @Composable
 internal fun ChargingChip(accent: Color, boltAlpha: Float = 1f) {
+    ChargingChip(accent) { boltAlpha }
+}
+
+/** [boltAlpha] 在图层阶段读取，闪电逐帧闪烁时不会触发重组。 */
+@Composable
+internal fun ChargingChip(accent: Color, boltAlpha: () -> Float) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -32,8 +39,10 @@ internal fun ChargingChip(accent: Color, boltAlpha: Float = 1f) {
         Icon(
             imageVector = Icons.Outlined.Bolt,
             contentDescription = null,
-            tint = accent.copy(alpha = boltAlpha.coerceIn(0.45f, 1f)),
-            modifier = Modifier.size(14.dp),
+            tint = accent,
+            modifier = Modifier
+                .size(14.dp)
+                .graphicsLayer { alpha = boltAlpha().coerceIn(0.45f, 1f) },
         )
         Text(
             text = t("android.charge.charging"),

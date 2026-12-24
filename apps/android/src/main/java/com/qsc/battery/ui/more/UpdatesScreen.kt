@@ -35,8 +35,8 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.ui.design.charge.ChargeIconButton
+import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.update.UpdateTarget
 import com.qsc.battery.update.UpdateWork
 
@@ -99,22 +99,21 @@ fun UpdatesScreen(
         },
     )
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(
-            title = t("android.updates.title"),
-            onBack = onBack,
-            subtitle = t("android.updates.subtitle"),
-            actions = {
-                ChargeIconButton(
-                    icon = Icons.Outlined.Refresh,
-                    contentDescription = t("android.common.refresh"),
-                    enabled = !busy,
-                    spinning = checking,
-                    tinted = checking,
-                    onClick = { session.refresh() },
-                )
-            },
-        )
+    ChargeLargeTopBarPage(
+        title = t("android.updates.title"),
+        onBack = onBack,
+        subtitle = t("android.updates.subtitle"),
+        actions = {
+            ChargeIconButton(
+                icon = Icons.Outlined.Refresh,
+                contentDescription = t("android.common.refresh"),
+                enabled = !busy,
+                spinning = checking,
+                tinted = checking,
+                onClick = { session.refresh() },
+            )
+        },
+    ) {
         if (checking) {
             LinearProgressIndicator(
                 modifier = Modifier

@@ -156,6 +156,8 @@ data class ThemeSettings(
     val keyColor: Int = 0xFF0B6E4F.toInt(),
     val paletteStyle: PaletteStyleName = PaletteStyleName.TonalSpot,
     val colorSpec: String = "SPEC_2021",
+    /** 动态取色时改用系统壁纸色（Android 12+），忽略种子色 */
+    val wallpaperColor: Boolean = false,
     val alternativeIcon: Boolean = false,
     val dynamicBatteryIcon: Boolean = false,
     /** 首页是否展示配置档快捷切换（默认关） */

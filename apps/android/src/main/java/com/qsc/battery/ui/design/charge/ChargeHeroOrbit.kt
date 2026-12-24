@@ -1,11 +1,5 @@
 package com.qsc.battery.ui.design.charge
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,23 +11,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 // ─── 2. 弧光流转（旧转圈升级） ─────────────────────────────────────
@@ -54,7 +43,13 @@ internal fun ChargeHeroOrbit(
     val ink = ChargeTheme.colors.ink
     val muted = ChargeTheme.colors.muted
     val energy = if (charging) currentEnergy.coerceIn(0f, 1f) else 0f
-    val motion = if (charging) rememberOrbitMotion(energy) else null
+    // deg/s：约 80→220，过快在 60Hz 屏上会出现频闪感
+    val spinPhase = rememberChargePhase(charging, wrap = 360f) { 80f + 140f * energy }
+    val breathPhase = rememberChargePhase(charging) { 0.35f + 0.9f * energy }
+    val boltPhase = rememberChargePhase(charging) { 0.5f + 1.4f * energy }
+    val twoPi = PI.toFloat() * 2f
+    val breathOf = { (0.14f + 0.16f * energy) + (0.06f + 0.12f * energy) * sin(breathPhase.value * twoPi) }
+    val boltOf = { 0.55f + 0.45f * (0.5f + 0.5f * sin(boltPhase.value * twoPi)) }
     val canvasPad = 28.dp
 
     Column(
@@ -70,7 +65,8 @@ internal fun ChargeHeroOrbit(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val ringR = (heroSize.toPx() - heroStroke.toPx()) / 2f
-                val glowA = (motion?.breath ?: 0.12f).coerceAtLeast(0.12f) * (0.85f + 0.35f * energy)
+                val breath = if (charging) breathOf() else 0.12f
+                val glowA = breath.coerceAtLeast(0.12f) * (0.85f + 0.35f * energy)
                 val glowR = ringR * (1.28f + 0.32f * energy)
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -84,8 +80,8 @@ internal fun ChargeHeroOrbit(
                     center = c,
                 )
                 // 外圈软呼吸环：电流越大张得越开（描边更易读）
-                if (motion != null) {
-                    val pulseR = ringR * (1.06f + motion.breath * (0.10f + 0.16f * energy))
+                if (charging) {
+                    val pulseR = ringR * (1.06f + breath * (0.10f + 0.16f * energy))
                     drawCircle(
                         color = progress.copy(alpha = 0.16f + 0.18f * energy),
                         radius = pulseR,
@@ -118,19 +114,21 @@ internal fun ChargeHeroOrbit(
                         size = arcSize,
                         topLeft = topLeft,
                     )
-                    if (motion != null) {
-                        // 拖尾弧：电流大 → 更长更亮更多层
+                    if (charging) {
+                        // 拖尾弧：电流大 → 更长更亮更多层，尾端逐层变细变淡
+                        val bolt = boltOf()
                         val trails = 3 + (energy * 2.2f).toInt().coerceIn(0, 2)
                         val gap = 12f + 6f * energy
                         val headSweep = 32f + 22f * energy
-                        rotate(degrees = motion.spin) {
+                        rotate(degrees = spinPhase.value) {
                             for (i in 0..trails) {
                                 val start = -90f - i * gap
                                 val sweep = (headSweep - i * (5f + 2f * energy)).coerceAtLeast(10f)
-                                val a = (0.88f - i * (0.14f - 0.03f * energy)).coerceAtLeast(0.10f)
+                                val tail = i / (trails + 1f)
+                                val a = (0.88f - i * (0.14f - 0.03f * energy)).coerceAtLeast(0.10f) * (1f - tail * 0.5f)
                                 drawArc(
                                     color = if (i == 0) {
-                                        Color.White.copy(alpha = a * motion.bolt)
+                                        Color.White.copy(alpha = a * bolt)
                                     } else {
                                         progress.copy(alpha = a * (0.45f + 0.25f * energy))
                                     },
@@ -138,7 +136,7 @@ internal fun ChargeHeroOrbit(
                                     sweepAngle = sweep,
                                     useCenter = false,
                                     style = Stroke(
-                                        width = stroke * (1.1f + 0.2f * energy - i * 0.1f),
+                                        width = stroke * (1.1f + 0.2f * energy - i * 0.12f).coerceAtLeast(0.4f),
                                         cap = StrokeCap.Round,
                                     ),
                                     size = arcSize,
@@ -153,7 +151,7 @@ internal fun ChargeHeroOrbit(
                     Text(text = statusLine, style = ChargeTheme.typography.body, color = muted)
                     if (charging) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        ChargingChip(progress, boltAlpha = motion?.bolt ?: 1f)
+                        ChargingChip(progress, boltOf)
                     }
                 }
             }
@@ -166,31 +164,4 @@ internal fun ChargeHeroOrbit(
             textAlign = TextAlign.Center,
         )
     }
-}
-
-internal data class OrbitMotion(val spin: Float, val breath: Float, val bolt: Float)
-
-/** 弧光转速/呼吸/闪电闪烁随电流（energy 0..1）。 */
-@Composable
-internal fun rememberOrbitMotion(energy: Float): OrbitMotion {
-    val e = energy.coerceIn(0f, 1f)
-    val infinite = rememberInfiniteTransition(label = "orbitMotion")
-    val clock by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 3600f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3_600_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "orbitClock",
-    )
-    // deg/s：约 90→360
-    val spin = (clock * (90f + 270f * e)) % 360f
-    val breathHz = 0.35f + 0.9f * e
-    val breathMid = 0.14f + 0.16f * e
-    val breathAmp = 0.06f + 0.12f * e
-    val breath = breathMid + breathAmp * sin(clock * PI.toFloat() * 2f * breathHz)
-    val boltHz = 0.5f + 1.4f * e
-    val bolt = 0.55f + 0.45f * (0.5f + 0.5f * sin(clock * PI.toFloat() * 2f * boltHz))
-    return OrbitMotion(spin, breath, bolt)
 }

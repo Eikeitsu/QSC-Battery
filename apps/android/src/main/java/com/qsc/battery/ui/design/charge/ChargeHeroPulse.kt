@@ -1,12 +1,6 @@
 package com.qsc.battery.ui.design.charge
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +46,10 @@ internal fun ChargeHeroPulse(
     val ink = ChargeTheme.colors.ink
     val muted = ChargeTheme.colors.muted
     val energy = if (charging) currentEnergy.coerceIn(0f, 1f) else 0f
-    val motion = if (charging) rememberPulseMotion(energy) else null
+    // 外扩波约 0.18~0.42Hz（一轮 ~2.4–5.5s）
+    val pulsePhase = rememberChargePhase(charging) { 0.18f + 0.24f * energy }
+    val shimmerPhase = rememberChargePhase(charging) { 0.10f + 0.16f * energy }
+    val glowPhase = rememberChargePhase(charging) { 0.14f + 0.12f * energy }
     // 外扩波需要余量；充/未充外框同尺寸
     val canvasPad = 56.dp
     val sparkSeeds = remember {
@@ -83,9 +79,15 @@ internal fun ChargeHeroPulse(
                 val ringR = (heroSize.toPx() - strokePx) / 2f
                 val maxR = size.minDimension * 0.49f
                 val lvl = animated.coerceIn(0f, 1f)
+                val pulse = pulsePhase.value
+                val shimmer = shimmerPhase.value
 
                 // 1) 底晕：明显可见的 soft bloom
-                val glowBase = if (motion != null) motion.glowAlpha else 0.06f
+                val glowBase = if (charging) {
+                    0.14f + 0.18f * energy + 0.05f * (0.5f + 0.5f * sin(glowPhase.value * PI.toFloat() * 2f))
+                } else {
+                    0.06f
+                }
                 val glowR = min(ringR * (1.28f + 0.22f * energy), maxR)
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -100,22 +102,30 @@ internal fun ChargeHeroPulse(
                     center = c,
                 )
 
-                // 2) 外扩描边波（充电）
-                if (motion != null) {
+                // 2) 外扩描边波（充电）：实线 + 外侧柔光，越外越淡
+                if (charging) {
                     val waves = 3
                     val expand = 0.10f + 0.22f * energy
                     val strokeW = (2.6f + 1.4f * energy).coerceIn(2.4f, 4.2f)
                     for (i in 0 until waves) {
-                        val phase = (motion.pulse + i / waves.toFloat()) % 1f
+                        val phase = (pulse + i / waves.toFloat()) % 1f
                         val ease = FastOutSlowInEasing.transform(phase)
                         val r = min(ringR * (1.02f + ease * expand), maxR)
-                        val a = (1f - ease) * (0.34f + 0.28f * energy)
+                        val fade = (1f - ease) * (1f - ease * 0.35f)
+                        val a = fade * (0.34f + 0.28f * energy)
                         if (a < 0.02f) continue
+                        val w = strokeW * (1f - ease * 0.35f)
+                        drawCircle(
+                            color = progress.copy(alpha = a * 0.28f),
+                            radius = r,
+                            center = c,
+                            style = Stroke(width = w * 3.2f),
+                        )
                         drawCircle(
                             color = progress.copy(alpha = a),
                             radius = r,
                             center = c,
-                            style = Stroke(width = strokeW * (1f - ease * 0.35f)),
+                            style = Stroke(width = w),
                         )
                     }
                 }
@@ -154,7 +164,7 @@ internal fun ChargeHeroPulse(
                 }
 
                 // 3) 进度头拖尾亮弧
-                if (motion != null && lvl > 0.02f) {
+                if (charging && lvl > 0.02f) {
                     val headSpan = 18f + 22f * energy
                     val headA = 0.35f + 0.40f * energy
                     val headStart = -90f + 360f * lvl - headSpan
@@ -199,16 +209,17 @@ internal fun ChargeHeroPulse(
                 }
 
                 // 4) 环缘微光点：贴在进度弧附近缓慢漂移
-                if (motion != null && lvl > 0.05f) {
+                if (charging && lvl > 0.05f) {
                     val count = (3 + (energy * 2.5f).toInt()).coerceIn(3, 5)
-                    sparkSeeds.take(count).forEach { s ->
-                        val drift = (motion.shimmer + s.phase) % 1f
+                    for (k in 0 until count) {
+                        val s = sparkSeeds[k]
+                        val drift = (shimmer + s.phase) % 1f
                         val along = (s.angleFrac * 0.85f + drift * 0.15f).coerceIn(0f, 1f)
                         val angDeg = -90f + 360f * lvl * along
                         val ang = angDeg * (PI.toFloat() / 180f)
                         val rr = ringR * s.radiusJitter
                         val p = Offset(c.x + cos(ang) * rr, c.y + sin(ang) * rr)
-                        val twinkle = 0.55f + 0.45f * sin((motion.pulse + s.phase) * PI.toFloat() * 2f)
+                        val twinkle = 0.55f + 0.45f * sin((pulse + s.phase) * PI.toFloat() * 2f)
                         val a = (0.18f + 0.22f * energy) * twinkle
                         val r = s.size * (0.9f + 0.35f * energy)
                         drawCircle(
@@ -247,37 +258,9 @@ internal fun ChargeHeroPulse(
     }
 }
 
-// ─── Motion ───────────────────────────────────────────────────────
-
-internal data class PulseMotion(val pulse: Float, val glowAlpha: Float, val shimmer: Float)
-
 private data class SparkSeed(
     val angleFrac: Float,
     val radiusJitter: Float,
     val phase: Float,
     val size: Float,
 )
-
-/** 外扩波 / bloom / 拖尾速度与亮度随电流（energy 0..1）。 */
-@Composable
-internal fun rememberPulseMotion(energy: Float): PulseMotion {
-    val e = energy.coerceIn(0f, 1f)
-    val infinite = rememberInfiniteTransition(label = "pulseMotion")
-    val clock by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 3600f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3_600_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "pulseClock",
-    )
-    // 外扩波约 0.18~0.42Hz（一轮 ~2.4–5.5s），比旧版更易察觉
-    val pulseHz = 0.18f + 0.24f * e
-    val shimmerHz = 0.10f + 0.16f * e
-    val pulse = (clock * pulseHz) % 1f
-    val shimmer = (clock * shimmerHz) % 1f
-    val glowBase = 0.14f + 0.18f * e
-    val glowAlpha = glowBase + 0.05f * (0.5f + 0.5f * sin(clock * PI.toFloat() * 2f * (0.14f + 0.12f * e)))
-    return PulseMotion(pulse, glowAlpha, shimmer)
-}

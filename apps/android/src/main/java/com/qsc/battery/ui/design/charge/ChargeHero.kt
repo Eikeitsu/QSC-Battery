@@ -69,9 +69,15 @@ fun ChargeHero(
         animationSpec = tween(800, easing = FastOutSlowInEasing),
         label = "hero",
     )
-    val currentEnergy = remember(currentUa, charging) {
+    val targetEnergy = remember(currentUa, charging) {
         chargeCurrentEnergy(currentUa, charging)
     }
+    // 电流每次轮询是阶跃变化，平滑后光晕/波幅才会渐变而不是跳档
+    val currentEnergy by animateFloatAsState(
+        targetValue = targetEnergy,
+        animationSpec = tween(1200, easing = FastOutSlowInEasing),
+        label = "heroEnergy",
+    )
     when (cfg.shape) {
         ChargeAnimShape.Battery -> when (cfg.batteryFill) {
             BatteryFillStyle.Liquid -> ChargeHeroBattery(

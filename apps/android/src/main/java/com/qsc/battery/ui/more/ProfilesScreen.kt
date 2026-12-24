@@ -18,18 +18,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.ui.design.charge.ChargeDivider
+import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTextField
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeTopBar
 import kotlinx.coroutines.launch
 
 @Composable
@@ -51,8 +50,7 @@ fun ProfilesScreen(
         profiles = container.profilesRepository.listNames()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = t("android.profiles.title"), onBack = onBack)
+    ChargeLargeTopBarPage(title = t("android.profiles.title"), onBack = onBack) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

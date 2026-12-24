@@ -27,12 +27,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeDivider
+import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeTopBar
+import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.theme.PaletteStyleName
 import com.qsc.battery.ui.theme.ThemeSettings
+import com.qsc.battery.ui.theme.wallpaperColorSupported
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,8 +65,7 @@ fun ColorPaletteScreen(
     )
     val selectedLabel = t("android.common.selected")
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = t("android.appearance.palette_title"), onBack = onBack)
+    ChargeLargeTopBarPage(title = t("android.appearance.palette_title"), onBack = onBack) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -76,6 +77,22 @@ fun ColorPaletteScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
+            ChargeSection {
+                ChargeToggleRow(
+                    title = t("android.appearance.palette.wallpaper"),
+                    checked = settings.wallpaperColor && wallpaperColorSupported,
+                    summary = if (wallpaperColorSupported) {
+                        t("android.appearance.palette.wallpaper_summary")
+                    } else {
+                        t("android.appearance.palette.wallpaper_unsupported")
+                    },
+                    enabled = wallpaperColorSupported,
+                    onCheckedChange = {
+                        scope.launch { container.settingsRepository.setWallpaperColor(it) }
+                    },
+                )
+            }
+
             ChargeSection(title = t("android.appearance.palette.seed")) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(56.dp),

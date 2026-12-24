@@ -1,12 +1,6 @@
 package com.qsc.battery.ui.design.charge
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +21,6 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -217,30 +211,16 @@ private fun BatteryBlocksCanvas(
     modifier: Modifier = Modifier,
 ) {
     val e = energy.coerceIn(0f, 1f)
-    val infinite = rememberInfiniteTransition(label = "blocks")
-    val pulse by infinite.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween((1400 - 500 * e).toInt().coerceIn(700, 1400), easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "blockPulse",
-    )
-    // 充电：0→1 循环「注满」相位，电流越大越快
-    val chargeWave by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween((1600 - 800 * e).toInt().coerceIn(700, 1600), easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "blockChargeWave",
-    )
+    // 壳体呼吸约 1.4–2.8s 一个来回；「注满」循环约 0.8–1.6s，电流越大越快
+    val pulsePhase = rememberChargePhase(charging) { 500f / (1400f - 500f * e) }
+    val wavePhase = rememberChargePhase(charging) { 1000f / (1600f - 800f * e) }
+    val clip = remember { Path() }
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val lvl = level.coerceIn(0f, 1f)
+        val pulse = 0.88f + 0.12f * (0.5f - 0.5f * cos(pulsePhase.value * PI.toFloat() * 2f))
+        val chargeWave = FastOutSlowInEasing.transform(wavePhase.value)
         val segments = 5
         val lit = (lvl * segments).toInt().coerceIn(0, segments)
         val partial = (lvl * segments) - lit
@@ -262,17 +242,16 @@ private fun BatteryBlocksCanvas(
                 track,
                 frameAlpha = if (charging) 0.70f + 0.30f * pulse else 0.88f,
             )
-            val clip = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = g.innerL,
-                        top = g.innerT,
-                        right = g.innerL + g.innerW,
-                        bottom = g.innerT + g.innerH,
-                        cornerRadius = CornerRadius(g.innerRx),
-                    ),
-                )
-            }
+            clip.reset()
+            clip.addRoundRect(
+                RoundRect(
+                    left = g.innerL,
+                    top = g.innerT,
+                    right = g.innerL + g.innerW,
+                    bottom = g.innerT + g.innerH,
+                    cornerRadius = CornerRadius(g.innerRx),
+                ),
+            )
             clipPath(clip) {
                 val gap = g.innerH * 0.08f
                 val segW = (g.innerW - gap * (segments - 1)) / segments
@@ -312,19 +291,18 @@ private fun BatteryBlocksCanvas(
 
                             isActive -> 0.88f + 0.12f * pulse
 
-                            !charging && i == (lit - 1).coerceAtLeast(0) && lit > 0 ->
-                                0.90f + 0.10f * pulse
-
                             else -> 0.96f
                         },
                     )
+                    val segFillW = segW * fill.coerceIn(0.08f, 1f)
                     drawRoundRect(
                         color = col,
                         topLeft = Offset(x, g.innerT),
-                        size = Size(segW * fill.coerceIn(0.08f, 1f), g.innerH),
+                        size = Size(segFillW, g.innerH),
                         cornerRadius = CornerRadius(segRx),
                     )
                     if (highlight) {
+                        // 渐变坐标须给绝对值，否则会从画布原点起算而落在格子外
                         drawRoundRect(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
@@ -332,9 +310,11 @@ private fun BatteryBlocksCanvas(
                                     Color.White.copy(alpha = 0.28f),
                                     Color.Transparent,
                                 ),
+                                startX = x,
+                                endX = x + segFillW,
                             ),
                             topLeft = Offset(x, g.innerT),
-                            size = Size(segW * fill.coerceIn(0.08f, 1f), g.innerH),
+                            size = Size(segFillW, g.innerH),
                             cornerRadius = CornerRadius(segRx),
                         )
                     }
@@ -368,17 +348,16 @@ private fun BatteryBlocksCanvas(
             val innerW = bodyW - pad * 2f
             val innerH = bodyH - pad * 2f
             val innerRx = (bodyRx - pad).coerceAtLeast(4f)
-            val clip = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = innerL,
-                        top = innerT,
-                        right = innerL + innerW,
-                        bottom = innerT + innerH,
-                        cornerRadius = CornerRadius(innerRx),
-                    ),
-                )
-            }
+            clip.reset()
+            clip.addRoundRect(
+                RoundRect(
+                    left = innerL,
+                    top = innerT,
+                    right = innerL + innerW,
+                    bottom = innerT + innerH,
+                    cornerRadius = CornerRadius(innerRx),
+                ),
+            )
             clipPath(clip) {
                 val gap = 5f
                 val segH = (innerH - gap * (segments - 1)) / segments
@@ -417,9 +396,6 @@ private fun BatteryBlocksCanvas(
 
                             isActive -> 0.86f + 0.14f * pulse
 
-                            !charging && fromBottom == (lit - 1).coerceAtLeast(0) && lit > 0 ->
-                                0.90f + 0.10f * pulse
-
                             else -> 0.95f
                         },
                     )
@@ -438,6 +414,8 @@ private fun BatteryBlocksCanvas(
                                     Color.White.copy(alpha = 0.30f),
                                     Color.Transparent,
                                 ),
+                                startY = y + (segH - hSeg),
+                                endY = y + segH,
                             ),
                             topLeft = Offset(innerL, y + (segH - hSeg)),
                             size = Size(innerW, hSeg),
@@ -570,6 +548,19 @@ private fun lerpColor(a: Color, b: Color, t: Float): Color {
     )
 }
 
+/** 低电量红 → 橙 → 强调色，阈值附近渐变过渡，避免电量跨档时颜色硬切。 */
+private fun solidFillColor(level: Float, accent: Color): Color {
+    val red = Color(0xFFEF4444)
+    val orange = Color(0xFFF59E0B)
+    return when {
+        level <= 0.13f -> red
+        level <= 0.19f -> lerpColor(red, orange, (level - 0.13f) / 0.06f)
+        level <= 0.28f -> orange
+        level <= 0.36f -> lerpColor(orange, accent, (level - 0.28f) / 0.08f)
+        else -> accent
+    }
+}
+
 @Composable
 private fun BatterySolidCanvas(
     level: Float,
@@ -582,36 +573,17 @@ private fun BatterySolidCanvas(
     modifier: Modifier = Modifier,
 ) {
     val e = energy.coerceIn(0f, 1f)
-    val infinite = rememberInfiniteTransition(label = "solid")
-    // 对齐 WebUI batt-shine ~2.4s；电流大略加快
-    val shimmer by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween((2400 - 700 * e).toInt().coerceIn(1400, 2400), easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "solidShimmer",
-    )
-    // 对齐 WebUI batt-pulse 壳体
-    val pulse by infinite.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "solidPulse",
-    )
+    // 亮带扫过约 1.7–2.4s；壳体呼吸 4.8s 一个来回
+    val shimmerPhase = rememberChargePhase(charging) { 1000f / (2400f - 700f * e) }
+    val pulsePhase = rememberChargePhase(charging) { 1f / 4.8f }
+    val clip = remember { Path() }
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val lvl = level.coerceIn(0f, 1f)
-        val fillColor = when {
-            lvl <= 0.15f -> Color(0xFFEF4444)
-            lvl <= 0.30f -> Color(0xFFF59E0B)
-            else -> accent
-        }
+        val shimmer = shimmerPhase.value
+        val pulse = 0.88f + 0.12f * (0.5f - 0.5f * cos(pulsePhase.value * PI.toFloat() * 2f))
+        val fillColor = solidFillColor(lvl, accent)
         if (horizontal) {
             val g = horizontalBatteryGeom()
             drawHorizontalBatteryShell(
@@ -620,23 +592,24 @@ private fun BatterySolidCanvas(
                 track,
                 frameAlpha = if (charging) 0.70f + 0.30f * pulse else 0.9f,
             )
-            val clip = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = g.innerL,
-                        top = g.innerT,
-                        right = g.innerL + g.innerW,
-                        bottom = g.innerT + g.innerH,
-                        cornerRadius = CornerRadius(g.innerRx),
-                    ),
-                )
-            }
+            clip.reset()
+            clip.addRoundRect(
+                RoundRect(
+                    left = g.innerL,
+                    top = g.innerT,
+                    right = g.innerL + g.innerW,
+                    bottom = g.innerT + g.innerH,
+                    cornerRadius = CornerRadius(g.innerRx),
+                ),
+            )
             clipPath(clip) {
                 val fillW = g.innerW * lvl
                 if (fillW > 1.5f) {
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(fillColor.copy(alpha = 0.82f), fillColor),
+                            startX = g.innerL,
+                            endX = g.innerL + fillW,
                         ),
                         topLeft = Offset(g.innerL, g.innerT),
                         size = Size(fillW, g.innerH),
@@ -662,6 +635,8 @@ private fun BatterySolidCanvas(
                                     Color.White.copy(alpha = 0.06f),
                                     Color.Transparent,
                                 ),
+                                startX = sx,
+                                endX = sx + band,
                             ),
                             topLeft = Offset(sx, g.innerT),
                             size = Size(band, g.innerH),
@@ -697,17 +672,16 @@ private fun BatterySolidCanvas(
             val innerHMax = bodyH - pad * 2f
             val innerRx = (bodyRx - pad).coerceAtLeast(4f)
             val tipRx = (innerW * 0.08f).coerceIn(3f, 8f)
-            val clip = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = innerL,
-                        top = bodyTop + pad,
-                        right = innerL + innerW,
-                        bottom = bodyTop + pad + innerHMax,
-                        cornerRadius = CornerRadius(innerRx),
-                    ),
-                )
-            }
+            clip.reset()
+            clip.addRoundRect(
+                RoundRect(
+                    left = innerL,
+                    top = bodyTop + pad,
+                    right = innerL + innerW,
+                    bottom = bodyTop + pad + innerHMax,
+                    cornerRadius = CornerRadius(innerRx),
+                ),
+            )
             clipPath(clip) {
                 val fillH = innerHMax * lvl
                 val innerT = bodyTop + pad + (innerHMax - fillH)
@@ -715,6 +689,8 @@ private fun BatterySolidCanvas(
                     drawRoundRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(fillColor.copy(alpha = 0.78f), fillColor),
+                            startY = innerT,
+                            endY = innerT + fillH,
                         ),
                         topLeft = Offset(innerL, innerT),
                         size = Size(innerW, fillH),
@@ -738,6 +714,8 @@ private fun BatterySolidCanvas(
                                     Color.White.copy(alpha = 0.12f),
                                     Color.Transparent,
                                 ),
+                                startY = sy,
+                                endY = sy + band,
                             ),
                             topLeft = Offset(innerL, sy),
                             size = Size(innerW, band),
@@ -762,16 +740,10 @@ internal fun ChargeHeroRingNeon(
 ) {
     // 中心已有闪电：徽标放环内状态行下，避免环外再挂一枚
     RingHeroScaffold(subtitle, charging, currentEnergy, chipBelowRing = false) { accent, ink, muted, energy ->
-        val infinite = rememberInfiniteTransition(label = "neon")
-        val breath by infinite.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((1200 - 500 * energy).toInt().coerceIn(500, 1200), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "neonBreath",
-        )
+        // 呼吸约 1.4–2.4s 一个来回；流光沿进度弧约 1.2–3s 走一趟
+        val breathPhase = rememberChargePhase(charging) { 500f / (1200f - 500f * energy) }
+        val flowPhase = rememberChargePhase(charging) { 0.35f + 0.5f * energy }
+        val breathOf = { 0.55f + 0.45f * (0.5f - 0.5f * cos(breathPhase.value * PI.toFloat() * 2f)) }
         val heroSize = ChargeTheme.dimens.heroSize
         val heroStroke = ChargeTheme.dimens.heroStroke
         val track = ChargeTheme.colors.stroke
@@ -781,6 +753,7 @@ internal fun ChargeHeroRingNeon(
                 val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                 val topLeft = Offset(stroke / 2f, stroke / 2f)
                 val c = Offset(size.width / 2f, size.height / 2f)
+                val breath = if (charging) breathOf() else 1f
                 if (charging) {
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -812,6 +785,25 @@ internal fun ChargeHeroRingNeon(
                     size = arcSize,
                     topLeft = topLeft,
                 )
+                // 沿进度弧流动的光彗，两端淡入淡出
+                if (charging && level > 0.08f) {
+                    val flow = flowPhase.value
+                    val span = (22f + 14f * energy).coerceAtMost(360f * level * 0.5f)
+                    val head = -90f + (360f * level + span) * flow
+                    val start = (head - span).coerceAtLeast(-90f)
+                    val end = head.coerceAtMost(-90f + 360f * level)
+                    if (end - start > 1f) {
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.55f * sin(flow * PI.toFloat())),
+                            startAngle = start,
+                            sweepAngle = end - start,
+                            useCenter = false,
+                            style = Stroke(width = stroke * 0.55f, cap = StrokeCap.Round),
+                            size = arcSize,
+                            topLeft = topLeft,
+                        )
+                    }
+                }
                 // 进度头光点，充电时更易察觉
                 if (charging && level > 0.02f) {
                     val tipAng = (-90f + 360f * level) * (PI.toFloat() / 180f)
@@ -837,14 +829,16 @@ internal fun ChargeHeroRingNeon(
                     Icon(
                         imageVector = Icons.Outlined.Bolt,
                         contentDescription = null,
-                        tint = Color(0xFFFFC107).copy(alpha = 0.55f + 0.45f * breath),
-                        modifier = Modifier.size(22.dp),
+                        tint = Color(0xFFFFC107),
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer { alpha = 0.55f + 0.45f * breathOf() },
                     )
                 }
                 Text(text = statusLine, style = ChargeTheme.typography.body, color = muted)
                 if (charging) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    ChargingChip(accent, boltAlpha = breath)
+                    ChargingChip(accent, breathOf)
                 }
             }
         }
@@ -862,16 +856,15 @@ internal fun ChargeHeroRingLiquidRise(
 ) {
     // 环内已是液面/粘团：徽标放环心文字下，不挡底部上涌
     RingHeroScaffold(subtitle, charging, currentEnergy, chipBelowRing = false) { accent, ink, muted, energy ->
-        val infinite = rememberInfiniteTransition(label = "liqRise")
-        val clock by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 3600f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(3_600_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "liqClock",
-        )
+        // 波形里相位还会乘 1.35，取 2π·20 为公共周期才能无缝回绕；气泡速率系数的公共周期为 100
+        val waveWrap = PI.toFloat() * 2f * 20f
+        val frontPhase = rememberChargePhase(charging, wrap = waveWrap) { 1.15f + 1.4f * energy }
+        val backPhase = rememberChargePhase(charging, wrap = waveWrap) { 0.85f * (1.15f + 1.4f * energy) }
+        val bubblePhase = rememberChargePhase(charging, wrap = 100f) { 0.4f + 1.1f * energy }
+        val disc = remember { Path() }
+        val back = remember { Path() }
+        val front = remember { Path() }
+        val gloss = remember { Path() }
         val seeds = remember {
             List(10) { i ->
                 floatArrayOf(
@@ -892,7 +885,9 @@ internal fun ChargeHeroRingLiquidRise(
                 val lvl = level.coerceIn(0f, 1f)
                 val surfaceY = c.y + ringR - 2f * ringR * lvl
                 val waveAmp = (4.5f + 5.5f * energy) * if (charging) 1f else 0.45f
-                val phase = clock * (1.15f + 1.4f * energy)
+                val phase = frontPhase.value
+                val backWave = backPhase.value + 0.7f
+                val bubbles = bubblePhase.value
 
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -905,9 +900,8 @@ internal fun ChargeHeroRingLiquidRise(
                     center = c,
                 )
 
-                val disc = Path().apply {
-                    addOval(Rect(c.x - ringR, c.y - ringR, c.x + ringR, c.y + ringR))
-                }
+                disc.reset()
+                disc.addOval(Rect(c.x - ringR, c.y - ringR, c.x + ringR, c.y + ringR))
                 clipPath(disc) {
                     if (lvl > 0.015f) {
                         fun surfaceAt(x: Float, ph: Float, amp: Float): Float {
@@ -916,31 +910,26 @@ internal fun ChargeHeroRingLiquidRise(
                                 sin(t * PI.toFloat() * 2.2f + ph) * amp +
                                 sin(t * PI.toFloat() * 4.1f - ph * 1.35f) * amp * 0.38f
                         }
-                        val back = Path().apply {
-                            val steps = 56
-                            val left = c.x - ringR
-                            val right = c.x + ringR
-                            moveTo(left, c.y + ringR + 4f)
-                            for (i in 0..steps) {
-                                val x = left + (right - left) * (i / steps.toFloat())
-                                lineTo(x, surfaceAt(x, phase * 0.85f + 0.7f, waveAmp * 0.7f))
-                            }
-                            lineTo(right, c.y + ringR + 4f)
-                            close()
+                        val steps = 56
+                        val left = c.x - ringR
+                        val right = c.x + ringR
+                        back.reset()
+                        back.moveTo(left, c.y + ringR + 4f)
+                        for (i in 0..steps) {
+                            val x = left + (right - left) * (i / steps.toFloat())
+                            back.lineTo(x, surfaceAt(x, backWave, waveAmp * 0.7f))
                         }
+                        back.lineTo(right, c.y + ringR + 4f)
+                        back.close()
                         drawPath(back, color = accent.copy(alpha = 0.28f))
-                        val front = Path().apply {
-                            val steps = 56
-                            val left = c.x - ringR
-                            val right = c.x + ringR
-                            moveTo(left, c.y + ringR + 4f)
-                            for (i in 0..steps) {
-                                val x = left + (right - left) * (i / steps.toFloat())
-                                lineTo(x, surfaceAt(x, phase, waveAmp))
-                            }
-                            lineTo(right, c.y + ringR + 4f)
-                            close()
+                        front.reset()
+                        front.moveTo(left, c.y + ringR + 4f)
+                        for (i in 0..steps) {
+                            val x = left + (right - left) * (i / steps.toFloat())
+                            front.lineTo(x, surfaceAt(x, phase, waveAmp))
                         }
+                        front.lineTo(right, c.y + ringR + 4f)
+                        front.close()
                         drawPath(
                             front,
                             brush = Brush.verticalGradient(
@@ -953,15 +942,14 @@ internal fun ChargeHeroRingLiquidRise(
                             ),
                         )
                         // 液面高光
-                        val gloss = Path().apply {
-                            val steps = 40
-                            val left = c.x - ringR * 0.92f
-                            val right = c.x + ringR * 0.92f
-                            moveTo(left, surfaceAt(left, phase, waveAmp))
-                            for (i in 1..steps) {
-                                val x = left + (right - left) * (i / steps.toFloat())
-                                lineTo(x, surfaceAt(x, phase, waveAmp))
-                            }
+                        val glossSteps = 40
+                        val glossL = c.x - ringR * 0.92f
+                        val glossR = c.x + ringR * 0.92f
+                        gloss.reset()
+                        gloss.moveTo(glossL, surfaceAt(glossL, phase, waveAmp))
+                        for (i in 1..glossSteps) {
+                            val x = glossL + (glossR - glossL) * (i / glossSteps.toFloat())
+                            gloss.lineTo(x, surfaceAt(x, phase, waveAmp))
                         }
                         drawPath(
                             gloss,
@@ -970,20 +958,23 @@ internal fun ChargeHeroRingLiquidRise(
                         )
                     }
                     if (charging) {
-                        val speed = 0.4f + 1.1f * energy
                         seeds.forEach { s ->
-                            val life = ((clock * s[2] * speed) + s[3]) % 1f
+                            val life = ((bubbles * s[2]) + s[3]) % 1f
                             val rise = life * ringR * (1.15f + 0.35f * lvl)
                             val y = c.y + ringR * 0.92f - rise
-                            if (y > surfaceY + 4f) return@forEach
+                            // 液面以下的气泡缩小、变淡，像在液体里上浮
+                            val submerged = y > surfaceY + 4f
+                            val sizeScale = if (submerged) 0.6f else 1f
+                            val alphaScale = if (submerged) 0.22f else 0.55f
                             val x = c.x - ringR * 0.75f + ringR * 1.5f * s[0] +
                                 sin(life * 7f + s[3]) * (6f + 6f * energy)
-                            val r = s[1] * (0.75f + life * 0.55f) * (0.75f + 0.45f * energy)
+                            val r = s[1] * (0.75f + life * 0.55f) * (0.75f + 0.45f * energy) * sizeScale
                             val a = when {
                                 life < 0.12f -> life / 0.12f
                                 life > 0.7f -> ((1f - life) / 0.3f).coerceIn(0f, 1f)
                                 else -> 1f
-                            } * 0.55f
+                            } * alphaScale
+                            if (a < 0.02f) return@forEach
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     0f to Color.White.copy(alpha = a * 0.85f),
@@ -1038,16 +1029,8 @@ internal fun ChargeHeroRingConcentric(
     currentEnergy: Float,
 ) {
     RingHeroScaffold(subtitle, charging, currentEnergy) { accent, ink, muted, energy ->
-        val infinite = rememberInfiniteTransition(label = "conc")
-        val clock by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 3600f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(3_600_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "concClock",
-        )
+        // 三层环转速系数 1 / 0.75 / 0.5，1440° 为公共周期，回绕无跳变
+        val spinPhase = rememberChargePhase(charging, wrap = 1440f) { 40f + 160f * energy }
         val heroSize = ChargeTheme.dimens.heroSize
         val heroStroke = ChargeTheme.dimens.heroStroke
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(heroSize + 24.dp)) {
@@ -1055,10 +1038,13 @@ internal fun ChargeHeroRingConcentric(
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val baseR = heroSize.toPx() / 2f
                 val strokePx = heroStroke.toPx()
-                val spin = if (charging) clock * (40f + 160f * energy) else 0f
+                val spin = spinPhase.value
+                val spinRad = spin * (PI.toFloat() / 180f)
                 for (i in 0..2) {
                     val r = baseR * (0.72f + i * 0.16f)
-                    val a = (0.68f - i * 0.14f) * (0.55f + 0.45f * level)
+                    // 每层呼吸节奏不同，层次更分明
+                    val ripple = if (charging) 0.82f + 0.18f * sin(spinRad * (i + 1) * 0.5f) else 1f
+                    val a = (0.68f - i * 0.14f) * (0.55f + 0.45f * level) * ripple
                     rotate(degrees = spin * (1f - i * 0.25f) * if (i % 2 == 0) 1f else -1f, pivot = c) {
                         drawArc(
                             color = accent.copy(alpha = a),
@@ -1124,16 +1110,12 @@ internal fun ChargeHeroRingPlasma(
 ) {
     // 环缘/底缘粒子较多：徽标放环心，避免和轨道粒子抢底边
     RingHeroScaffold(subtitle, charging, currentEnergy, chipBelowRing = false) { accent, ink, muted, energy ->
-        val infinite = rememberInfiniteTransition(label = "plasma")
-        val clock by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 3600f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(3_600_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "plasmaClock",
-        )
+        // 各层波相位系数含 15/16、9/20、18/25 等，取 2π·400 为公共周期才能无缝回绕
+        val wavePhase = rememberChargePhase(charging, wrap = PI.toFloat() * 2f * 400f) { 1.6f + 2.4f * energy }
+        val particlePhase = rememberChargePhase(charging) { 0.85f + energy }
+        val trig = remember { PlasmaTrig(PLASMA_STEPS) }
+        val rings = remember { List(3) { Path() } }
+        val progress = remember { Path() }
         val heroSize = ChargeTheme.dimens.heroSize
         val heroStroke = ChargeTheme.dimens.heroStroke
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(heroSize + 40.dp)) {
@@ -1143,7 +1125,7 @@ internal fun ChargeHeroRingPlasma(
                 val stroke = heroStroke.toPx()
                 val lvl = level.coerceIn(0f, 1f)
                 val amp = (5f + 7f * energy) * if (charging) 1f else 0.55f
-                val phase = clock * (1.6f + 2.4f * energy)
+                val phase = wavePhase.value
 
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -1157,18 +1139,16 @@ internal fun ChargeHeroRingPlasma(
                     center = c,
                 )
 
-                fun waveRing(pathPhase: Float, radius: Float, alpha: Float, width: Float) {
-                    val path = Path()
-                    val steps = 96
-                    for (i in 0..steps) {
-                        val t = i / steps.toFloat()
-                        val ang = t * PI.toFloat() * 2f - PI.toFloat() / 2f
+                fun waveRing(path: Path, pathPhase: Float, radius: Float, alpha: Float, width: Float) {
+                    path.reset()
+                    for (i in 0..PLASMA_STEPS) {
+                        val ang = trig.angle[i]
                         val rr = radius +
                             sin(ang * 3f + pathPhase) * amp +
                             sin(ang * 5f - pathPhase * 1.25f) * amp * 0.45f +
                             sin(ang * 7f + pathPhase * 0.6f) * amp * 0.18f
-                        val x = c.x + cos(ang) * rr
-                        val y = c.y + sin(ang) * rr
+                        val x = c.x + trig.cosOf[i] * rr
+                        val y = c.y + trig.sinOf[i] * rr
                         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                     }
                     path.close()
@@ -1183,21 +1163,20 @@ internal fun ChargeHeroRingPlasma(
                 val outerA = if (charging) 0.30f else 0.22f
                 val midA = if (charging) 0.52f else 0.42f
                 val innerA = if (charging) 0.82f else 0.70f
-                waveRing(phase * 0.75f, baseR * 1.06f, outerA, 6.5f)
-                waveRing(phase, baseR, midA, 4.2f)
-                waveRing(phase * 1.2f + 0.9f, baseR * 0.94f, innerA, 2.6f)
+                waveRing(rings[0], phase * 0.75f, baseR * 1.06f, outerA, 6.5f)
+                waveRing(rings[1], phase, baseR, midA, 4.2f)
+                waveRing(rings[2], phase * 1.2f + 0.9f, baseR * 0.94f, innerA, 2.6f)
 
                 // 进度：沿波纹环扫过，加宽更明显
-                val progress = Path()
-                val sweepSteps = (96 * lvl).toInt().coerceAtLeast(2)
+                progress.reset()
+                val sweepSteps = (PLASMA_STEPS * lvl).toInt().coerceIn(2, PLASMA_STEPS)
                 for (i in 0..sweepSteps) {
-                    val t = i / 96f
-                    val ang = t * PI.toFloat() * 2f - PI.toFloat() / 2f
+                    val ang = trig.angle[i]
                     val rr = baseR +
                         sin(ang * 3f + phase) * amp * 0.55f +
                         sin(ang * 5f - phase * 1.25f) * amp * 0.25f
-                    val x = c.x + cos(ang) * rr
-                    val y = c.y + sin(ang) * rr
+                    val x = c.x + trig.cosOf[i] * rr
+                    val y = c.y + trig.sinOf[i] * rr
                     if (i == 0) progress.moveTo(x, y) else progress.lineTo(x, y)
                 }
                 drawPath(
@@ -1220,8 +1199,11 @@ internal fun ChargeHeroRingPlasma(
                 )
 
                 if (charging) {
-                    for (i in 0..7) {
-                        val life = ((clock * (0.85f + energy) + i * 0.13f) % 1f)
+                    // 电流越大粒子越密：6～11 颗
+                    val particles = 6 + (energy * 5f).toInt()
+                    val spacing = 1f / particles
+                    for (i in 0 until particles) {
+                        val life = (particlePhase.value + i * spacing) % 1f
                         val ang = life * PI.toFloat() * 2f + i * 0.7f
                         val rr = baseR * (0.55f + 0.4f * ((sin(life * PI.toFloat() * 2f) + 1f) * 0.5f))
                         val x = c.x + cos(ang) * rr
@@ -1250,6 +1232,15 @@ internal fun ChargeHeroRingPlasma(
             }
         }
     }
+}
+
+private const val PLASMA_STEPS = 96
+
+/** 波纹环采样角及其正余弦，只算一次，避免每帧重复三角函数。 */
+private class PlasmaTrig(steps: Int) {
+    val angle = FloatArray(steps + 1) { i -> i / steps.toFloat() * PI.toFloat() * 2f - PI.toFloat() / 2f }
+    val cosOf = FloatArray(steps + 1) { i -> cos(angle[i]) }
+    val sinOf = FloatArray(steps + 1) { i -> sin(angle[i]) }
 }
 
 /**

@@ -24,12 +24,12 @@ import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
 import com.qsc.battery.ui.design.charge.ChargeDivider
+import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
-import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpPrefs
 
@@ -84,12 +84,11 @@ fun XpPanelScreen(
             t("android.xp.banner.enable") to BannerTone.Warn
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(
-            title = "LSPosed / XP",
-            subtitle = t("android.xp.subtitle"),
-            onBack = onBack,
-        )
+    ChargeLargeTopBarPage(
+        title = "LSPosed / XP",
+        subtitle = t("android.xp.subtitle"),
+        onBack = onBack,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

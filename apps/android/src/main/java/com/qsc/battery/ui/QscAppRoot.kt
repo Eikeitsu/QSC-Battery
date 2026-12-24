@@ -61,24 +61,25 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boo
     return from in tabRoutes && to in tabRoutes
 }
 
-// 底部 Tab 之间：旧页快速淡出，新页略微放大淡入（同层级切换，不做方向位移）
+// 底部 Tab 之间：旧页快速淡出，新页带轻微回弹地放大淡入（同层级切换，不做方向位移）
 private val tabEnter = fadeIn(
-    animationSpec = tween(220, delayMillis = 70, easing = ChargeMotion.emphasizedDecelerate),
+    animationSpec = ChargeMotion.effects(),
 ) + scaleIn(
-    initialScale = 0.96f,
-    animationSpec = tween(260, delayMillis = 70, easing = ChargeMotion.emphasizedDecelerate),
+    initialScale = 0.94f,
+    animationSpec = ChargeMotion.expressiveSpatialFast(),
 )
 private val tabExit = fadeOut(animationSpec = tween(90, easing = ChargeMotion.emphasizedAccelerate))
 
-// 进入二级页：新页自右侧滑入，底层页向左轻推并淡出；返回时反向。预测性返回手势会直接驱动返回动画
+// 进入二级页：弹簧驱动滑入，底层页向左轻推并淡出。
+// 返回保持时长曲线：预测性返回手势会直接拖动返回动画
 private val pushEnter = slideInHorizontally(
-    animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
+    animationSpec = ChargeMotion.standardSpatial(),
     initialOffsetX = { it / 5 },
-) + fadeIn(animationSpec = tween(260, delayMillis = 40))
+) + fadeIn(animationSpec = ChargeMotion.effects())
 private val pushExit = slideOutHorizontally(
-    animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasized),
+    animationSpec = ChargeMotion.standardSpatial(),
     targetOffsetX = { -it / 10 },
-) + fadeOut(animationSpec = tween(200))
+) + fadeOut(animationSpec = ChargeMotion.effectsFast())
 private val popEnter = slideInHorizontally(
     animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
     initialOffsetX = { -it / 10 },

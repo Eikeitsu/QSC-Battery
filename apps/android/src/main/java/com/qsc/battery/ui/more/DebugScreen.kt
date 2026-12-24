@@ -9,7 +9,7 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,13 +48,12 @@ import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeIconButton
+import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
 import com.qsc.battery.ui.design.charge.ChargeListRow
-import com.qsc.battery.ui.design.charge.ChargeScreen
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
-import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 
@@ -85,27 +84,27 @@ fun DebugScreen(
 
     LifecycleResumeEffect { vm.refreshMeta() }
 
-    ChargeScreen(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            ChargeTopBar(
-                title = t("android.more.debug_page.title"),
-                subtitle = "${Build.MANUFACTURER} ${Build.MODEL} · SDK ${Build.VERSION.SDK_INT}",
-                onBack = onBack,
-                actions = {
-                    ChargeIconButton(
-                        icon = Icons.Outlined.Refresh,
-                        contentDescription = t("android.home.refresh"),
-                        onClick = { vm.refreshMeta() },
-                    )
-                },
+    ChargeLargeTopBarPage(
+        title = t("android.more.debug_page.title"),
+        subtitle = "${Build.MANUFACTURER} ${Build.MODEL} · SDK ${Build.VERSION.SDK_INT}",
+        onBack = onBack,
+        actions = {
+            ChargeIconButton(
+                icon = Icons.Outlined.Refresh,
+                contentDescription = t("android.home.refresh"),
+                onClick = { vm.refreshMeta() },
             )
         },
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
+                .padding(
+                    top = ChargeTheme.dimens.pageContentTop,
+                    bottom = ChargeTheme.dimens.bottomBarContentGap,
+                ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
             // 1. Root 与运行环境

@@ -127,7 +127,7 @@ private fun ChargeCollapsibleSection(
     val expanded = if (forceExpand) true else expandedState
     val chevronDeg by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasized),
+        animationSpec = ChargeMotion.expressiveSpatialFast(),
         label = "secChevron",
     )
     val haptics = rememberChargeHaptics()
@@ -194,8 +194,8 @@ private fun ChargeCollapsibleSection(
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(
-                animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedDecelerate),
-            ) + fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM)),
+                animationSpec = ChargeMotion.expressiveSpatial(),
+            ) + fadeIn(animationSpec = ChargeMotion.effects()),
             exit = shrinkVertically(
                 animationSpec = tween(ChargeMotion.DURATION_SHORT + 50, easing = ChargeMotion.emphasizedAccelerate),
             ) + fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT)),

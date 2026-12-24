@@ -5,13 +5,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,10 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -74,7 +69,7 @@ internal fun ChargeHeroBattery(
     val muted = ChargeTheme.colors.muted
     val surface = ChargeTheme.colors.surface
     val surfaceStrong = ChargeTheme.colors.surfaceStrong
-    val motion = rememberBatteryMotion()
+    val motion = rememberLiquidMotion(charging, currentEnergy, animated)
     val gravity = rememberGravityDown()
     val idleBubbles = remember { randomBubbleActors(charging = false) }
     val chargeBubbles = remember { randomBubbleActors(charging = true) }
@@ -108,11 +103,8 @@ internal fun ChargeHeroBattery(
             level = animated,
             charging = charging,
             accent = progress,
-            rise = if (charging) motion.rise else 0f,
-            glow = if (charging) motion.glow else 0.08f,
-            clock = motion.clock,
+            motion = motion,
             currentEnergy = currentEnergy,
-            boltAlpha = if (charging) motion.bolt else 0f,
             gravity = gravity,
             bubbles = if (charging) chargeBubbles else idleBubbles,
             feedBubbles = if (charging) feedBubbles else emptyList(),
@@ -142,7 +134,7 @@ internal fun ChargeHeroBattery(
             )
             if (charging) {
                 Spacer(modifier = Modifier.height(2.dp))
-                ChargingChip(progress, boltAlpha = motion.bolt)
+                ChargingChip(progress) { motion.boltAlpha() }
             }
             if (subtitle.isNotBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
@@ -163,11 +155,8 @@ internal fun VerticalBatteryGlyph(
     level: Float,
     charging: Boolean,
     accent: Color,
-    rise: Float,
-    glow: Float,
-    clock: Float,
+    motion: LiquidMotion,
     currentEnergy: Float,
-    boltAlpha: Float,
     gravity: GravityDown,
     bubbles: List<BubbleActor>,
     feedBubbles: List<BubbleActor> = emptyList(),
@@ -175,7 +164,13 @@ internal fun VerticalBatteryGlyph(
 ) {
     val track = ChargeTheme.colors.stroke
     val ink = ChargeTheme.colors.ink
+    val scratch = remember { LiquidScratch() }
     Canvas(modifier = modifier) {
+        val clock = motion.clock.value
+        val bubbleClock = motion.bubbles.value
+        val rise = if (charging) motion.rise.value else 0f
+        val glow = if (charging) motion.glowAlpha() else 0.08f
+        val boltAlpha = if (charging) motion.boltAlpha() else 0f
         val w = size.width
         val h = size.height
         val strokeW = (min(w, h) * 0.052f).coerceIn(3.8f, 6.5f)
@@ -214,17 +209,17 @@ internal fun VerticalBatteryGlyph(
             cornerRadius = CornerRadius(rx, rx),
         )
 
-        val bodyPath = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    left = bodyLeft,
-                    top = bodyTop,
-                    right = bodyLeft + bodyW,
-                    bottom = bodyTop + bodyH,
-                    cornerRadius = CornerRadius(rx, rx),
-                ),
-            )
-        }
+        val bodyPath = scratch.body
+        bodyPath.reset()
+        bodyPath.addRoundRect(
+            RoundRect(
+                left = bodyLeft,
+                top = bodyTop,
+                right = bodyLeft + bodyW,
+                bottom = bodyTop + bodyH,
+                cornerRadius = CornerRadius(rx, rx),
+            ),
+        )
 
         // 壳体轻微 3D：左亮右暗 + 顶缘受光
         drawPath(
@@ -307,39 +302,32 @@ internal fun VerticalBatteryGlyph(
         val fillHMax = fillBottom - fillTopBound
         val fillCx = fillLeft + fillW / 2f
         val fillRx = (rx - gap).coerceAtLeast(rx * 0.35f)
-        val fillPath = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    left = fillLeft,
-                    top = fillTopBound,
-                    right = fillLeft + fillW,
-                    bottom = fillBottom,
-                    cornerRadius = CornerRadius(fillRx, fillRx),
-                ),
-            )
-        }
+        val fillPath = scratch.fill
+        fillPath.reset()
+        fillPath.addRoundRect(
+            RoundRect(
+                left = fillLeft,
+                top = fillTopBound,
+                right = fillLeft + fillW,
+                bottom = fillBottom,
+                cornerRadius = CornerRadius(fillRx, fillRx),
+            ),
+        )
         // 双层波浪：同一套谐波，后浪相位滞后；仅共享小幅缓变（不独立乱漂）
         // 浪高 / 浪速拆开：中档电流要「浪大一点、滚慢一点」，避免小浪高频像沸腾
         val energy = if (charging) currentEnergy.coerceIn(0f, 1f) else 0f
         val eAmp = if (charging) sqrt(energy) else 0f
-        val eSpeed = if (charging) energy * energy else 0f
         val waveAmp = if (charging) {
             (fillW * (0.058f + 0.13f * eAmp)).coerceIn(5.5f, 16f)
         } else {
             (fillW * 0.038f).coerceIn(2.8f, 6.5f)
         }
-        val swayHz = if (charging) {
-            // ≈2.5A(e≈0.25) → ~0.40Hz；满档 10A(e=1) 才接近 0.9Hz
-            (0.30f + 0.28f * energy + 0.42f * eSpeed).coerceIn(0.28f, 0.92f)
-        } else {
-            0.28f
-        }
-        // 缓变：幅 ±7%、速 ±8%；充电时减弱相位微抖，少「炸锅」感
+        // 缓变：幅 ±7%；浪速与 ±8% 缓变已并入逐帧累加的相位；充电时减弱相位微抖，少「炸锅」感
         val moodAmp = 0.93f + 0.07f * sin(clock * 0.21f)
-        val moodSpeed = 1f + 0.08f * sin(clock * 0.15f + 1.1f)
         val moodJitter = (if (charging) 0.05f else 0.12f) *
             sin(clock * 0.31f) * sin(clock * 0.11f + 0.7f)
-        val phase = clock * (PI.toFloat() * 2f) * swayHz * moodSpeed + moodJitter
+        val phase = motion.front.value + moodJitter
+        val backPhase = motion.back.value + moodJitter * 0.82f + 1.35f
         val nx = gravity.nx
         val ny = gravity.ny.coerceAtLeast(0.22f)
         val slope = (nx / ny).coerceIn(-2.4f, 2.4f)
@@ -363,28 +351,33 @@ internal fun VerticalBatteryGlyph(
             val t = ((x - fillLeft) / fillW).coerceIn(0f, 1f)
             // 后浪 = 同一波形 ×0.9，相位滞后，保持水面联动
             return intercept + slope * (x - fillCx) +
-                waveDelta(t, phase * 0.82f + 1.35f, 0.9f) - layerGap
+                waveDelta(t, backPhase, 0.9f) - layerGap
+        }
+
+        // 采样点相对液面基线的偏移与基线无关，先算一次，二分时只做加法
+        val depthOffsets = scratch.depthOffsets
+        for (i in depthOffsets.indices) {
+            val x = fillLeft + fillW * ((i + 0.5f) / depthOffsets.size)
+            depthOffsets[i] = frontWaveY(x, 0f)
         }
 
         fun meanDepth(intercept: Float): Float {
-            val n = 24
             var sum = 0f
-            for (i in 0 until n) {
-                val x = fillLeft + fillW * ((i + 0.5f) / n)
-                val sy = frontWaveY(x, intercept)
+            for (offset in depthOffsets) {
+                val sy = intercept + offset
                 sum += when {
                     sy <= fillTopBound -> fillHMax
                     sy >= fillBottom -> 0f
                     else -> fillBottom - sy
                 }
             }
-            return sum / n
+            return sum / depthOffsets.size
         }
 
         val targetDepth = lvl * fillHMax
         var lo = fillTopBound - fillHMax * 1.2f
         var hi = fillBottom + fillHMax * 0.6f
-        repeat(16) {
+        repeat(12) {
             val mid = (lo + hi) * 0.5f
             if (meanDepth(mid) > targetDepth) lo = mid else hi = mid
         }
@@ -427,30 +420,35 @@ internal fun VerticalBatteryGlyph(
 
         clipPath(fillPath) {
             if (lvl > 0.01f) {
-                val steps = 48
-                // x, frontY, backY, wet
-                val samples = Array(steps + 1) { i ->
+                val xs = scratch.xs
+                val fronts = scratch.fronts
+                val backs = scratch.backs
+                val steps = xs.size - 1
+                var firstWet = -1
+                var lastWet = -1
+                for (i in 0..steps) {
                     val x = fillLeft + fillW * (i / steps.toFloat())
-                    val front = frontY(x)
-                    val back = backY(x)
-                    val wet = front < fillBottom - 0.75f
-                    floatArrayOf(x, front, back, if (wet) 1f else 0f)
+                    xs[i] = x
+                    fronts[i] = frontY(x)
+                    backs[i] = backY(x)
+                    if (fronts[i] < fillBottom - 0.75f) {
+                        if (firstWet < 0) firstWet = i
+                        lastWet = i
+                    }
                 }
-                val firstWet = samples.indexOfFirst { it[3] > 0.5f }
-                val lastWet = samples.indexOfLast { it[3] > 0.5f }
                 if (firstWet >= 0 && lastWet >= firstWet) {
-                    val wetL = samples[firstWet][0]
-                    val wetR = samples[lastWet][0]
+                    val wetL = xs[firstWet]
+                    val wetR = xs[lastWet]
 
                     // 背景浪：更暗、半透明，相位错开，增加纵深
-                    val backLiquid = Path().apply {
-                        moveTo(wetL, fillBottom)
-                        lineTo(wetR, fillBottom)
-                        for (i in lastWet downTo firstWet) {
-                            lineTo(samples[i][0], samples[i][2])
-                        }
-                        close()
+                    val backLiquid = scratch.backLiquid
+                    backLiquid.reset()
+                    backLiquid.moveTo(wetL, fillBottom)
+                    backLiquid.lineTo(wetR, fillBottom)
+                    for (i in lastWet downTo firstWet) {
+                        backLiquid.lineTo(xs[i], backs[i])
                     }
+                    backLiquid.close()
                     drawPath(
                         path = backLiquid,
                         brush = Brush.verticalGradient(
@@ -469,14 +467,14 @@ internal fun VerticalBatteryGlyph(
                     )
 
                     // 前景浪：更实、更亮，主体液柱
-                    val frontLiquid = Path().apply {
-                        moveTo(wetL, fillBottom)
-                        lineTo(wetR, fillBottom)
-                        for (i in lastWet downTo firstWet) {
-                            lineTo(samples[i][0], samples[i][1])
-                        }
-                        close()
+                    val frontLiquid = scratch.frontLiquid
+                    frontLiquid.reset()
+                    frontLiquid.moveTo(wetL, fillBottom)
+                    frontLiquid.lineTo(wetR, fillBottom)
+                    for (i in lastWet downTo firstWet) {
+                        frontLiquid.lineTo(xs[i], fronts[i])
                     }
+                    frontLiquid.close()
                     drawPath(
                         path = frontLiquid,
                         brush = Brush.verticalGradient(
@@ -508,12 +506,10 @@ internal fun VerticalBatteryGlyph(
                     )
 
                     // 前景浪峰高光线（起伏水线，不是椭圆边）
-                    val frontLip = Path().apply {
-                        for (i in firstWet..lastWet) {
-                            val x = samples[i][0]
-                            val y = samples[i][1]
-                            if (i == firstWet) moveTo(x, y) else lineTo(x, y)
-                        }
+                    val frontLip = scratch.frontLip
+                    frontLip.reset()
+                    for (i in firstWet..lastWet) {
+                        if (i == firstWet) frontLip.moveTo(xs[i], fronts[i]) else frontLip.lineTo(xs[i], fronts[i])
                     }
                     drawPath(
                         path = frontLip,
@@ -521,12 +517,10 @@ internal fun VerticalBatteryGlyph(
                         style = Stroke(width = 2.2f, cap = StrokeCap.Round),
                     )
                     // 背景浪峰淡描，强化双层错位
-                    val backLip = Path().apply {
-                        for (i in firstWet..lastWet) {
-                            val x = samples[i][0]
-                            val y = samples[i][2]
-                            if (i == firstWet) moveTo(x, y) else lineTo(x, y)
-                        }
+                    val backLip = scratch.backLip
+                    backLip.reset()
+                    for (i in firstWet..lastWet) {
+                        if (i == firstWet) backLip.moveTo(xs[i], backs[i]) else backLip.lineTo(xs[i], backs[i])
                     }
                     drawPath(
                         path = backLip,
@@ -564,8 +558,7 @@ internal fun VerticalBatteryGlyph(
                             .coerceAtMost(vortexBot - 12f)
                         val vortexH = vortexBot - vortexTop
                         if (vortexH >= 14f) {
-                            val spin = clock * (PI.toFloat() * 2f) *
-                                (0.9f + 2.2f * energy) * (0.7f + 0.3f * shallow)
+                            val spin = motion.vortex.value
                             val arms = when {
                                 depthNorm < 0.18f -> 1
                                 depthNorm < 0.35f -> if (energy > 0.45f) 2 else 1
@@ -578,8 +571,9 @@ internal fun VerticalBatteryGlyph(
                             val tipR = baseR * 0.06f
                             val segs = if (depthNorm < 0.25f) 12 else 22
                             val armAlpha = (0.08f + 0.12f * energy) * (0.4f + 0.6f * shallow)
+                            val armPath = scratch.arm
                             for (arm in 0 until arms) {
-                                val armPath = Path()
+                                armPath.reset()
                                 for (s in 0..segs) {
                                     val t = s / segs.toFloat()
                                     val y = vortexBot - t * vortexH
@@ -621,8 +615,9 @@ internal fun VerticalBatteryGlyph(
                         } else if (vortexH >= 6f && charging) {
                             // 极浅：只保留底心微涡，不拉长龙卷
                             val microR = fillW * 0.10f * (0.5f + 0.5f * energy)
-                            val spin = clock * (PI.toFloat() * 2f) * (1.4f + 2f * energy)
-                            val micro = Path()
+                            val spin = motion.micro.value
+                            val micro = scratch.arm
+                            micro.reset()
                             for (s in 0..10) {
                                 val t = s / 10f
                                 val ang = spin + t * 4f
@@ -648,7 +643,7 @@ internal fun VerticalBatteryGlyph(
                     }
                     bubbles.forEachIndexed { index, b ->
                         if (index / bubbles.size.toFloat() > ambientBudget) return@forEachIndexed
-                        val life = bubbleRiseProgress(clock, b) ?: return@forEachIndexed
+                        val life = bubbleRiseProgress(bubbleClock, b) ?: return@forEachIndexed
                         val bx = fillLeft + fillW * b.xFrac +
                             sin(life * PI.toFloat() * 2f * b.swayFreq + b.startAt) * b.sway *
                             (0.45f + 0.55f * shallow)
@@ -681,14 +676,14 @@ internal fun VerticalBatteryGlyph(
                         )
                         if (merge > 0.02f) {
                             val spread = rw * (1.1f + merge * 1.4f)
-                            val mergePath = Path().apply {
-                                val n = 10
-                                for (k in 0..n) {
-                                    val px = (clampedX - spread + spread * 2f * k / n)
-                                        .coerceIn(wetL, wetR)
-                                    val py = frontY(px)
-                                    if (k == 0) moveTo(px, py) else lineTo(px, py)
-                                }
+                            val mergePath = scratch.merge
+                            mergePath.reset()
+                            val n = 10
+                            for (k in 0..n) {
+                                val px = (clampedX - spread + spread * 2f * k / n)
+                                    .coerceIn(wetL, wetR)
+                                val py = frontY(px)
+                                if (k == 0) mergePath.moveTo(px, py) else mergePath.lineTo(px, py)
                             }
                             val dx = 3f
                             val yL = frontY((clampedX - dx).coerceIn(wetL, wetR))
@@ -740,13 +735,13 @@ internal fun VerticalBatteryGlyph(
                     if (index / feedBubbles.size.toFloat().coerceAtLeast(1f) > feedBudget) {
                         return@forEachIndexed
                     }
-                    val life = bubbleRiseProgress(clock, b) ?: return@forEachIndexed
+                    val life = bubbleRiseProgress(bubbleClock, b) ?: return@forEachIndexed
                     val birth = smoothstep(0f, 0.06f, life)
                     val absorb = smoothstep(0.88f, 1f, life)
                     val visibility = birth * (1f - absorb)
                     if (visibility < 0.02f) return@forEachIndexed
 
-                    val ang = clock * (2.8f + 3.5f * energy) +
+                    val ang = motion.feed.value +
                         life * (5.5f + b.swayFreq * 2f) + b.startAt * 3f
                     val pos: Offset
                     val inAir: Boolean
@@ -862,15 +857,15 @@ internal fun VerticalBatteryGlyph(
                     )
                 }
 
-                val bolt = Path().apply {
-                    moveTo(boltCx + 5f, boltCy - 26f)
-                    lineTo(boltCx - 12f, boltCy + 2f)
-                    lineTo(boltCx - 1.5f, boltCy + 2f)
-                    lineTo(boltCx - 7f, boltCy + 28f)
-                    lineTo(boltCx + 12f, boltCy - 2f)
-                    lineTo(boltCx + 1.5f, boltCy - 2f)
-                    close()
-                }
+                val bolt = scratch.bolt
+                bolt.reset()
+                bolt.moveTo(boltCx + 5f, boltCy - 26f)
+                bolt.lineTo(boltCx - 12f, boltCy + 2f)
+                bolt.lineTo(boltCx - 1.5f, boltCy + 2f)
+                bolt.lineTo(boltCx - 7f, boltCy + 28f)
+                bolt.lineTo(boltCx + 12f, boltCy - 2f)
+                bolt.lineTo(boltCx + 1.5f, boltCy - 2f)
+                bolt.close()
                 drawPath(
                     bolt,
                     brush = Brush.radialGradient(
@@ -891,13 +886,88 @@ internal fun VerticalBatteryGlyph(
     }
 }
 
-internal data class BatteryMotion(
-    val rise: Float,
-    val glow: Float,
-    val bolt: Float,
-    /** 单调秒表（秒），供液面相位与气泡生命周期使用。 */
-    val clock: Float,
-)
+/** 液体电池各路动画相位；全部只在绘制阶段读取，逐帧只重绘不重组。 */
+@Stable
+internal class LiquidMotion(
+    /** 秒表（秒），供缓变扰动使用。 */
+    val clock: ChargePhase,
+    /** 气泡时钟（秒），充电时随电流加快。 */
+    val bubbles: ChargePhase,
+    val front: ChargePhase,
+    val back: ChargePhase,
+    val vortex: ChargePhase,
+    val micro: ChargePhase,
+    val feed: ChargePhase,
+    val rise: ChargePhase,
+    private val glow: ChargePhase,
+    private val bolt: ChargePhase,
+) {
+    fun glowAlpha(): Float = 0.10f + 0.12f * wave01(glow.value)
+
+    fun boltAlpha(): Float = 0.6f + 0.4f * wave01(bolt.value)
+}
+
+private fun wave01(phase: Float): Float = 0.5f - 0.5f * cos(phase * PI.toFloat() * 2f)
+
+private const val LIQUID_IDLE_FRAME_MS = 33L
+
+/** 每帧复用的路径与采样缓冲，避免绘制时反复分配。 */
+private class LiquidScratch {
+    val body = Path()
+    val fill = Path()
+    val backLiquid = Path()
+    val frontLiquid = Path()
+    val frontLip = Path()
+    val backLip = Path()
+    val arm = Path()
+    val merge = Path()
+    val bolt = Path()
+    val xs = FloatArray(49)
+    val fronts = FloatArray(49)
+    val backs = FloatArray(49)
+    val depthOffsets = FloatArray(24)
+}
+
+/** ≈2.5A(e≈0.25) → ~0.40Hz；满档 10A(e=1) 才接近 0.9Hz。 */
+private fun liquidSwayHz(charging: Boolean, energy: Float): Float {
+    if (!charging) return 0.28f
+    val e = energy.coerceIn(0f, 1f)
+    return (0.30f + 0.28f * e + 0.42f * e * e).coerceIn(0.28f, 0.92f)
+}
+
+/** 浪速 ±8% 缓变，作用在推进速率上（乘在相位上会随时间越积越快）。 */
+private fun liquidMoodSpeed(clock: Float): Float = 1f + 0.08f * sin(clock * 0.15f + 1.1f)
+
+@Composable
+internal fun rememberLiquidMotion(charging: Boolean, energy: Float, level: Float): LiquidMotion {
+    val twoPi = PI.toFloat() * 2f
+    val e = if (charging) energy.coerceIn(0f, 1f) else 0f
+    // 待机只保留缓慢液面晃动与零星气泡，降到约 30fps
+    val idleMs = if (charging) 0L else LIQUID_IDLE_FRAME_MS
+    val shallow = (level / 0.28f).coerceIn(0f, 1f)
+    val clock = rememberChargePhase(true, wrap = 3600f, minIntervalMs = idleMs) { 1f }
+    val bubbles = rememberChargePhase(true, wrap = 3600f, minIntervalMs = idleMs) {
+        if (charging) 0.8f + 0.6f * e else 1f
+    }
+    // 波形内相位还会乘 1.22 / 0.65，取 2π·100 为公共周期才能无缝回绕
+    val front = rememberChargePhase(true, wrap = twoPi * 100f, minIntervalMs = idleMs) {
+        twoPi * liquidSwayHz(charging, e) * liquidMoodSpeed(clock.value)
+    }
+    val back = rememberChargePhase(true, wrap = twoPi * 100f, minIntervalMs = idleMs) {
+        0.82f * twoPi * liquidSwayHz(charging, e) * liquidMoodSpeed(clock.value)
+    }
+    val vortex = rememberChargePhase(charging, wrap = twoPi) {
+        twoPi * (0.9f + 2.2f * e) * (0.7f + 0.3f * shallow)
+    }
+    val micro = rememberChargePhase(charging, wrap = twoPi) { twoPi * (1.4f + 2f * e) }
+    val feed = rememberChargePhase(charging, wrap = twoPi) { 2.8f + 3.5f * e }
+    val rise = rememberChargePhase(charging) { 1f / 2.2f }
+    val glow = rememberChargePhase(charging) { 1f / 3f }
+    val bolt = rememberChargePhase(charging) { 1f / 1.8f }
+    return remember(clock, bubbles, front, back, vortex, micro, feed, rise, glow, bolt) {
+        LiquidMotion(clock, bubbles, front, back, vortex, micro, feed, rise, glow, bolt)
+    }
+}
 
 /**
  * 独立气泡演员：各自 rise/gap/start，避免同一波次齐生齐灭。
@@ -917,8 +987,34 @@ internal data class BubbleActor(
     val spawnChance: Float,
 )
 
-/** 屏内重力向下单位向量（x 右、y 下）。直立约为 (0,1)，倾斜时液体向低侧汇聚。 */
-internal data class GravityDown(val nx: Float, val ny: Float)
+/**
+ * 屏内重力向下单位向量（x 右、y 下）。直立约为 (0,1)，倾斜时液体向低侧汇聚。
+ * 只应在绘制阶段读取 [nx] / [ny]，传感器刷新时只触发重绘。
+ */
+@Stable
+internal class GravityDown {
+    private val rawX = mutableFloatStateOf(0f)
+    private val rawY = mutableFloatStateOf(1f)
+
+    val nx: Float get() = rawX.floatValue / length()
+
+    val ny: Float get() = rawY.floatValue / length()
+
+    private fun length(): Float {
+        val x = rawX.floatValue
+        val y = rawY.floatValue
+        return sqrt(x * x + y * y).coerceAtLeast(0.001f)
+    }
+
+    fun smoothTowards(tx: Float, ty: Float) {
+        val x = rawX.floatValue * 0.80f + tx * 0.20f
+        val y = rawY.floatValue * 0.80f + ty * 0.20f
+        // 静置时的传感器噪声不值得重绘
+        if (abs(x - rawX.floatValue) + abs(y - rawY.floatValue) < 0.002f) return
+        rawX.floatValue = x
+        rawY.floatValue = y
+    }
+}
 
 /** 上升进度 0..1；空档或本周期未抽中出现则返回 null。 */
 internal fun bubbleRiseProgress(clock: Float, a: BubbleActor): Float? {
@@ -983,12 +1079,13 @@ internal fun randomChargeFeedActors(seed: Int = 77): List<BubbleActor> {
     }
 }
 
+/** 界面级刷新率即可跟手；退到后台（ON_STOP）即注销，避免后台持续耗电。 */
 @Composable
 internal fun rememberGravityDown(): GravityDown {
     val context = LocalContext.current
-    var nx by remember { mutableFloatStateOf(0f) }
-    var ny by remember { mutableFloatStateOf(1f) }
-    DisposableEffect(context) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val gravity = remember { GravityDown() }
+    DisposableEffect(context, lifecycleOwner) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -1002,58 +1099,35 @@ internal fun rememberGravityDown(): GravityDown {
                 val len = sqrt(ax * ax + ay * ay).coerceAtLeast(0.15f)
                 val tx = (ax / len).coerceIn(-0.95f, 0.95f)
                 val ty = (ay / len).coerceIn(0.2f, 1f)
-                nx = nx * 0.80f + tx * 0.20f
-                ny = ny * 0.80f + ty * 0.20f
+                gravity.smoothTowards(tx, ty)
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { sm.unregisterListener(listener) }
-    }
-    val len = sqrt(nx * nx + ny * ny).coerceAtLeast(0.001f)
-    return GravityDown(nx / len, ny / len)
-}
+        var registered = false
 
-@Composable
-internal fun rememberBatteryMotion(): BatteryMotion {
-    val infinite = rememberInfiniteTransition(label = "batteryMotion")
-    val rise by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "rise",
-    )
-    val glow by infinite.animateFloat(
-        initialValue = 0.10f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "glow",
-    )
-    val bolt by infinite.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bolt",
-    )
-    // 3600s 循环近似单调时钟：液面相位与气泡共用，避免 Restart 跳变
-    val clock by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 3600f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3_600_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "clock",
-    )
-    return BatteryMotion(rise, glow, bolt, clock)
+        fun setRegistered(on: Boolean) {
+            if (on == registered) return
+            registered = on
+            if (on) {
+                sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            } else {
+                sm.unregisterListener(listener)
+            }
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> setRegistered(true)
+                Lifecycle.Event.ON_STOP -> setRegistered(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            setRegistered(false)
+        }
+    }
+    return gravity
 }
