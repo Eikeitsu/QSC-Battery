@@ -11,10 +11,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt as BoltFilled
-import androidx.compose.material.icons.filled.Home as HomeFilled
-import androidx.compose.material.icons.filled.Person as PersonFilled
-import androidx.compose.material.icons.filled.Tune as TuneFilled
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
@@ -125,10 +125,10 @@ private fun QscMainNav(container: AppContainer) {
             ImmersiveBottomBar {
                 QscTab.entries.forEach { tab ->
                     val (icon, selectedIcon) = when (tab) {
-                        QscTab.Home -> Icons.Outlined.Home to HomeFilled
-                        QscTab.Config -> Icons.Outlined.Tune to TuneFilled
-                        QscTab.Log -> Icons.Outlined.Bolt to BoltFilled
-                        QscTab.More -> Icons.Outlined.Person to PersonFilled
+                        QscTab.Home -> Icons.Outlined.Home to Icons.Filled.Home
+                        QscTab.Config -> Icons.Outlined.Tune to Icons.Filled.Tune
+                        QscTab.Log -> Icons.Outlined.Bolt to Icons.Filled.Bolt
+                        QscTab.More -> Icons.Outlined.Person to Icons.Filled.Person
                     }
                     ChargeNavItem(
                         selected = route == tab.route,
