@@ -1,10 +1,15 @@
 package com.qsc.battery.ui
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Home
@@ -15,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -25,6 +31,7 @@ import androidx.navigation.navArgument
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.config.ConfigScreen
+import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargeNavItem
 import com.qsc.battery.ui.design.charge.ChargeScaffold
 import com.qsc.battery.ui.design.charge.ImmersiveBottomBar
@@ -32,6 +39,7 @@ import com.qsc.battery.ui.home.HomeScreen
 import com.qsc.battery.ui.log.LogScreen
 import com.qsc.battery.ui.more.AppearanceScreen
 import com.qsc.battery.ui.more.ColorPaletteScreen
+import com.qsc.battery.ui.more.DebugScreen
 import com.qsc.battery.ui.more.ModuleInstallConsoleScreen
 import com.qsc.battery.ui.more.MoreScreen
 import com.qsc.battery.ui.more.ProfilesScreen
@@ -40,17 +48,63 @@ import com.qsc.battery.ui.more.XpPanelScreen
 import com.qsc.battery.ui.nav.QscTab
 import com.qsc.battery.ui.onboarding.OnboardingScreen
 import com.qsc.battery.ui.update.StartupUpdatePrompt
-private val enter = fadeIn() + slideInVertically { it / 28 }
-private val exit = fadeOut() + slideOutVertically { -it / 28 }
+
+private val tabRoutes = QscTab.entries.map { it.route }.toSet()
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+
+// 底部 Tab 之间：旧页快速淡出，新页略微放大淡入（同层级切换，不做方向位移）
+private val tabEnter = fadeIn(
+    animationSpec = tween(220, delayMillis = 70, easing = ChargeMotion.emphasizedDecelerate),
+) + scaleIn(
+    initialScale = 0.96f,
+    animationSpec = tween(260, delayMillis = 70, easing = ChargeMotion.emphasizedDecelerate),
+)
+private val tabExit = fadeOut(animationSpec = tween(90, easing = ChargeMotion.emphasizedAccelerate))
+
+// 进入二级页：新页自右侧滑入，底层页向左轻推并淡出；返回时反向。预测性返回手势会直接驱动返回动画
+private val pushEnter = slideInHorizontally(
+    animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
+    initialOffsetX = { it / 5 },
+) + fadeIn(animationSpec = tween(260, delayMillis = 40))
+private val pushExit = slideOutHorizontally(
+    animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasized),
+    targetOffsetX = { -it / 10 },
+) + fadeOut(animationSpec = tween(200))
+private val popEnter = slideInHorizontally(
+    animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
+    initialOffsetX = { -it / 10 },
+) + fadeIn(animationSpec = tween(260, delayMillis = 40))
+private val popExit = slideOutHorizontally(
+    animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedAccelerate),
+    targetOffsetX = { it / 5 },
+) + fadeOut(animationSpec = tween(200))
 
 @Composable
 fun QscAppRoot(container: AppContainer) {
-    val onboardingDone by container.settingsRepository.onboardingDone.collectAsStateWithLifecycle(initialValue = false)
-    if (!onboardingDone) {
-        OnboardingScreen(container = container, onFinished = {})
-        return
+    // 初值为 null：偏好读出来之前不渲染任何页面，避免已完成引导的用户启动时闪一下引导页
+    val onboardingDone by container.settingsRepository.onboardingDone
+        .collectAsStateWithLifecycle(initialValue = null)
+    val done = onboardingDone ?: return
+    AnimatedContent(
+        targetState = done,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(ChargeMotion.DURATION_LONG)) togetherWith
+                fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
+        },
+        label = "rootPhase",
+    ) { finished ->
+        if (finished) {
+            QscMainNav(container)
+        } else {
+            OnboardingScreen(container = container, onFinished = {})
+        }
     }
+}
 
+@Composable
+private fun QscMainNav(container: AppContainer) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: QscTab.Home.route
@@ -92,10 +146,10 @@ fun QscAppRoot(container: AppContainer) {
         NavHost(
             navController = nav,
             startDestination = QscTab.Home.route,
-            enterTransition = { enter },
-            exitTransition = { exit },
-            popEnterTransition = { enter },
-            popExitTransition = { exit },
+            enterTransition = { if (isTabSwitch()) tabEnter else pushEnter },
+            exitTransition = { if (isTabSwitch()) tabExit else pushExit },
+            popEnterTransition = { if (isTabSwitch()) tabEnter else popEnter },
+            popExitTransition = { if (isTabSwitch()) tabExit else popExit },
         ) {
             composable(QscTab.Home.route) {
                 HomeScreen(
@@ -107,6 +161,9 @@ fun QscAppRoot(container: AppContainer) {
                             restoreState = true
                         }
                     },
+                    onOpenUpdates = { nav.navigate("updates") },
+                    onOpenXp = { nav.navigate("xp") },
+                    onOpenDebug = { nav.navigate("debug") },
                 )
             }
             composable(QscTab.Config.route) {
@@ -124,6 +181,22 @@ fun QscAppRoot(container: AppContainer) {
                     onOpenUpdates = { nav.navigate("updates") },
                     onOpenProfiles = { nav.navigate("profiles") },
                     onOpenXp = { nav.navigate("xp") },
+                    onOpenDebug = { nav.navigate("debug") },
+                    snackbar = snackbar,
+                )
+            }
+            composable("debug") {
+                DebugScreen(
+                    container = container,
+                    onBack = { nav.popBackStack() },
+                    onOpenXp = { nav.navigate("xp") },
+                    onOpenLogs = {
+                        nav.navigate(QscTab.Log.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     snackbar = snackbar,
                 )
             }

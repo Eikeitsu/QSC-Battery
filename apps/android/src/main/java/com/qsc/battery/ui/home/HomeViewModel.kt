@@ -1,9 +1,13 @@
 package com.qsc.battery.ui.home
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.qsc.battery.core.RootManagerApp
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.model.StatusBundle
+import com.qsc.battery.xposed.XpRuntime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +18,11 @@ data class HomeUiState(
     val status: StatusBundle = StatusBundle(),
     val conf: Map<String, String> = emptyMap(),
     val configProfiles: List<String> = emptyList(),
+    val rootEnv: String = "",
+    val managerApp: RootManagerApp? = null,
+    val xpLevel: XpRuntime.Level? = null,
+    val refreshing: Boolean = false,
+    val pullRefreshing: Boolean = false,
     val bootstrapped: Boolean = false,
     val rootSettled: Boolean = false,
 )
@@ -28,29 +37,69 @@ class HomeViewModel(
     val ui: StateFlow<HomeUiState> = _ui.asStateFlow()
 
     suspend fun refresh(full: Boolean = false) {
-        val next = container.statusRepository.load()
-        val conf = if (full || next.modulePresent) {
-            if (next.modulePresent) container.configRepository.loadConf() else _ui.value.conf
-        } else {
-            _ui.value.conf
-        }
-        val profiles = if (full || next.modulePresent) {
-            if (next.modulePresent) {
-                container.profilesRepository.listNames()
+        val firstLoad = !_ui.value.bootstrapped
+        if (full) _ui.update { it.copy(refreshing = true) }
+        try {
+            val next = container.statusRepository.load()
+            val manager = container.root.findInstalledManager(container.appContext)
+            val env = if (full || firstLoad || _ui.value.rootEnv.isBlank()) {
+                container.root.detectRootEnv(container.appContext)
+            } else {
+                _ui.value.rootEnv
+            }
+            val xpLevel = if (full || firstLoad) {
+                runCatching {
+                    XpRuntime.probe(
+                        container.appContext,
+                        container.root,
+                        container.localeRepository.messages.value,
+                    ).level
+                }.getOrNull()
+            } else {
+                _ui.value.xpLevel
+            }
+            val conf = if (full || next.modulePresent) {
+                if (next.modulePresent) container.configRepository.loadConf() else _ui.value.conf
+            } else {
+                _ui.value.conf
+            }
+            val profiles = if (full || next.modulePresent) {
+                if (next.modulePresent) {
+                    container.profilesRepository.listNames()
+                } else {
+                    _ui.value.configProfiles
+                }
             } else {
                 _ui.value.configProfiles
             }
-        } else {
-            _ui.value.configProfiles
+            _ui.update {
+                it.copy(
+                    status = next,
+                    conf = conf,
+                    configProfiles = profiles,
+                    rootEnv = env,
+                    managerApp = manager,
+                    xpLevel = xpLevel,
+                    rootSettled = true,
+                    bootstrapped = true,
+                )
+            }
+        } finally {
+            if (full) _ui.update { it.copy(refreshing = false) }
         }
-        _ui.update {
-            it.copy(
-                status = next,
-                conf = conf,
-                configProfiles = profiles,
-                rootSettled = true,
-                bootstrapped = true,
-            )
+    }
+
+    /** 首页一键重新申请 Root 并全量刷新。 */
+    fun retryRoot() {
+        if (_ui.value.refreshing) return
+        viewModelScope.launch {
+            _ui.update { it.copy(refreshing = true) }
+            try {
+                container.root.isRootAvailable(retry = true)
+                refresh(full = true)
+            } finally {
+                _ui.update { it.copy(refreshing = false) }
+            }
         }
     }
 
@@ -75,5 +124,27 @@ class HomeViewModel(
 
     fun refreshAsync(full: Boolean = true) {
         viewModelScope.launch { refresh(full = full) }
+    }
+
+    /** 下拉刷新：独立的状态位，避免定时轮询也把下拉指示器拉出来。 */
+    fun pullRefresh(onDone: () -> Unit = {}) {
+        if (_ui.value.pullRefreshing) return
+        viewModelScope.launch {
+            _ui.update { it.copy(pullRefreshing = true) }
+            val started = SystemClock.elapsedRealtime()
+            try {
+                refresh(full = true)
+                // 刷新过快时指示器一闪而过，保留一个最短展示时间
+                val spent = SystemClock.elapsedRealtime() - started
+                if (spent < PULL_MIN_VISIBLE_MS) delay(PULL_MIN_VISIBLE_MS - spent)
+            } finally {
+                _ui.update { it.copy(pullRefreshing = false) }
+            }
+            onDone()
+        }
+    }
+
+    private companion object {
+        const val PULL_MIN_VISIBLE_MS = 450L
     }
 }

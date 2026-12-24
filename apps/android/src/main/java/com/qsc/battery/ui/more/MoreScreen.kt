@@ -1,7 +1,5 @@
 package com.qsc.battery.ui.more
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.FolderCopy
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -25,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,20 +42,18 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.data.i18n.LocaleRepository
 import com.qsc.battery.ui.AppViewModelFactory
+import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeDivider
+import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeScreen
 import com.qsc.battery.ui.design.charge.ChargeSection
+import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpRuntime
 import kotlinx.coroutines.launch
-
-/** 与 WebUI LINKS.bugReport、仓库 bug_report.yml 模板保持一致 */
-private const val BUG_REPORT_URL =
-    "https://github.com/Eikeitsu/QSC-Battery/issues/new?template=bug_report.yml"
 
 @Composable
 fun MoreScreen(
@@ -57,9 +62,9 @@ fun MoreScreen(
     onOpenUpdates: () -> Unit,
     onOpenProfiles: () -> Unit,
     onOpenXp: () -> Unit,
+    onOpenDebug: () -> Unit = {},
     snackbar: SnackbarHostState,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val messages = LocalI18nMessages.current
     fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
@@ -69,11 +74,6 @@ fun MoreScreen(
     val languageSelection by container.localeRepository.selection.collectAsStateWithLifecycle()
     var tileSheet by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
-    var consentDialog by remember { mutableStateOf(false) }
-    var adaptConfirmDialog by remember { mutableStateOf(false) }
-    var recommendConfirmDialog by remember { mutableStateOf(false) }
-    var bugReportDialog by remember { mutableStateOf(false) }
-    var pendingReportKind by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect { vm.refreshMeta() }
 
@@ -85,7 +85,20 @@ fun MoreScreen(
         topBar = {
             ChargeTopBar(
                 title = t("android.more.title"),
-                subtitle = "v${BuildConfig.VERSION_NAME}",
+                subtitle = buildString {
+                    append("v${BuildConfig.VERSION_NAME}")
+                    if (ui.rootEnv.isNotBlank()) {
+                        append(" · ")
+                        append(ui.rootEnv)
+                    }
+                },
+                actions = {
+                    ChargeIconButton(
+                        icon = Icons.Outlined.Build,
+                        contentDescription = t("android.more.debug_page.title"),
+                        onClick = onOpenDebug,
+                    )
+                },
             )
         },
     ) {
@@ -133,12 +146,12 @@ fun MoreScreen(
                 chips.forEach { (chip, ok, warn) ->
                     val tone = when {
                         ok -> ChargeTheme.colors.accent
-                        warn -> ChargeTheme.colors.accent
+                        warn -> ChargeTheme.colors.warn
                         else -> ChargeTheme.colors.danger
                     }
                     val fill = when {
                         ok -> ChargeTheme.colors.accent.copy(alpha = 0.16f)
-                        warn -> ChargeTheme.colors.accent.copy(alpha = 0.10f)
+                        warn -> ChargeTheme.colors.warn.copy(alpha = 0.14f)
                         else -> ChargeTheme.colors.danger.copy(alpha = 0.12f)
                     }
                     Surface(
@@ -149,7 +162,7 @@ fun MoreScreen(
                         Text(
                             text = chip,
                             style = ChargeTheme.typography.caption,
-                            color = if (ok || warn) tone else ChargeTheme.colors.danger,
+                            color = tone,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         )
@@ -157,10 +170,64 @@ fun MoreScreen(
                 }
             }
 
-            ChargeSection(title = t("android.language.section")) {
+            // 1. 常用工具箱（瘦身后集中高频入口）
+            ChargeSection(title = t("android.more.toolbox")) {
+                ChargeListRow(
+                    title = t("android.more.appearance"),
+                    summary = t("android.more.appearance_summary"),
+                    leadingIcon = Icons.Outlined.Palette,
+                    onClick = onOpenAppearance,
+                )
+                ChargeDivider()
+                ChargeListRow(
+                    title = t("android.more.updates"),
+                    summary = t("android.more.updates_summary"),
+                    leadingIcon = Icons.Outlined.Update,
+                    onClick = onOpenUpdates,
+                )
+                ChargeDivider()
+                ChargeListRow(
+                    title = t("android.more.profiles"),
+                    summary = t("android.more.profiles_summary"),
+                    leadingIcon = Icons.Outlined.FolderCopy,
+                    onClick = onOpenProfiles,
+                )
+                ChargeDivider()
+                ChargeListRow(
+                    title = "LSPosed / XP",
+                    summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
+                    leadingIcon = Icons.Outlined.Extension,
+                    onClick = onOpenXp,
+                )
+                ChargeDivider()
+                ChargeListRow(
+                    title = t("android.more.debug_page.entry_title"),
+                    leadingIcon = Icons.Outlined.BugReport,
+                    summary = if (ui.debugOn) {
+                        t("android.more.debug_page.entry_debug_on")
+                    } else {
+                        t("android.more.debug_page.entry_summary")
+                    },
+                    trailing = if (ui.recommended != null) {
+                        {
+                            ChargeStatusChip(
+                                text = t("android.more.debug_page.recommend_badge"),
+                                tone = ChargeChipTone.Update,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = onOpenDebug,
+                )
+            }
+
+            // 2. 偏好与权限
+            ChargeSection(title = t("android.more.permissions.section")) {
                 ChargeListRow(
                     title = t("android.language.title"),
-                    summary = when (languageSelection) {
+                    leadingIcon = Icons.Outlined.Language,
+                    value = when (languageSelection) {
                         LocaleRepository.DEFAULT_LOCALE -> t("android.language.zh_cn")
                         LocaleRepository.ENGLISH_LOCALE -> t("android.language.en_us")
                         else -> t("android.language.system")
@@ -169,155 +236,9 @@ fun MoreScreen(
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = t("android.language.refresh"),
-                    summary = t("android.language.refresh_summary"),
-                    onClick = {
-                        scope.launch {
-                            val ok = container.localeRepository.refreshLanguagePack()
-                            snackbar.showSnackbar(
-                                container.localeRepository.messages.value.t(
-                                    if (ok) {
-                                        "android.language.refresh_success"
-                                    } else {
-                                        "android.language.refresh_failed"
-                                    },
-                                ),
-                            )
-                        }
-                    },
-                )
-            }
-
-            ChargeSection(title = t("android.more.toolbox")) {
-                ChargeListRow(
-                    title = t("android.more.appearance"),
-                    summary = t("android.more.appearance_summary"),
-                    onClick = onOpenAppearance,
-                )
-                ChargeDivider()
-                ChargeListRow(
-                    title = t("android.more.updates"),
-                    summary = t("android.more.updates_summary"),
-                    onClick = onOpenUpdates,
-                )
-                ChargeDivider()
-                ChargeListRow(
-                    title = t("android.more.profiles"),
-                    summary = t("android.more.profiles_summary"),
-                    onClick = onOpenProfiles,
-                )
-            }
-
-            ChargeSection(title = t("android.more.device_db.section")) {
-                ChargeToggleRow(
-                    title = t("android.more.device_db.consent"),
-                    checked = ui.reportConsent,
-                    summary = t("android.more.device_db.consent_summary"),
-                    onCheckedChange = { on ->
-                        if (on && !ui.reportConsent) {
-                            consentDialog = true
-                            pendingReportKind = null
-                        } else {
-                            vm.setReportConsent(on) { _, msg -> snackbar.showSnackbar(msg) }
-                        }
-                    },
-                )
-                ui.recommended?.let { rec ->
-                    ChargeDivider()
-                    ChargeListRow(
-                        title = t("android.more.device_db.apply_recommendation"),
-                        summary = t(
-                            "android.more.device_db.recommendation_summary",
-                            mapOf(
-                                "name" to rec.name,
-                                "count" to rec.sampleCount,
-                                "path" to rec.preferredSwitch,
-                            ),
-                        ),
-                        onClick = { recommendConfirmDialog = true },
-                    )
-                }
-                ChargeDivider()
-                ChargeListRow(
-                    title = t(
-                        if (ui.adaptBusy) {
-                            "android.more.device_db.adapt_submitting"
-                        } else {
-                            "android.more.device_db.adapt_submit"
-                        },
-                    ),
-                    summary = if (ui.preferredPath.isNotBlank()) {
-                        t(
-                            "android.more.device_db.adapt_ready",
-                            mapOf("path" to ui.preferredPath),
-                        )
-                    } else {
-                        t("android.more.device_db.adapt_missing")
-                    },
-                    onClick = {
-                        if (ui.anyReportBusy) return@ChargeListRow
-                        adaptConfirmDialog = true
-                    },
-                )
-                ChargeDivider()
-                ChargeListRow(
-                    title = t(
-                        if (ui.reportBusy) {
-                            "android.more.device_db.report_submitting"
-                        } else {
-                            "android.more.device_db.report_submit"
-                        },
-                    ),
-                    summary = t("android.more.device_db.report_summary"),
-                    onClick = {
-                        if (ui.anyReportBusy) return@ChargeListRow
-                        if (!ui.reportConsent) {
-                            pendingReportKind = "device-report"
-                            consentDialog = true
-                        } else {
-                            vm.submitDeviceReport("device-report") {
-                                snackbar.showSnackbar(it)
-                            }
-                        }
-                    },
-                )
-                ChargeDivider()
-                ChargeListRow(
-                    title = t("android.more.device_db.bug_report"),
-                    summary = t("android.more.device_db.bug_report_summary"),
-                    onClick = { bugReportDialog = true },
-                )
-            }
-
-            ChargeSection(title = t("android.more.diagnostics.section")) {
-                ChargeToggleRow(
-                    title = t("android.more.diagnostics.debug_log"),
-                    checked = ui.debugOn,
-                    summary = t("android.more.diagnostics.debug_log_summary"),
-                    onCheckedChange = { vm.setDebugOn(it) },
-                )
-                ChargeDivider()
-                ChargeListRow(
-                    title = t(
-                        if (ui.exporting) {
-                            "android.more.diagnostics.exporting"
-                        } else {
-                            "android.more.diagnostics.export"
-                        },
-                    ),
-                    summary = t("android.more.diagnostics.export_summary"),
-                    onClick = {
-                        if (!ui.exporting) {
-                            vm.exportLogs { snackbar.showSnackbar(it) }
-                        }
-                    },
-                )
-            }
-
-            ChargeSection(title = t("android.more.permissions.section")) {
-                ChargeListRow(
                     title = t("android.more.permissions.redetect"),
                     summary = permHint.ifBlank { t("android.more.permissions.summary") },
+                    leadingIcon = Icons.Outlined.Security,
                     onClick = {
                         vm.requestReOnboarding {
                             snackbar.showSnackbar(t("android.more.permissions.onboarding_reset"))
@@ -326,19 +247,14 @@ fun MoreScreen(
                 )
                 ChargeDivider()
                 ChargeListRow(
-                    title = "LSPosed / XP",
-                    summary = xpStatus?.detail
-                        ?: t("android.more.permissions.xp_summary"),
-                    onClick = onOpenXp,
-                )
-                ChargeDivider()
-                ChargeListRow(
                     title = t("android.more.permissions.tiles"),
                     summary = t("android.more.permissions.tiles_summary"),
+                    leadingIcon = Icons.Outlined.GridView,
                     onClick = { tileSheet = true },
                 )
             }
 
+            // 3. 关于
             ChargeSection(title = t("android.more.about")) {
                 ChargeListRow(
                     title = t("android.more.version"),
@@ -384,6 +300,25 @@ fun MoreScreen(
                     TextButton(onClick = { selectLanguage(LocaleRepository.ENGLISH_LOCALE) }) {
                         Text(t("android.language.en_us"))
                     }
+                    TextButton(
+                        onClick = {
+                            languageDialog = false
+                            scope.launch {
+                                val ok = container.localeRepository.refreshLanguagePack()
+                                snackbar.showSnackbar(
+                                    container.localeRepository.messages.value.t(
+                                        if (ok) {
+                                            "android.language.refresh_success"
+                                        } else {
+                                            "android.language.refresh_failed"
+                                        },
+                                    ),
+                                )
+                            }
+                        },
+                    ) {
+                        Text(t("android.language.refresh"))
+                    }
                 }
             },
             confirmButton = {},
@@ -391,172 +326,6 @@ fun MoreScreen(
                 TextButton(onClick = { languageDialog = false }) {
                     Text(t("android.common.cancel"))
                 }
-            },
-        )
-    }
-
-    val recommended = ui.recommended
-    if (recommendConfirmDialog && recommended != null) {
-        AlertDialog(
-            onDismissRequest = { recommendConfirmDialog = false },
-            title = { Text(t("android.more.dialog.recommend_title")) },
-            text = {
-                Text(
-                    t(
-                        "android.more.dialog.recommend_body",
-                        mapOf(
-                            "path" to recommended.preferredSwitch,
-                            "start" to recommended.start,
-                            "stop" to recommended.stop,
-                        ),
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        recommendConfirmDialog = false
-                        vm.applyRecommended { snackbar.showSnackbar(it) }
-                    },
-                ) { Text(t("android.common.apply")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { recommendConfirmDialog = false }) {
-                    Text(t("android.common.cancel"))
-                }
-            },
-        )
-    }
-
-    if (adaptConfirmDialog) {
-        val hasPref = ui.preferredPath.isNotBlank()
-        AlertDialog(
-            onDismissRequest = { adaptConfirmDialog = false },
-            title = {
-                Text(
-                    t(
-                        if (hasPref) {
-                            "android.more.dialog.adapt_title"
-                        } else {
-                            "android.more.dialog.adapt_help_title"
-                        },
-                    ),
-                )
-            },
-            text = {
-                Text(
-                    if (hasPref) {
-                        t(
-                            "android.more.dialog.adapt_body",
-                            mapOf("path" to ui.preferredPath),
-                        )
-                    } else {
-                        t("android.more.dialog.adapt_help_body")
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        adaptConfirmDialog = false
-                        vm.submitDeviceReport("device-adapt") {
-                            snackbar.showSnackbar(it)
-                            vm.refreshMeta()
-                        }
-                    },
-                ) {
-                    Text(
-                        t(
-                            if (hasPref) {
-                                "android.common.submit"
-                            } else {
-                                "android.more.dialog.submit_anyway"
-                            },
-                        ),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { adaptConfirmDialog = false }) {
-                    Text(t("android.common.cancel"))
-                }
-            },
-        )
-    }
-
-    if (bugReportDialog) {
-        AlertDialog(
-            onDismissRequest = { bugReportDialog = false },
-            title = { Text(t("android.more.device_db.bug_report")) },
-            text = {
-                Text(
-                    t("android.more.dialog.bug_report_body"),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        bugReportDialog = false
-                        val ok = runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(BUG_REPORT_URL)),
-                            )
-                        }.isSuccess
-                        if (!ok) {
-                            scope.launch {
-                                snackbar.showSnackbar(
-                                    t("android.more.dialog.browser_failed"),
-                                )
-                            }
-                        }
-                    },
-                ) { Text(t("android.more.dialog.open_github")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { bugReportDialog = false }) {
-                    Text(t("android.common.cancel"))
-                }
-            },
-        )
-    }
-
-    if (consentDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                consentDialog = false
-                pendingReportKind = null
-            },
-            title = { Text(t("android.more.dialog.consent_title")) },
-            text = {
-                Text(t("android.more.dialog.consent_body"))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        consentDialog = false
-                        val kind = pendingReportKind
-                        pendingReportKind = null
-                        vm.setReportConsent(true) { ok, msg ->
-                            if (!ok) {
-                                snackbar.showSnackbar(msg)
-                                return@setReportConsent
-                            }
-                            if (kind != null) {
-                                vm.submitDeviceReport(kind) { snackbar.showSnackbar(it) }
-                            } else {
-                                snackbar.showSnackbar(msg)
-                            }
-                        }
-                    },
-                ) { Text(t("android.common.agree")) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        consentDialog = false
-                        pendingReportKind = null
-                    },
-                ) { Text(t("android.common.cancel")) }
             },
         )
     }

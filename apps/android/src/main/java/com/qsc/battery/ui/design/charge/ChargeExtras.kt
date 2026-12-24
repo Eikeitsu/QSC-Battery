@@ -1,15 +1,18 @@
 package com.qsc.battery.ui.design.charge
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,12 +34,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,14 +84,21 @@ fun ChargeTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
+                val backInteraction = remember { MutableInteractionSource() }
+                val backScale = rememberPressScale(backInteraction, pressedScale = 0.86f)
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                     contentDescription = t("android.common.back"),
                     tint = ChargeTheme.colors.ink,
                     modifier = Modifier
                         .size(40.dp)
+                        .pressScale(backScale)
                         .clip(CircleShape)
-                        .clickable(onClick = onBack)
+                        .clickable(
+                            interactionSource = backInteraction,
+                            indication = LocalIndication.current,
+                            onClick = onBack,
+                        )
                         .padding(8.dp),
                 )
             }
@@ -172,35 +186,67 @@ fun ChargeChipGroup(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         chips.forEach { chip ->
-            val selected = if (multiSelect) chip.id in selectedIds else chip.id == selectedId
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (selected) {
-                            ChargeTheme.colors.accent.copy(alpha = 0.14f)
-                        } else {
-                            ChargeTheme.colors.surfaceStrong
-                        },
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = if (selected) ChargeTheme.colors.accent else ChargeTheme.colors.stroke,
-                        shape = RoundedCornerShape(999.dp),
-                    )
-                    .clickable {
+            key(chip.id) {
+                val selected = if (multiSelect) chip.id in selectedIds else chip.id == selectedId
+                ChargeChipPill(
+                    label = t(chip.label),
+                    selected = selected,
+                    onClick = {
                         if (multiSelect) onToggle?.invoke(chip.id) else onSelect(chip.id)
-                    }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = t(chip.label),
-                    style = ChargeTheme.typography.label,
-                    color = if (selected) ChargeTheme.colors.accent else ChargeTheme.colors.ink,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    },
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ChargeChipPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction, pressedScale = 0.93f)
+    val haptics = rememberChargeHaptics()
+    val bg by animateColorAsState(
+        targetValue = if (selected) ChargeTheme.colors.accent.copy(alpha = 0.14f) else ChargeTheme.colors.surfaceStrong,
+        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
+        label = "chipBg",
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) ChargeTheme.colors.accent else ChargeTheme.colors.stroke,
+        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
+        label = "chipBorder",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) ChargeTheme.colors.accent else ChargeTheme.colors.ink,
+        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
+        label = "chipFg",
+    )
+    Box(
+        modifier = Modifier
+            .pressScale(scale)
+            .clip(shape)
+            .background(bg)
+            .border(width = 1.dp, color = border, shape = shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = {
+                    if (!selected) haptics.tick()
+                    onClick()
+                },
+            )
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = label,
+            style = ChargeTheme.typography.label,
+            color = fg,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
     }
 }
 
@@ -212,6 +258,8 @@ fun ChargeChoiceRow(
     onSelect: (String) -> Unit,
     summary: String? = null,
     customLabel: String = "android.common.custom",
+    modified: Boolean = false,
+    onReset: (() -> Unit)? = null,
     onCustom: (() -> Unit)? = null,
 ) {
     Column(
@@ -220,12 +268,7 @@ fun ChargeChoiceRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = title,
-            style = ChargeTheme.typography.body,
-            color = ChargeTheme.colors.ink,
-            fontWeight = FontWeight.Medium,
-        )
+        ChargeModifiedTitle(title = title, modified = modified, onReset = onReset)
         if (!summary.isNullOrBlank()) {
             Text(text = summary, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
         }
@@ -247,25 +290,84 @@ fun ChargeChoiceRow(
 }
 
 @Composable
+fun ChargeSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier.fillMaxWidth(),
+        singleLine = true,
+        placeholder = {
+            Text(
+                text = placeholder,
+                style = ChargeTheme.typography.body,
+                color = ChargeTheme.colors.muted,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = ChargeTheme.colors.muted,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = t("android.common.clear"),
+                    tint = ChargeTheme.colors.muted,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable { onQueryChange("") }
+                        .padding(6.dp),
+                )
+            }
+        } else {
+            null
+        },
+        shape = shape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = ChargeTheme.colors.accent,
+            unfocusedBorderColor = ChargeTheme.colors.stroke,
+            cursorColor = ChargeTheme.colors.accent,
+            focusedTextColor = ChargeTheme.colors.ink,
+            unfocusedTextColor = ChargeTheme.colors.ink,
+            focusedContainerColor = ChargeTheme.colors.surface,
+            unfocusedContainerColor = ChargeTheme.colors.surface,
+        ),
+    )
+}
+
+@Composable
 fun ChargeSkeletonBox(
     modifier: Modifier = Modifier,
     height: Dp = 56.dp,
+    cornerRadius: Dp? = null,
 ) {
     val transition = rememberInfiniteTransition(label = "skel")
     val alpha by transition.animateFloat(
         initialValue = 0.35f,
-        targetValue = 0.75f,
+        targetValue = 0.72f,
         animationSpec = infiniteRepeatable(
             animation = tween(900, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "skelAlpha",
     )
+    val radius = cornerRadius ?: ChargeTheme.dimens.radiusMd
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusMd))
+            .clip(RoundedCornerShape(radius))
             .graphicsLayer { this.alpha = alpha }
             .background(ChargeTheme.colors.surfaceStrong),
     )
@@ -278,8 +380,35 @@ fun ChargeMetricSkeleton() {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         repeat(3) {
-            ChargeSkeletonBox(modifier = Modifier.weight(1f), height = 72.dp)
+            ChargeSkeletonBox(modifier = Modifier.weight(1f), height = 76.dp)
         }
+    }
+}
+
+/** 与首页真实卡片排布一致的骨架屏，避免数据到达时布局剧烈跳动。 */
+@Composable
+fun ChargeHomeSkeleton() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+    ) {
+        ChargeSkeletonBox(height = 208.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
+        ChargeSkeletonBox(height = 68.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
+        ChargeMetricSkeleton()
+        ChargeSkeletonBox(height = 116.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
+    }
+}
+
+/** 与策略页卡片一致的骨架屏。 */
+@Composable
+fun ChargeConfigSkeleton() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+    ) {
+        ChargeSkeletonBox(height = 54.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
+        ChargeSkeletonBox(height = 220.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
+        ChargeSkeletonBox(height = 160.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
     }
 }
 

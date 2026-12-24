@@ -1,5 +1,7 @@
 package com.qsc.battery.core
 
+import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import com.topjohnwu.superuser.Shell
@@ -30,6 +32,11 @@ enum class RootFailureKind {
     /** 找到了 su，但请求被立即拒绝 */
     Rejected,
 }
+
+data class RootManagerApp(
+    val name: String,
+    val packageName: String,
+)
 
 data class RootDiag(
     val kind: RootFailureKind,
@@ -63,14 +70,18 @@ class RootBridge {
         ok
     }
 
+    /** 当前 App 进程可见的 su 路径（即使已获 Root 也可供调试页展示） */
+    fun visibleSuPaths(): String = SU_DIRS.plus(System.getenv("PATH").orEmpty().split(':'))
+        .filter { it.isNotBlank() }
+        .distinct()
+        .map { File(it, "su") }
+        .filter { it.exists() }
+        .joinToString(", ") { it.path + if (it.canExecute()) "" else "(noexec)" }
+        .ifEmpty { "none" }
+
     private fun recordFailure(elapsedMs: Long, allowProbe: Boolean) {
         val cached = Shell.getCachedShell()
-        val suFound = SU_DIRS.plus(System.getenv("PATH").orEmpty().split(':'))
-            .filter { it.isNotBlank() }
-            .distinct()
-            .map { File(it, "su") }
-            .filter { it.exists() }
-            .joinToString(",") { it.path + if (it.canExecute()) "" else "(noexec)" }
+        val suFound = visibleSuPaths().let { if (it == "none") "" else it }
         val probeResult = if (allowProbe && suFound.isNotEmpty() && elapsedMs < 1_500L) probeSuQuick() else null
         val kind = when {
             suFound.isEmpty() -> RootFailureKind.SuHidden
@@ -119,12 +130,71 @@ class RootBridge {
     /** 最近一次 root 检测失败的诊断；成功后清空 */
     fun lastDiagnostic(): RootDiag? = lastDiag
 
+    /** 无需 Root 即可识别已安装的常见 Root 管理器（供未授权时展示并一键拉起） */
+    fun findInstalledManager(context: Context): RootManagerApp? {
+        val pm = context.packageManager
+        for ((pkg, label) in KNOWN_MANAGERS) {
+            val found = runCatching {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(pkg, 0)
+                true
+            }.getOrDefault(false)
+            if (found) return RootManagerApp(name = label, packageName = pkg)
+        }
+        return null
+    }
+
+    fun openManagerApp(context: Context, manager: RootManagerApp? = findInstalledManager(context)): Boolean {
+        val target = manager ?: return false
+        val intent = context.packageManager.getLaunchIntentForPackage(target.packageName) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    /** 已获 Root 时探测管理器名称与版本（进程内缓存，避免轮询重复跑 shell） */
+    suspend fun detectRootEnv(context: Context): String {
+        cachedEnvLabel?.let { return it }
+        if (!isRootAvailable()) {
+            return findInstalledManager(context)?.name.orEmpty()
+        }
+        val r = exec(
+            "if [ -x /data/adb/ksud ] || command -v ksud >/dev/null 2>&1; then " +
+                "v=\$( (/data/adb/ksud -V || ksud -V) 2>/dev/null | head -n1 | sed 's/^ksud //' ); " +
+                "printf 'KernelSU %s' \"\$v\"; " +
+                "elif [ -x /data/adb/ap/bin/apd ] || command -v apd >/dev/null 2>&1; then " +
+                "v=\$( (/data/adb/ap/bin/apd -V || apd -V) 2>/dev/null | head -n1 | sed 's/^apd //' ); " +
+                "printf 'APatch %s' \"\$v\"; " +
+                "elif command -v magisk >/dev/null 2>&1; then " +
+                "mv=\$(magisk -v 2>/dev/null | cut -d: -f1); " +
+                "vc=\$(magisk -V 2>/dev/null); " +
+                "z=''; [ -d /data/adb/modules/zygisksu ] && z=' · ReZygisk'; " +
+                "printf 'Magisk %s (%s)%s' \"\$mv\" \"\$vc\" \"\$z\"; " +
+                "else printf 'Root'; fi",
+            timeoutMs = 4_000L,
+        )
+        val label = r.out.trim().ifBlank { findInstalledManager(context)?.name ?: "Root" }
+        if (r.ok && label.isNotBlank()) cachedEnvLabel = label
+        return label
+    }
+
     private companion object {
         const val TAG = "QscRoot"
         val SU_DIRS = listOf("/system/bin", "/system/xbin", "/sbin", "/debug_ramdisk", "/vendor/bin", "/product/bin")
+        val KNOWN_MANAGERS = listOf(
+            "me.weishu.kernelsu" to "KernelSU",
+            "com.rifsxd.ksunext" to "KernelSU Next",
+            "com.sukisu.ultra" to "SukiSU",
+            "me.bmax.apatch" to "APatch",
+            "com.topjohnwu.magisk" to "Magisk",
+            "io.github.vvb2060.magisk" to "Magisk Alpha",
+            "io.github.huskydg.magisk" to "Kitsune Mask",
+        )
 
         @Volatile
         var lastDiag: RootDiag? = null
+
+        @Volatile
+        var cachedEnvLabel: String? = null
     }
 
     suspend fun exec(cmd: String, timeoutMs: Long = 15_000L): ExecResult = withContext(Dispatchers.IO) {

@@ -8,47 +8,85 @@ import com.qsc.battery.ui.design.charge.ChargePresets
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
 
+private val TEMP_SECTION_KEYS = listOf(
+    "temperature_switch",
+    "temperature_switch_stop",
+    "temperature_switch_start",
+)
+
 @Composable
 internal fun ConfigTempSection(
     conf: Map<String, String>,
     setLocal: (String, String) -> Unit,
+    resetKey: (String) -> Unit,
+    resetKeys: (Collection<String>) -> Unit,
     onEdit: (ConfigEditField) -> Unit,
+    query: String = "",
 ) {
     fun v(key: String) = conf[key].orEmpty()
+    fun mod(key: String) = isConfModified(conf, key)
     val messages = LocalI18nMessages.current
     fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
+    val sectionTitle = t("android.config.temp.section")
+    val enableTitle = t("android.config.temp.enable")
     val stopTitle = t("android.config.temp.stop")
     val resumeTitle = t("android.config.temp.resume")
-    ChargeSection(title = t("android.config.temp.section")) {
-        ChargeToggleRow(t("android.config.temp.enable"), v("temperature_switch") == "1") {
-            setLocal("temperature_switch", if (it) "1" else "0")
+
+    val showEnable = matchesConfigQuery(query, sectionTitle, enableTitle, "temperature_switch")
+    val showStop = matchesConfigQuery(query, sectionTitle, stopTitle, "temperature_switch_stop")
+    val showResume = matchesConfigQuery(query, sectionTitle, resumeTitle, "temperature_switch_start")
+    if (!showEnable && !showStop && !showResume) return
+
+    val modCount = TEMP_SECTION_KEYS.count { mod(it) }
+    ChargeSection(
+        title = sectionTitle,
+        badgeText = if (modCount > 0) t("android.config.modified_count", mapOf("count" to modCount)) else null,
+        onResetSection = if (modCount > 0) ({ resetKeys(TEMP_SECTION_KEYS) }) else null,
+    ) {
+        if (showEnable) {
+            ChargeToggleRow(
+                title = enableTitle,
+                checked = v("temperature_switch") == "1",
+                modified = mod("temperature_switch"),
+                onReset = { resetKey("temperature_switch") },
+            ) {
+                setLocal("temperature_switch", if (it) "1" else "0")
+            }
         }
-        ChargeChoiceRow(
-            title = stopTitle,
-            chips = ChargePresets.tempStop,
-            selectedId = v("temperature_switch_stop").ifBlank { null },
-            onSelect = { setLocal("temperature_switch_stop", it) },
-            onCustom = {
-                onEdit(
-                    ConfigEditField(stopTitle, "°C", true, 1, { v("temperature_switch_stop") }) {
-                        setLocal("temperature_switch_stop", it)
-                    },
-                )
-            },
-        )
-        ChargeDivider()
-        ChargeChoiceRow(
-            title = resumeTitle,
-            chips = ChargePresets.tempStart,
-            selectedId = v("temperature_switch_start").ifBlank { null },
-            onSelect = { setLocal("temperature_switch_start", it) },
-            onCustom = {
-                onEdit(
-                    ConfigEditField(resumeTitle, "°C", true, 1, { v("temperature_switch_start") }) {
-                        setLocal("temperature_switch_start", it)
-                    },
-                )
-            },
-        )
+        if (showStop) {
+            ChargeChoiceRow(
+                title = stopTitle,
+                chips = ChargePresets.tempStop,
+                selectedId = v("temperature_switch_stop").ifBlank { null },
+                modified = mod("temperature_switch_stop"),
+                onReset = { resetKey("temperature_switch_stop") },
+                onSelect = { setLocal("temperature_switch_stop", it) },
+                onCustom = {
+                    onEdit(
+                        ConfigEditField(stopTitle, "°C", true, 1, { v("temperature_switch_stop") }) {
+                            setLocal("temperature_switch_stop", it)
+                        },
+                    )
+                },
+            )
+        }
+        if (showStop && showResume) ChargeDivider()
+        if (showResume) {
+            ChargeChoiceRow(
+                title = resumeTitle,
+                chips = ChargePresets.tempStart,
+                selectedId = v("temperature_switch_start").ifBlank { null },
+                modified = mod("temperature_switch_start"),
+                onReset = { resetKey("temperature_switch_start") },
+                onSelect = { setLocal("temperature_switch_start", it) },
+                onCustom = {
+                    onEdit(
+                        ConfigEditField(resumeTitle, "°C", true, 1, { v("temperature_switch_start") }) {
+                            setLocal("temperature_switch_start", it)
+                        },
+                    )
+                },
+            )
+        }
     }
 }

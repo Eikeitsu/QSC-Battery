@@ -236,7 +236,7 @@
   "install.structure_title": "Directory structure:",
   "install.structure_webroot": "webroot/ WebUI interface",
   "install.timeout_keep_config": "- Timed out; keeping core configuration",
-  "install.webui_open": "After installation, open WebUI from Magisk/KernelSU",
+  "install.webui_open": "After installation, open WebUI from Magisk/KernelSU/APatch",
   "install.webui_prompt": "Install WebUI?",
   "install.webui_skipped": "WebUI was not installed; edit the configuration files directly",
   "install.webui_timeout_install": "- Timed out; installing WebUI by default",

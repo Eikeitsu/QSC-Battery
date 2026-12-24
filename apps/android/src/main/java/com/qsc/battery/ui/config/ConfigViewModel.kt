@@ -3,6 +3,7 @@ package com.qsc.battery.ui.config
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.model.ConfigKeys
 import com.qsc.battery.data.model.CurrentConfig
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -64,6 +65,37 @@ class ConfigViewModel(
 
     fun updateCurrent(block: (CurrentConfig) -> CurrentConfig) {
         _ui.update { it.copy(current = block(it.current)) }
+    }
+
+    fun resetKey(key: String) {
+        val def = ConfigKeys.DEFAULTS[key] ?: return
+        setLocal(key, def)
+        if (key == "power_stop" && def != "100" && v("charge_full") == "1") {
+            setLocal("charge_full", "0")
+        }
+    }
+
+    fun resetKeys(keys: Collection<String>) {
+        val pairs = keys.mapNotNull { k -> ConfigKeys.DEFAULTS[k]?.let { k to it } }.toTypedArray()
+        setLocals(*pairs)
+    }
+
+    fun resetCurrentSection() {
+        val def = CurrentConfig()
+        _ui.update {
+            it.copy(
+                current = it.current.copy(
+                    current_control = def.current_control,
+                    bypass_enable = def.bypass_enable,
+                    bypass_mode = def.bypass_mode,
+                    usb_slow_block_enable = def.usb_slow_block_enable,
+                    usb_slow_block_min_level = def.usb_slow_block_min_level,
+                    temperature_current = def.temperature_current,
+                    safety_temp_max = def.safety_temp_max,
+                    default_current_max_limit = def.default_current_max_limit,
+                ),
+            )
+        }
     }
 
     suspend fun reload() {

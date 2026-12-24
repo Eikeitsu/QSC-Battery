@@ -17,6 +17,9 @@ import kotlinx.coroutines.launch
 data class MoreUiState(
     val permHint: String = "",
     val rootOk: Boolean = false,
+    val rootEnv: String = "",
+    val suPaths: String = "",
+    val rootDiagRaw: String = "",
     val modulePresent: Boolean = false,
     val xpStatus: XpRuntime.Status? = null,
     val debugOn: Boolean = false,
@@ -52,6 +55,9 @@ class MoreViewModel(
             val debugOn = container.root.exists(ModulePaths.DEBUG_ON)
             val consent = container.deviceReportRepository.isConsented()
             val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
+            val rootEnv = container.root.detectRootEnv(container.appContext)
+            val suPaths = container.root.visibleSuPaths()
+            val rootDiagRaw = container.root.lastDiagnostic()?.logSummary().orEmpty()
             val hint = buildString {
                 append(if (snap.root == PermStatus.Ok) "Root ✓  " else "Root ✗  ")
                 append(if (snap.modulePresent) t("android.more.status.module_ok") else t("android.more.status.module_missing"))
@@ -72,6 +78,9 @@ class MoreViewModel(
                 it.copy(
                     permHint = hint,
                     rootOk = snap.root == PermStatus.Ok,
+                    rootEnv = rootEnv,
+                    suPaths = suPaths,
+                    rootDiagRaw = rootDiagRaw,
                     modulePresent = snap.modulePresent,
                     xpStatus = xp,
                     debugOn = debugOn,
@@ -191,6 +200,14 @@ class MoreViewModel(
         viewModelScope.launch {
             container.settingsRepository.setOnboardingDone(false)
             onDone()
+        }
+    }
+
+    fun retryRootNow(onDone: suspend (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = container.root.isRootAvailable(retry = true)
+            refreshMeta()
+            onDone(ok)
         }
     }
 }
