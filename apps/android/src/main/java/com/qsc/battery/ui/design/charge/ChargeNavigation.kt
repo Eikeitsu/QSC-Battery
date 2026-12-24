@@ -2,6 +2,7 @@ package com.qsc.battery.ui.design.charge
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -10,6 +11,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,35 +47,39 @@ fun RowScope.ChargeNavItem(
     selected: Boolean,
     icon: ImageVector,
     label: String,
+    selectedIcon: ImageVector = icon,
     onClick: () -> Unit,
 ) {
     val accent = ChargeTheme.colors.accent
     val muted = ChargeTheme.colors.muted
     val color by animateColorAsState(
         targetValue = if (selected) accent else muted,
-        animationSpec = tween(220),
+        animationSpec = tween(200),
         label = "navColor",
     )
     val pillAlpha by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasized),
-        label = "navPill",
+        animationSpec = tween(220, easing = ChargeMotion.emphasized),
+        label = "navPillAlpha",
     )
-    // 选中时图标轻微放大并带一次回弹，切换 Tab 有明确的「落位」感
+    val pillWidth by animateDpAsState(
+        targetValue = if (selected) 58.dp else 34.dp,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+        label = "navPillWidth",
+    )
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.12f else 1f,
-        animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow),
         label = "navIconScale",
     )
     val interaction = remember { MutableInteractionSource() }
-    val pressScale = rememberPressScale(interaction, pressedScale = 0.92f)
+    val pressScale = rememberPressScale(interaction, pressedScale = 0.93f)
     val haptics = rememberChargeHaptics()
     Column(
         modifier = Modifier
             .weight(1f)
             .pressScale(pressScale)
-            .clip(RoundedCornerShape(16.dp))
-            .background(accent.copy(alpha = 0.12f * pillAlpha))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(
                 interactionSource = interaction,
                 indication = LocalIndication.current,
@@ -82,26 +89,35 @@ fun RowScope.ChargeNavItem(
                     onClick()
                 },
             )
-            .padding(vertical = 8.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            painter = rememberVectorPainter(icon),
-            contentDescription = label,
+        Box(
             modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
-            colorFilter = ColorFilter.tint(color),
-        )
-        Spacer(modifier = Modifier.height(4.dp))
+                .width(pillWidth)
+                .height(30.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(accent.copy(alpha = 0.15f * pillAlpha)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = rememberVectorPainter(if (selected) selectedIcon else icon),
+                contentDescription = label,
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+                colorFilter = ColorFilter.tint(color),
+            )
+        }
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             style = ChargeTheme.typography.caption,
             color = color,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         )
     }
 }

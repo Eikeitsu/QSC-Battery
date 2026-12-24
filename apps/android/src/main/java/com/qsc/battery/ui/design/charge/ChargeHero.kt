@@ -12,12 +12,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.theme.BatteryFillStyle
@@ -171,6 +181,7 @@ data class ChargeMetricItem(
     val value: String,
     val sublabel: String? = null,
     val tone: MetricTone = MetricTone.Normal,
+    val icon: ImageVector? = null,
 )
 
 @Composable
@@ -183,7 +194,9 @@ fun ChargeMetricRow(items: List<Pair<String, String>>) {
 @Composable
 fun ChargeMetricCards(metrics: List<ChargeMetricItem>) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         metrics.take(3).forEach { item ->
@@ -193,39 +206,78 @@ fun ChargeMetricCards(metrics: List<ChargeMetricItem>) {
                 MetricTone.Danger -> ChargeTheme.colors.danger
                 MetricTone.Normal -> ChargeTheme.colors.ink
             }
+            val targetTint = when (item.tone) {
+                MetricTone.Danger -> ChargeTheme.colors.danger.copy(alpha = 0.06f)
+                MetricTone.Caution -> ChargeTheme.colors.warn.copy(alpha = 0.06f)
+                MetricTone.Positive -> ChargeTheme.colors.accent.copy(alpha = 0.05f)
+                MetricTone.Normal -> Color.Transparent
+            }
             val targetBorder = when (item.tone) {
-                MetricTone.Danger -> ChargeTheme.colors.danger.copy(alpha = 0.36f)
-                MetricTone.Caution -> ChargeTheme.colors.warn.copy(alpha = 0.34f)
-                MetricTone.Positive -> ChargeTheme.colors.accent.copy(alpha = 0.26f)
+                MetricTone.Danger -> ChargeTheme.colors.danger.copy(alpha = 0.30f)
+                MetricTone.Caution -> ChargeTheme.colors.warn.copy(alpha = 0.28f)
+                MetricTone.Positive -> ChargeTheme.colors.accent.copy(alpha = 0.22f)
                 MetricTone.Normal -> ChargeTheme.colors.stroke
             }
             val valueColor by animateColorAsState(targetValueColor, tween(280), label = "metricVal")
+            val tintColor by animateColorAsState(targetTint, tween(280), label = "metricTint")
             val borderColor by animateColorAsState(targetBorder, tween(280), label = "metricBorder")
             val shape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .clip(shape)
                     .background(ChargeTheme.colors.surface)
+                    .background(tintColor)
                     .border(1.dp, borderColor, shape)
-                    .padding(14.dp),
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(text = item.label, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
-                Spacer(modifier = Modifier.height(4.dp))
-                ChargeRollingText(value = item.value) { shown ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (item.icon != null) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = if (item.tone == MetricTone.Normal) {
+                                ChargeTheme.colors.muted
+                            } else {
+                                valueColor
+                            },
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                     Text(
-                        text = shown,
-                        style = ChargeTheme.typography.headline,
-                        color = valueColor,
-                    )
-                }
-                if (!item.sublabel.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.sublabel,
+                        text = item.label,
                         style = ChargeTheme.typography.caption,
                         color = ChargeTheme.colors.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Column {
+                    ChargeRollingText(value = item.value) { shown ->
+                        Text(
+                            text = shown,
+                            style = ChargeTheme.typography.headline,
+                            color = valueColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (!item.sublabel.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = item.sublabel,
+                            style = ChargeTheme.typography.caption,
+                            color = ChargeTheme.colors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -266,9 +318,9 @@ fun ChargePolicyGauge(
     }
     val thumbColor by animateColorAsState(thumbTarget, tween(300), label = "gaugeThumb")
     val trackColor = ChargeTheme.colors.surfaceStrong
-    val bandColor = ChargeTheme.colors.accent.copy(alpha = 0.24f)
+    val bandColor = ChargeTheme.colors.accent.copy(alpha = 0.22f)
     val stopTickColor = ChargeTheme.colors.accent
-    val resumeTickColor = ChargeTheme.colors.muted.copy(alpha = 0.75f)
+    val resumeTickColor = ChargeTheme.colors.muted.copy(alpha = 0.65f)
     val surfaceColor = ChargeTheme.colors.surface
 
     val shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
@@ -292,7 +344,7 @@ fun ChargePolicyGauge(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 text = t("android.home.gauge.title"),
@@ -302,14 +354,20 @@ fun ChargePolicyGauge(
                 modifier = Modifier.weight(1f),
             )
             ChargeStatusChip(text = chipPair.first, tone = chipPair.second)
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = ChargeTheme.colors.muted.copy(alpha = 0.55f),
+                modifier = Modifier.size(18.dp),
+            )
         }
 
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(18.dp),
+                .height(20.dp),
         ) {
-            val barH = 8.dp.toPx()
+            val barH = 10.dp.toPx()
             val topY = (size.height - barH) / 2f
             val r = CornerRadius(barH / 2f, barH / 2f)
             drawRoundRect(
@@ -332,22 +390,25 @@ fun ChargePolicyGauge(
                 val tickW = 2.dp.toPx()
                 drawLine(
                     color = resumeTickColor,
-                    start = Offset(xStart, topY - 3.dp.toPx()),
-                    end = Offset(xStart, topY + barH + 3.dp.toPx()),
+                    start = Offset(xStart, topY - 2.5.dp.toPx()),
+                    end = Offset(xStart, topY + barH + 2.5.dp.toPx()),
                     strokeWidth = tickW,
+                    cap = StrokeCap.Round,
                 )
                 drawLine(
                     color = stopTickColor,
-                    start = Offset(xStop, topY - 3.dp.toPx()),
-                    end = Offset(xStop, topY + barH + 3.dp.toPx()),
+                    start = Offset(xStop, topY - 2.5.dp.toPx()),
+                    end = Offset(xStop, topY + barH + 2.5.dp.toPx()),
                     strokeWidth = tickW,
+                    cap = StrokeCap.Round,
                 )
             }
             if (levelPct != null) {
-                val cx = (size.width * curFrac).coerceIn(6.dp.toPx(), size.width - 6.dp.toPx())
+                val cx = (size.width * curFrac).coerceIn(8.dp.toPx(), size.width - 8.dp.toPx())
                 val cy = size.height / 2f
-                drawCircle(color = surfaceColor, radius = 7.dp.toPx(), center = Offset(cx, cy))
-                drawCircle(color = thumbColor, radius = 5.dp.toPx(), center = Offset(cx, cy))
+                drawCircle(color = thumbColor.copy(alpha = 0.18f), radius = 9.dp.toPx(), center = Offset(cx, cy))
+                drawCircle(color = surfaceColor, radius = 6.5.dp.toPx(), center = Offset(cx, cy))
+                drawCircle(color = thumbColor, radius = 4.5.dp.toPx(), center = Offset(cx, cy))
             }
         }
 
@@ -373,7 +434,7 @@ fun ChargePolicyGauge(
                 },
                 style = ChargeTheme.typography.caption,
                 color = if (stopEnabled) ChargeTheme.colors.accent else ChargeTheme.colors.muted,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }

@@ -77,7 +77,16 @@ internal fun ConfigPowerSection(
         badgeText = if (modCount > 0) t("android.config.modified_count", mapOf("count" to modCount)) else null,
         onResetSection = if (modCount > 0) ({ resetKeys(POWER_SECTION_KEYS) }) else null,
     ) {
+        var hasRow = false
+
+        @Composable
+        fun nextRow() {
+            if (hasRow) ChargeDivider()
+            hasRow = true
+        }
+
         if (showStop) {
+            nextRow()
             ChargeChoiceRow(
                 title = t("android.config.power.stop"),
                 chips = ChargePresets.powerStop,
@@ -102,8 +111,8 @@ internal fun ConfigPowerSection(
                 },
             )
         }
-        if (showStop && showResume) ChargeDivider()
         if (showResume) {
+            nextRow()
             ChargeChoiceRow(
                 title = t("android.config.power.resume"),
                 chips = ChargePresets.powerStart,
@@ -120,8 +129,8 @@ internal fun ConfigPowerSection(
                 },
             )
         }
-        if ((showStop || showResume) && showDelay) ChargeDivider()
         if (showDelay) {
+            nextRow()
             ChargeListRow(
                 title = t("android.config.power.stop_delay"),
                 value = t(
@@ -151,6 +160,7 @@ internal fun ConfigPowerSection(
             )
         }
         if (showFull) {
+            nextRow()
             ChargeToggleRow(
                 title = t("android.config.power.full_then_stop"),
                 checked = v("charge_full") == "1" && v("power_stop") == "100",
@@ -169,6 +179,7 @@ internal fun ConfigPowerSection(
             )
         }
         if (showTrickle && v("charge_full") == "1" && v("power_stop") == "100") {
+            nextRow()
             ChargeChoiceRow(
                 title = t("android.config.power.trickle_mode"),
                 chips = ChargePresets.trickleMode,
@@ -184,6 +195,7 @@ internal fun ConfigPowerSection(
             )
         }
         if (showReplug) {
+            nextRow()
             ChargeToggleRow(
                 title = t("android.config.power.auto_replug"),
                 checked = v("power_reset") == "1",
@@ -196,6 +208,7 @@ internal fun ConfigPowerSection(
             )
         }
         if (showCompat) {
+            nextRow()
             ChargeToggleRow(
                 title = t("android.config.power.compatibility"),
                 checked = v("compatibility_mode") == "1",

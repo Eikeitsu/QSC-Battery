@@ -14,8 +14,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,7 +46,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -80,22 +80,29 @@ internal fun ChargeHeroBattery(
     val chargeBubbles = remember { randomBubbleActors(charging = true) }
     val feedBubbles = remember { randomChargeFeedActors() }
 
+    val cardShape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
+            .clip(cardShape)
+            .background(surface)
             .background(
-                Brush.horizontalGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        surfaceStrong.copy(alpha = 0.55f),
-                        surface.copy(alpha = 0.35f),
+                        progress.copy(alpha = if (charging) 0.11f else 0.055f),
+                        surfaceStrong.copy(alpha = 0.30f),
                         Color.Transparent,
                     ),
                 ),
             )
-            .padding(horizontal = 18.dp, vertical = 18.dp),
+            .border(
+                width = 1.dp,
+                color = if (charging) progress.copy(alpha = 0.24f) else ChargeTheme.colors.stroke,
+                shape = cardShape,
+            )
+            .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         VerticalBatteryGlyph(
             level = animated,
@@ -110,8 +117,8 @@ internal fun ChargeHeroBattery(
             bubbles = if (charging) chargeBubbles else idleBubbles,
             feedBubbles = if (charging) feedBubbles else emptyList(),
             modifier = Modifier
-                .width(86.dp)
-                .height(132.dp),
+                .width(84.dp)
+                .height(128.dp),
         )
 
         Column(
@@ -128,22 +135,25 @@ internal fun ChargeHeroBattery(
             Text(
                 text = statusLine,
                 style = ChargeTheme.typography.body,
-                color = muted,
+                color = ink.copy(alpha = 0.84f),
+                fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (charging) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 ChargingChip(progress, boltAlpha = motion.bolt)
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = ChargeTheme.typography.caption,
-                color = muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = ChargeTheme.typography.caption,
+                    color = muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

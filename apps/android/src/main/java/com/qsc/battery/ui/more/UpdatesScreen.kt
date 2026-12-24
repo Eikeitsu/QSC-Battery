@@ -2,7 +2,6 @@ package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
+import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.update.UpdateTarget
@@ -106,14 +105,13 @@ fun UpdatesScreen(
             onBack = onBack,
             subtitle = t("android.updates.subtitle"),
             actions = {
-                Icon(
-                    imageVector = Icons.Outlined.Refresh,
+                ChargeIconButton(
+                    icon = Icons.Outlined.Refresh,
                     contentDescription = t("android.common.refresh"),
-                    tint = if (busy) ChargeTheme.colors.muted else ChargeTheme.colors.accent,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clickable(enabled = !busy) { session.refresh() }
-                        .padding(8.dp),
+                    enabled = !busy,
+                    spinning = checking,
+                    tinted = checking,
+                    onClick = { session.refresh() },
                 )
             },
         )

@@ -25,9 +25,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Power
+import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -53,6 +57,7 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.ChargeChipTone
+import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeHomeSkeleton
 import com.qsc.battery.ui.design.charge.ChargeIconButton
@@ -175,7 +180,7 @@ fun HomeScreen(
                         icon = Icons.Outlined.Refresh,
                         contentDescription = t("android.home.refresh"),
                         spinning = ui.refreshing,
-                        tinted = true,
+                        tinted = ui.refreshing,
                         onClick = { vm.refreshAsync(full = true) },
                     )
                 },
@@ -272,6 +277,22 @@ fun HomeScreen(
                             }
 
                             HomePhase.Ready -> {
+                                val stopInt = conf["power_stop"]?.toIntOrNull()
+                                val resumeInt = conf["power_start"]?.toIntOrNull()
+                                val heroSubtitle = when {
+                                    status.moduleOff -> t("android.home.control_off")
+
+                                    stopInt != null && stopInt in 1..100 -> buildString {
+                                        append(t("android.home.gauge.stop_mark", mapOf("value" to stopInt)))
+                                        if (resumeInt != null) {
+                                            append(" · ")
+                                            append(t("android.home.gauge.resume_mark", mapOf("value" to resumeInt)))
+                                        }
+                                    }
+
+                                    else -> moduleReadyLabel
+                                }
+
                                 HomeEnvStrip(
                                     rootEnv = ui.rootEnv,
                                     moduleVersion = status.version,
@@ -285,43 +306,11 @@ fun HomeScreen(
                                     levelText = levelText,
                                     percent = levelPct,
                                     statusLine = statusLine,
-                                    subtitle = status.version.ifBlank { moduleReadyLabel },
+                                    subtitle = heroSubtitle,
                                     charging = charging,
                                     currentUa = status.current,
                                     anim = theme.chargeAnim,
                                 )
-
-                                ChargePolicyGauge(
-                                    levelPct = levelInt,
-                                    stopPct = conf["power_stop"]?.toIntOrNull(),
-                                    resumePct = conf["power_start"]?.toIntOrNull(),
-                                    charging = charging,
-                                    stopped = status.chargingStopped,
-                                    powered = status.snapshot.powered,
-                                    onClick = onOpenStrategy,
-                                )
-
-                                if (theme.homeProfileSwitcher) {
-                                    HomeConfigProfileCard(
-                                        activeName = theme.activeConfigProfile.ifBlank { null },
-                                        onClick = { showProfileSheet = true },
-                                    )
-                                }
-
-                                ChargeSection {
-                                    ChargeToggleRow(
-                                        title = t("app.name"),
-                                        summary = t(
-                                            if (status.moduleOff) {
-                                                "android.home.control_off"
-                                            } else {
-                                                "android.home.control_running"
-                                            },
-                                        ),
-                                        checked = !status.moduleOff,
-                                        onCheckedChange = { enabled -> vm.setModuleEnabled(enabled) },
-                                    )
-                                }
 
                                 val tempC = status.snapshot.temp.toFloatOrNull()?.div(10f)
                                 val tempStopOn = conf["temperature_switch"] == "1"
@@ -335,7 +324,7 @@ fun HomeScreen(
                                 val tempSub = if (tempStopOn) {
                                     t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
                                 } else {
-                                    null
+                                    t("android.home.not_enabled")
                                 }
                                 val tempStopLabel = conf["temperature_switch_stop"] ?: "--"
                                 val tempStartLabel = conf["temperature_switch_start"] ?: "--"
@@ -348,31 +337,61 @@ fun HomeScreen(
                                             value = formatTemp(status.snapshot.temp),
                                             sublabel = tempSub,
                                             tone = tempTone,
+                                            icon = Icons.Outlined.Thermostat,
                                         ),
                                         ChargeMetricItem(
                                             label = t("android.home.current"),
                                             value = formatUa(status.current),
-                                            sublabel = watts,
+                                            sublabel = watts ?: "-- W",
                                             tone = if (charging) MetricTone.Positive else MetricTone.Normal,
+                                            icon = Icons.Outlined.Bolt,
                                         ),
                                         ChargeMetricItem(
                                             label = t("android.home.voltage"),
                                             value = formatUv(status.voltage),
-                                            sublabel = if (status.snapshot.powered) connectedLabel else null,
+                                            sublabel = powerLabel,
                                             tone = MetricTone.Normal,
+                                            icon = Icons.Outlined.Power,
                                         ),
                                     ),
                                 )
 
-                                ChargeSection(title = t("android.home.common_strategies")) {
-                                    ChargeListRow(
-                                        title = t("android.home.stop_resume"),
-                                        value = "${conf["power_stop"] ?: "--"}% → ${conf["power_start"] ?: "--"}%",
-                                        onClick = onOpenStrategy,
+                                ChargePolicyGauge(
+                                    levelPct = levelInt,
+                                    stopPct = stopInt,
+                                    resumePct = resumeInt,
+                                    charging = charging,
+                                    stopped = status.chargingStopped,
+                                    powered = status.snapshot.powered,
+                                    onClick = onOpenStrategy,
+                                )
+
+                                if (theme.homeProfileSwitcher) {
+                                    HomeConfigProfileCard(
+                                        activeName = theme.activeConfigProfile.ifBlank { null },
+                                        onClick = { showProfileSheet = true },
                                     )
+                                }
+
+                                ChargeSection(title = t("android.home.common_strategies")) {
+                                    ChargeToggleRow(
+                                        title = t("app.name"),
+                                        summary = t(
+                                            if (status.moduleOff) {
+                                                "android.home.control_off"
+                                            } else {
+                                                "android.home.control_running"
+                                            },
+                                        ),
+                                        checked = !status.moduleOff,
+                                        leadingIcon = Icons.Outlined.PowerSettingsNew,
+                                        onCheckedChange = { enabled -> vm.setModuleEnabled(enabled) },
+                                    )
+                                    ChargeDivider(insetStart = 66.dp)
                                     ChargeListRow(
                                         title = t("android.home.temperature_stop"),
-                                        summary = if (tempStopOn) {
+                                        leadingIcon = Icons.Outlined.Thermostat,
+                                        value = if (tempStopOn) {
                                             tempRangeLabel
                                         } else {
                                             t("android.home.not_enabled")
@@ -418,7 +437,7 @@ private fun HomeEnvStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (rootEnv.isNotBlank()) {
-            ChargeStatusChip(text = rootEnv, tone = ChargeChipTone.Ok)
+            ChargeStatusChip(text = rootEnv, tone = ChargeChipTone.Ok, showDot = true)
         }
         if (moduleVersion.isNotBlank()) {
             ChargeStatusChip(text = moduleVersion, tone = ChargeChipTone.Neutral)

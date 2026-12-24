@@ -6,19 +6,26 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,10 +39,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -58,6 +68,9 @@ import com.qsc.battery.ui.design.charge.ChargeStickyActionBar
 import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeTopBar
+import com.qsc.battery.ui.design.charge.pressScale
+import com.qsc.battery.ui.design.charge.rememberChargeHaptics
+import com.qsc.battery.ui.design.charge.rememberPressScale
 
 private enum class ConfigPhase { Loading, RootMissing, ModuleMissing, Basic, Advanced }
 
@@ -333,7 +346,7 @@ fun ConfigScreen(
     }
 }
 
-/** 策略页顶部常用三项快捷胶囊：停充阈值、温控开关、拔线恢复充电。 */
+/** 策略页顶部常用三项等宽快捷卡片：停充阈值、温控开关、拔线恢复充电。 */
 @Composable
 private fun ConfigQuickStrip(
     conf: Map<String, String>,
@@ -350,7 +363,7 @@ private fun ConfigQuickStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         QuickToggleCard(
@@ -360,7 +373,7 @@ private fun ConfigQuickStrip(
             onClick = onEditStop,
         )
         QuickToggleCard(
-            title = t("android.config.temp.section"),
+            title = t("android.config.temp.enable"),
             status = if (tempOn) {
                 "${conf["temperature_switch_stop"] ?: "60"}°C"
             } else {
@@ -379,42 +392,78 @@ private fun ConfigQuickStrip(
 }
 
 @Composable
-private fun QuickToggleCard(
+private fun RowScope.QuickToggleCard(
     title: String,
     status: String,
     active: Boolean,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
-    val bg = if (active) {
-        ChargeTheme.colors.accent.copy(alpha = 0.12f)
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interaction, pressedScale = 0.95f)
+    val haptics = rememberChargeHaptics()
+    val tint = if (active) {
+        ChargeTheme.colors.accent.copy(alpha = 0.08f)
     } else {
-        ChargeTheme.colors.surface
+        Color.Transparent
     }
     val border = if (active) {
-        ChargeTheme.colors.accent.copy(alpha = 0.36f)
+        ChargeTheme.colors.accent.copy(alpha = 0.28f)
     } else {
         ChargeTheme.colors.stroke
     }
     Column(
         modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .pressScale(scale)
             .clip(shape)
-            .background(bg)
+            .background(ChargeTheme.colors.surface)
+            .background(tint)
             .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = {
+                    haptics.tick()
+                    onClick()
+                },
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = title,
             style = ChargeTheme.typography.caption,
             color = ChargeTheme.colors.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = status,
-            style = ChargeTheme.typography.label,
-            color = if (active) ChargeTheme.colors.accent else ChargeTheme.colors.ink,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (active) {
+                            ChargeTheme.colors.accent
+                        } else {
+                            ChargeTheme.colors.muted.copy(alpha = 0.4f)
+                        },
+                    ),
+            )
+            Text(
+                text = status,
+                style = ChargeTheme.typography.label,
+                color = if (active) ChargeTheme.colors.accent else ChargeTheme.colors.muted,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

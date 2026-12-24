@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.BuildConfig
@@ -133,7 +134,7 @@ fun DebugScreen(
                         }
                     },
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.su_paths"),
                     summary = ui.suPaths.ifBlank { "none" },
@@ -141,7 +142,7 @@ fun DebugScreen(
                     monoSummary = true,
                 )
                 if (ui.rootDiagRaw.isNotBlank()) {
-                    ChargeDivider()
+                    ChargeDivider(insetStart = 66.dp)
                     ChargeListRow(
                         title = t("android.more.debug_page.root_diag_raw"),
                         summary = ui.rootDiagRaw,
@@ -149,7 +150,7 @@ fun DebugScreen(
                         monoSummary = true,
                     )
                 }
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.copy_env"),
                     summary = t("android.more.debug_page.copy_env_summary"),
@@ -181,7 +182,7 @@ fun DebugScreen(
                     leadingIcon = Icons.Outlined.Extension,
                     onClick = onOpenXp,
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.preferred_node"),
                     summary = ui.preferredPath.ifBlank { t("android.more.device_db.adapt_missing") },
@@ -199,7 +200,7 @@ fun DebugScreen(
                     leadingIcon = Icons.Outlined.BugReport,
                     onCheckedChange = { vm.setDebugOn(it) },
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t(
                         if (ui.exporting) {
@@ -216,7 +217,7 @@ fun DebugScreen(
                         }
                     },
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.open_logs"),
                     summary = t("android.more.debug_page.open_logs_summary"),
@@ -242,7 +243,7 @@ fun DebugScreen(
                     },
                 )
                 ui.recommended?.let { rec ->
-                    ChargeDivider()
+                    ChargeDivider(insetStart = 66.dp)
                     ChargeListRow(
                         title = t("android.more.device_db.apply_recommendation"),
                         summary = t(
@@ -257,7 +258,7 @@ fun DebugScreen(
                         onClick = { recommendConfirmDialog = true },
                     )
                 }
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t(
                         if (ui.adaptBusy) {
@@ -277,7 +278,7 @@ fun DebugScreen(
                         adaptConfirmDialog = true
                     },
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t(
                         if (ui.reportBusy) {
@@ -300,7 +301,7 @@ fun DebugScreen(
                         }
                     },
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.device_db.bug_report"),
                     summary = t("android.more.device_db.bug_report_summary"),

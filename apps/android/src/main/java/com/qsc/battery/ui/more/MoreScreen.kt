@@ -1,15 +1,12 @@
 package com.qsc.battery.ui.more
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BugReport
@@ -23,7 +20,6 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -144,29 +139,16 @@ fun MoreScreen(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
                 chips.forEach { (chip, ok, warn) ->
-                    val tone = when {
-                        ok -> ChargeTheme.colors.accent
-                        warn -> ChargeTheme.colors.warn
-                        else -> ChargeTheme.colors.danger
+                    val chipTone = when {
+                        ok -> ChargeChipTone.Ok
+                        warn -> ChargeChipTone.Caution
+                        else -> ChargeChipTone.Warn
                     }
-                    val fill = when {
-                        ok -> ChargeTheme.colors.accent.copy(alpha = 0.16f)
-                        warn -> ChargeTheme.colors.warn.copy(alpha = 0.14f)
-                        else -> ChargeTheme.colors.danger.copy(alpha = 0.12f)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = fill,
-                        border = BorderStroke(1.dp, tone.copy(alpha = if (ok) 0.55f else 0.40f)),
-                    ) {
-                        Text(
-                            text = chip,
-                            style = ChargeTheme.typography.caption,
-                            color = tone,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        )
-                    }
+                    ChargeStatusChip(
+                        text = chip,
+                        tone = chipTone,
+                        showDot = ok,
+                    )
                 }
             }
 
@@ -178,28 +160,28 @@ fun MoreScreen(
                     leadingIcon = Icons.Outlined.Palette,
                     onClick = onOpenAppearance,
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.updates"),
                     summary = t("android.more.updates_summary"),
                     leadingIcon = Icons.Outlined.Update,
                     onClick = onOpenUpdates,
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.profiles"),
                     summary = t("android.more.profiles_summary"),
                     leadingIcon = Icons.Outlined.FolderCopy,
                     onClick = onOpenProfiles,
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = "LSPosed / XP",
                     summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
                     leadingIcon = Icons.Outlined.Extension,
                     onClick = onOpenXp,
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.entry_title"),
                     leadingIcon = Icons.Outlined.BugReport,
@@ -234,7 +216,7 @@ fun MoreScreen(
                     },
                     onClick = { languageDialog = true },
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.permissions.redetect"),
                     summary = permHint.ifBlank { t("android.more.permissions.summary") },
@@ -245,7 +227,7 @@ fun MoreScreen(
                         }
                     },
                 )
-                ChargeDivider()
+                ChargeDivider(insetStart = 66.dp)
                 ChargeListRow(
                     title = t("android.more.permissions.tiles"),
                     summary = t("android.more.permissions.tiles_summary"),
@@ -261,7 +243,10 @@ fun MoreScreen(
                     value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 )
                 ChargeDivider()
-                ChargeListRow(title = t("android.more.package_name"), summary = BuildConfig.APPLICATION_ID)
+                ChargeListRow(
+                    title = t("android.more.package_name"),
+                    value = BuildConfig.APPLICATION_ID,
+                )
                 ChargeDivider()
                 ChargeListRow(title = t("android.more.module_id"), value = BuildConfig.MODULE_ID)
                 ChargeDivider()

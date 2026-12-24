@@ -53,6 +53,7 @@ internal fun ConfigTempSection(
                 setLocal("temperature_switch", if (it) "1" else "0")
             }
         }
+        if (showEnable && (showStop || showResume)) ChargeDivider()
         if (showStop) {
             ChargeChoiceRow(
                 title = stopTitle,

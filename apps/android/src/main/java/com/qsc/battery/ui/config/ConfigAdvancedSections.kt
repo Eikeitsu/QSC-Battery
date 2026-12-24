@@ -133,7 +133,16 @@ internal fun ConfigAdvancedSections(
             badgeText = if (psModCount > 0) t("android.config.modified_count", mapOf("count" to psModCount)) else null,
             onResetSection = if (psModCount > 0) ({ vm.resetKeys(POWER_SAVING_KEYS) }) else null,
         ) {
+            var hasRow = false
+
+            @Composable
+            fun nextRow() {
+                if (hasRow) ChargeDivider()
+                hasRow = true
+            }
+
             if (matchesConfigQuery(query, psTitle, t("android.config.advanced.power_saver"), "power_saver")) {
+                nextRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.power_saver"),
                     checked = v("power_saver") != "0",
@@ -152,6 +161,7 @@ internal fun ConfigAdvancedSections(
                     "power_profile",
                 )
             ) {
+                nextRow()
                 ChargeChoiceRow(
                     title = t("android.config.advanced.profile"),
                     chips = listOf(
@@ -187,9 +197,9 @@ internal fun ConfigAdvancedSections(
                         }
                     },
                 )
-                ChargeDivider()
             }
             if (matchesConfigQuery(query, psTitle, t("android.config.advanced.shallow_idle"), "screen_off_saver")) {
+                nextRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.shallow_idle"),
                     checked = v("screen_off_saver") != "0",
@@ -208,6 +218,7 @@ internal fun ConfigAdvancedSections(
                     "night_saver",
                 )
             ) {
+                nextRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.night_saver"),
                     checked = v("night_saver") == "1",
@@ -218,6 +229,7 @@ internal fun ConfigAdvancedSections(
                     if (it) vm.ensureDefaultNightSchedule()
                 }
                 if (v("night_saver") == "1") {
+                    nextRow()
                     ChargeListRow(
                         title = t("android.config.advanced.night_schedule"),
                         summary = if (nightSchedules.isEmpty()) {
@@ -230,6 +242,7 @@ internal fun ConfigAdvancedSections(
                 }
             }
             if (matchesConfigQuery(query, psTitle, t("android.config.advanced.deep_idle"), "deep_idle_enable")) {
+                nextRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.deep_idle"),
                     checked = v("deep_idle_enable") != "0",
@@ -248,6 +261,7 @@ internal fun ConfigAdvancedSections(
                     "description_enable",
                 )
             ) {
+                nextRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.dynamic_description"),
                     checked = v("description_enable") != "0",
@@ -261,6 +275,7 @@ internal fun ConfigAdvancedSections(
             }
             intervalRows.forEach { (title, key, unit) ->
                 if (matchesConfigQuery(query, psTitle, title, key)) {
+                    nextRow()
                     ChargeListRow(
                         title = title,
                         value = "${v(key).ifBlank { "--" }} $unit",
@@ -273,11 +288,12 @@ internal fun ConfigAdvancedSections(
                 }
             }
             if (!searching) {
+                if (hasRow) ChargeDivider()
                 Text(
                     text = t("android.config.advanced.power_saving_note"),
                     style = ChargeTheme.typography.caption,
                     color = ChargeTheme.colors.muted,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
         }
@@ -304,7 +320,16 @@ internal fun ConfigAdvancedSections(
             badgeText = if (sbModCount > 0) t("android.config.modified_count", mapOf("count" to sbModCount)) else null,
             onResetSection = if (sbModCount > 0) ({ vm.resetKeys(STOP_BEHAVIOR_KEYS) }) else null,
         ) {
+            var hasSbRow = false
+
+            @Composable
+            fun nextSbRow() {
+                if (hasSbRow) ChargeDivider()
+                hasSbRow = true
+            }
+
             if (matchesConfigQuery(query, sbTitle, t("android.config.advanced.wireless_policy"), "wireless_policy")) {
+                nextSbRow()
                 ChargeChoiceRow(
                     title = t("android.config.advanced.wireless_policy"),
                     chips = ChargePresets.wireless,
@@ -313,7 +338,6 @@ internal fun ConfigAdvancedSections(
                     onReset = { vm.resetKey("wireless_policy") },
                     onSelect = { setLocal("wireless_policy", it) },
                 )
-                ChargeDivider()
             }
             if (
                 matchesConfigQuery(
@@ -324,6 +348,7 @@ internal fun ConfigAdvancedSections(
                     "unplug_restore",
                 )
             ) {
+                nextSbRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.unplug_restore"),
                     checked = v("unplug_restore") != "0",
@@ -334,7 +359,6 @@ internal fun ConfigAdvancedSections(
                         setLocal("unplug_restore", if (it) "1" else "0")
                     },
                 )
-                ChargeDivider()
             }
             if (
                 matchesConfigQuery(
@@ -345,6 +369,7 @@ internal fun ConfigAdvancedSections(
                     "switch_batch_blind",
                 )
             ) {
+                nextSbRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.blind_write"),
                     checked = v("switch_batch_blind") != "0",
@@ -355,7 +380,6 @@ internal fun ConfigAdvancedSections(
                         setLocal("switch_batch_blind", if (it) "1" else "0")
                     },
                 )
-                ChargeDivider()
             }
             if (
                 matchesConfigQuery(
@@ -366,6 +390,7 @@ internal fun ConfigAdvancedSections(
                     "switch_hard_verify",
                 )
             ) {
+                nextSbRow()
                 ChargeToggleRow(
                     title = t("android.config.advanced.hard_verify"),
                     checked = v("switch_hard_verify") == "1",
@@ -409,6 +434,7 @@ internal fun ConfigAdvancedSections(
             ) {
                 setLocal("notify_charge_event", if (it) "1" else "0")
             }
+            ChargeDivider()
             ChargeToggleRow(
                 title = t("android.config.advanced.power_notification"),
                 checked = v("notify_power_status") == "1",
@@ -417,16 +443,18 @@ internal fun ConfigAdvancedSections(
             ) {
                 setLocal("notify_power_status", if (it) "1" else "0")
             }
+            ChargeDivider()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ChargeModifiedTitle(
                     title = t("android.config.advanced.notification_types"),
                     modified = mod("notify_charge_kinds"),
                     onReset = { vm.resetKey("notify_charge_kinds") },
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 ChargeChipGroup(
                     chips = ChargePresets.notifyKinds,
@@ -434,6 +462,7 @@ internal fun ConfigAdvancedSections(
                     onSelect = {},
                     multiSelect = true,
                     selectedIds = notifyKinds,
+                    edgePadding = 16.dp,
                     onToggle = { id ->
                         val next = notifyKinds.toMutableSet()
                         if (id in next) next.remove(id) else next.add(id)
@@ -444,6 +473,7 @@ internal fun ConfigAdvancedSections(
                     },
                 )
             }
+            ChargeDivider()
             ChargeToggleRow(
                 title = t("android.config.advanced.app_stop"),
                 checked = v("app_stop") == "1",
@@ -452,6 +482,7 @@ internal fun ConfigAdvancedSections(
             ) {
                 setLocal("app_stop", if (it) "1" else "0")
             }
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.app_stop_list"),
                 summary = v("app_stop_list").ifBlank { t("android.config.advanced.app_stop_list_empty") },
@@ -494,8 +525,9 @@ internal fun ConfigAdvancedSections(
                 text = t("android.config.advanced.low_battery_note"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.fill_recommended"),
                 summary = t("android.config.advanced.fill_recommended_summary"),
@@ -509,6 +541,7 @@ internal fun ConfigAdvancedSections(
                     )
                 },
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.low_warning"),
                 summary = v("low_batt_warn").ifBlank { "0" }.let {
@@ -524,6 +557,7 @@ internal fun ConfigAdvancedSections(
                     )
                 },
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.auto_shutdown"),
                 summary = v("low_batt_shutdown").ifBlank { "0" }.let {
@@ -541,6 +575,7 @@ internal fun ConfigAdvancedSections(
                     )
                 },
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.overheat_shutdown"),
                 summary = v("low_batt_temp_shutdown").ifBlank { "0" }.let {
@@ -558,6 +593,7 @@ internal fun ConfigAdvancedSections(
                     )
                 },
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.shutdown_delay"),
                 summary = t("android.common.seconds_value", mapOf("value" to v("low_batt_shutdown_delay_sec").ifBlank { "60" })),
@@ -573,6 +609,7 @@ internal fun ConfigAdvancedSections(
                     )
                 },
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.minimum_uptime"),
                 summary = v("low_batt_shutdown_min_uptime_sec").ifBlank { "900" }.let {
@@ -612,15 +649,17 @@ internal fun ConfigAdvancedSections(
                 title = t("android.config.advanced.stop_schedule"),
                 summary = if (stopSchedules.isEmpty()) t("android.common.not_configured") else stopSchedules.joinToString(t("android.common.list_separator")),
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.quiet_schedule"),
                 summary = if (quietSchedules.isEmpty()) t("android.common.not_configured") else quietSchedules.joinToString(t("android.common.list_separator")),
             )
+            ChargeDivider()
             Text(
                 text = t("android.config.advanced.schedule_note"),
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
     }
@@ -651,6 +690,7 @@ internal fun ConfigAdvancedSections(
             ) {
                 setLocal("history_enable", if (it) "1" else "0")
             }
+            ChargeDivider()
             ChargeToggleRow(
                 title = t("android.config.advanced.chart"),
                 checked = v("chart_show") == "1",
@@ -702,6 +742,7 @@ internal fun ConfigAdvancedSections(
             ) {
                 vm.updateCurrent { c -> c.copy(current_control = if (it) 1 else 0) }
             }
+            ChargeDivider()
             ChargeToggleRow(
                 title = t("android.config.advanced.bypass"),
                 checked = current.bypass_enable == 1,
@@ -711,6 +752,7 @@ internal fun ConfigAdvancedSections(
                 vm.updateCurrent { c -> c.copy(bypass_enable = if (it) 1 else 0) }
             }
             if (current.bypass_enable == 1) {
+                ChargeDivider()
                 ChargeChoiceRow(
                     title = t("android.config.advanced.bypass_mode"),
                     chips = ChargePresets.bypassMode,
@@ -729,6 +771,7 @@ internal fun ConfigAdvancedSections(
                     },
                 )
             }
+            ChargeDivider()
             ChargeToggleRow(
                 title = t("android.config.advanced.block_usb"),
                 checked = current.usb_slow_block_enable == 1,
@@ -738,6 +781,7 @@ internal fun ConfigAdvancedSections(
                 vm.updateCurrent { c -> c.copy(usb_slow_block_enable = if (it) 1 else 0) }
             }
             if (current.usb_slow_block_enable == 1) {
+                ChargeDivider()
                 ChargeListRow(
                     title = t("android.config.advanced.block_usb_level"),
                     value = "${current.usb_slow_block_min_level} %",
@@ -757,6 +801,7 @@ internal fun ConfigAdvancedSections(
                     },
                 )
             }
+            ChargeDivider()
             ChargeToggleRow(
                 title = t("android.config.advanced.temperature_current"),
                 checked = current.temperature_current == 1,
@@ -765,6 +810,7 @@ internal fun ConfigAdvancedSections(
             ) {
                 vm.updateCurrent { c -> c.copy(temperature_current = if (it) 1 else 0) }
             }
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.safe_temperature"),
                 value = "${current.safety_temp_max} °C",
@@ -782,6 +828,7 @@ internal fun ConfigAdvancedSections(
                     )
                 },
             )
+            ChargeDivider()
             ChargeChoiceRow(
                 title = t("android.config.advanced.default_current"),
                 chips = ChargePresets.currentA,
@@ -842,6 +889,7 @@ internal fun ConfigAdvancedSections(
             ) {
                 setLocal("native_daemon", if (it) "1" else "0")
             }
+            ChargeDivider()
             ChargeChoiceRow(
                 title = t("android.config.advanced.daemon_preference"),
                 chips = ChargePresets.nativeImpl,
@@ -850,6 +898,7 @@ internal fun ConfigAdvancedSections(
                 onReset = { vm.resetKey("native_impl") },
                 onSelect = { setLocal("native_impl", it) },
             )
+            ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.daemon_status"),
                 summary = daemonStatus.ifBlank { t("android.common.unknown") },

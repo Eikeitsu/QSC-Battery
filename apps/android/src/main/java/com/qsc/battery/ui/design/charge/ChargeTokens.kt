@@ -40,87 +40,90 @@ data class ChargeTypography(
 
 @Immutable
 data class ChargeDimens(
-    val pageHorizontal: Dp = 20.dp,
-    val sectionGap: Dp = 16.dp,
+    val pageHorizontal: Dp = 18.dp,
+    val sectionGap: Dp = 14.dp,
     /** 状态栏 insets 之后，标题再略下沉 */
-    val topBarTitleTop: Dp = 12.dp,
+    val topBarTitleTop: Dp = 10.dp,
     /** 顶栏标题区自身底距（宜小；与正文的空隙交给 pageContentTop） */
-    val topBarContentGap: Dp = 4.dp,
+    val topBarContentGap: Dp = 2.dp,
     /** 正文顶部相对顶栏的 padding（各页统一加在内容区） */
-    val pageContentTop: Dp = 20.dp,
+    val pageContentTop: Dp = 12.dp,
     /** 主 Tab 内容相对底栏顶边的呼吸 */
-    val bottomBarContentGap: Dp = 16.dp,
-    val radiusLg: Dp = 22.dp,
-    val radiusMd: Dp = 16.dp,
-    val radiusSm: Dp = 12.dp,
-    val primaryButton: Dp = 52.dp,
+    val bottomBarContentGap: Dp = 18.dp,
+    val radiusLg: Dp = 20.dp,
+    val radiusMd: Dp = 14.dp,
+    val radiusSm: Dp = 10.dp,
+    val primaryButton: Dp = 50.dp,
     val secondaryButton: Dp = 44.dp,
     val heroSize: Dp = 220.dp,
     val heroStroke: Dp = 11.dp,
 )
 
 fun chargeLightColors(accent: Color) = ChargeColors(
-    background = Color(0xFFF4F7F5),
+    background = Color(0xFFF3F6F4),
     surface = Color(0xFFFFFFFF),
-    surfaceStrong = Color(0xFFE8F0EC),
-    ink = Color(0xFF12201A),
-    muted = Color(0xFF5C6F66),
+    surfaceStrong = Color(0xFFE7EFEA),
+    ink = Color(0xFF111D17),
+    muted = Color(0xFF5A6D64),
     accent = accent,
     onAccent = Color.White,
     danger = Color(0xFFB3261E),
     warn = Color(0xFFB86E00),
-    success = Color(0xFF1B7F4A),
-    stroke = Color(0x1A12201A),
-    scrimTop = Color(0xFFF4F7F5),
+    success = Color(0xFF197A46),
+    stroke = Color(0x12111D17),
+    scrimTop = Color(0xFFF3F6F4),
 )
 
 fun chargeDarkColors(accent: Color, amoled: Boolean) = ChargeColors(
-    background = if (amoled) Color.Black else Color(0xFF0E1512),
-    surface = if (amoled) Color(0xFF121212) else Color(0xFF17201C),
-    surfaceStrong = Color(0xFF1F2B25),
+    background = if (amoled) Color.Black else Color(0xFF0C120F),
+    surface = if (amoled) Color(0xFF131615) else Color(0xFF151E1A),
+    surfaceStrong = if (amoled) Color(0xFF1D2421) else Color(0xFF1E2A24),
     ink = Color(0xFFE8F0EC),
-    muted = Color(0xFF9AADA3),
+    muted = Color(0xFF96AAA0),
     accent = accent,
     onAccent = Color.White,
     danger = Color(0xFFFF8A80),
     warn = Color(0xFFFFB74D),
     success = Color(0xFF6FCF97),
-    stroke = Color(0x33E8F0EC),
-    scrimTop = if (amoled) Color.Black else Color(0xFF0E1512),
+    stroke = Color(0x22E8F0EC),
+    scrimTop = if (amoled) Color.Black else Color(0xFF0C120F),
 )
 
 fun chargeTypography() = ChargeTypography(
     display = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 56.sp,
-        lineHeight = 60.sp,
-        letterSpacing = (-1).sp,
+        fontSize = 54.sp,
+        lineHeight = 58.sp,
+        letterSpacing = (-1.5).sp,
         fontFeatureSettings = "tnum",
     ),
     title = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.3).sp,
     ),
     headline = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
+        fontFeatureSettings = "tnum",
     ),
     body = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp,
+        lineHeight = 21.sp,
     ),
     label = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
+        fontFeatureSettings = "tnum",
     ),
     caption = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -131,8 +134,8 @@ fun chargeTypography() = ChargeTypography(
     mono = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Normal,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 16.sp,
     ),
 )
 

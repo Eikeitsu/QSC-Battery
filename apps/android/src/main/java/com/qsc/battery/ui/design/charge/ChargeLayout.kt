@@ -17,16 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -54,7 +51,7 @@ fun StatusScrim(modifier: Modifier = Modifier) {
             .windowInsetsTopHeight(WindowInsets.statusBars)
             .background(
                 Brush.verticalGradient(
-                    listOf(bg.copy(alpha = 0.96f), bg.copy(alpha = 0.55f), bg.copy(alpha = 0f)),
+                    listOf(bg.copy(alpha = 0.92f), bg.copy(alpha = 0.45f), bg.copy(alpha = 0f)),
                 ),
             )
             .zIndex(8f),
@@ -66,28 +63,17 @@ fun ImmersiveBottomBar(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    // 顶部圆角：略收左右边距，圆角外侧阴影才看得见
-    val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 6.dp, end = 6.dp, top = 16.dp)
-            .shadow(
-                elevation = 24.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.32f),
-                spotColor = Color.Black.copy(alpha = 0.42f),
-            )
-            .clip(shape)
             .background(ChargeTheme.colors.surface),
     ) {
+        HorizontalDivider(color = ChargeTheme.colors.stroke)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 10.dp)
-                .padding(top = 10.dp, bottom = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
@@ -108,18 +94,24 @@ fun ChargeStickyActionBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(ChargeTheme.colors.background)
-            .then(
-                if (clearSystemNav) {
-                    Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-            .padding(top = 10.dp, bottom = 12.dp),
+            .background(ChargeTheme.colors.surface),
     ) {
-        content()
+        HorizontalDivider(color = ChargeTheme.colors.stroke)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (clearSystemNav) {
+                        Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
+                .padding(top = 10.dp, bottom = 10.dp),
+        ) {
+            content()
+        }
     }
 }
 
@@ -135,19 +127,18 @@ fun ChargeScaffold(
             .fillMaxSize()
             .background(ChargeTheme.colors.background),
     ) {
-        // Soft atmosphere
+        // 顶部均匀氛围柔光，自然过渡到页面底色
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp)
+                .height(220.dp)
                 .background(
-                    Brush.radialGradient(
+                    Brush.verticalGradient(
                         colors = listOf(
-                            ChargeTheme.colors.accent.copy(alpha = 0.10f),
+                            ChargeTheme.colors.accent.copy(alpha = 0.07f),
+                            ChargeTheme.colors.accent.copy(alpha = 0.025f),
                             Color.Transparent,
                         ),
-                        center = Offset(0.5f, 0.15f),
-                        radius = 900f,
                     ),
                 ),
         )

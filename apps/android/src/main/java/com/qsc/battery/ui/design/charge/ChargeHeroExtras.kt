@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -139,22 +141,29 @@ private fun BatteryInfoRow(
     val track = ChargeTheme.colors.stroke
     val boltAlpha = if (charging) 0.65f + 0.35f * currentEnergy else 1f
 
+    val cardShape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
+            .clip(cardShape)
+            .background(surface)
             .background(
-                Brush.horizontalGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        surfaceStrong.copy(alpha = 0.55f),
-                        surface.copy(alpha = 0.35f),
+                        accent.copy(alpha = if (charging) 0.11f else 0.055f),
+                        surfaceStrong.copy(alpha = 0.30f),
                         Color.Transparent,
                     ),
                 ),
             )
-            .padding(horizontal = 18.dp, vertical = 18.dp),
+            .border(
+                width = 1.dp,
+                color = if (charging) accent.copy(alpha = 0.24f) else track,
+                shape = cardShape,
+            )
+            .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(modifier = Modifier.width(glyphWidth).height(glyphHeight)) {
             glyph(accent, ink, track)
@@ -173,22 +182,25 @@ private fun BatteryInfoRow(
             Text(
                 text = statusLine,
                 style = ChargeTheme.typography.body,
-                color = muted,
+                color = ink.copy(alpha = 0.84f),
+                fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (charging) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 ChargingChip(accent, boltAlpha = boltAlpha)
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = ChargeTheme.typography.caption,
-                color = muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = ChargeTheme.typography.caption,
+                    color = muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
