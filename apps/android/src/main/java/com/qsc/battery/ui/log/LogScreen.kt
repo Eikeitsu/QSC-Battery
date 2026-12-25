@@ -350,8 +350,8 @@ private fun EventTimelineRow(event: ChargeEvent, shape: Shape) {
     val colors = ChargeTheme.colors
     val messages = LocalI18nMessages.current
     val meta = buildList {
-        event.level?.let { add("${it.trim()}%") }
-        event.temp?.let { add("${it.trim()}°C") }
+        event.level?.let { add("$it%") }
+        event.temp?.let { add("$it°C") }
     }.joinToString(" · ")
     Row(
         modifier = Modifier

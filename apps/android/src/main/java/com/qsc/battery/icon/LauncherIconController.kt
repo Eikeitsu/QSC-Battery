@@ -37,10 +37,12 @@ object LauncherIconController {
         pm.setComponentEnabledSetting(ComponentName(app, name), state, PackageManager.DONT_KILL_APP)
     }
 
-    private fun isEnabled(pm: PackageManager, app: Context, name: String): Boolean =
-        when (pm.getComponentEnabledSetting(ComponentName(app, name))) {
+    private fun isEnabled(pm: PackageManager, app: Context, name: String): Boolean {
+        val state = pm.getComponentEnabledSetting(ComponentName(app, name))
+        return when (state) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
             else -> name == DEFAULT_ALIAS
         }
+    }
 }

@@ -207,8 +207,8 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                     )
                     val meta = buildList {
                         add(shortWhen)
-                        event.level?.let { add("${it.trim()}%") }
-                        event.temp?.let { add("${it.trim()}°C") }
+                        event.level?.let { add("$it%") }
+                        event.temp?.let { add("$it°C") }
                     }.filter { it.isNotBlank() }.joinToString(" · ")
                     ListItem(
                         modifier = Modifier.chargeSectionItem(),

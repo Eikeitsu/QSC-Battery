@@ -74,14 +74,14 @@ internal fun DonateDialog(
 }
 
 private object DonateQr {
-    private const val FILE_NAME = "qsc_donate_qr.png"
+    private const val FILE_NAME = "qsc_donate_qr.jpg"
 
     fun saveToGallery(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, FILE_NAME)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/QSC-Battery")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
@@ -105,7 +105,7 @@ private object DonateQr {
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
+            type = "image/jpeg"
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

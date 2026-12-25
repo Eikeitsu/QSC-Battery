@@ -379,7 +379,7 @@ fun DebugScreen(
                 }
             },
             dismissText = t("android.common.cancel"),
-            onDismiss = {
+            onDismissAction = {
                 consentDialog = false
                 pendingReportKind = null
             },
