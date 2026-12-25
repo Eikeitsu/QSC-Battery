@@ -5,19 +5,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
+import com.qsc.battery.data.net.HttpFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 data class I18nMessages(
     val locale: String,
@@ -48,11 +46,7 @@ class LocaleRepository(
 ) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(12, TimeUnit.SECONDS)
-        .build()
+    private val http = HttpFetcher(connectTimeoutMs = 6_000, readTimeoutMs = 10_000)
     private val assetCache = ConcurrentHashMap<String, Map<String, String>>()
     private val fallbackMessages = loadAsset(DEFAULT_LOCALE)
     private val initialSelection = preferences.getString(PREFERENCE_LOCALE, null)
@@ -126,7 +120,7 @@ class LocaleRepository(
     }
 
     private suspend fun refreshRemote(locale: String): Boolean = withContext(Dispatchers.IO) {
-        // 总预算约 18s：单请求 callTimeout=12s，避免 Worker→Pages 串行拖死 UI 协程
+        // 总预算约 18s：单请求连接 6s / 读取 10s，避免 Worker→Pages 串行拖死 UI 协程
         val remote = withTimeoutOrNull(18_000L) {
             fetchWorkerPack(locale) ?: fetchStaticPack(locale)
         } ?: return@withContext false
@@ -166,22 +160,12 @@ class LocaleRepository(
 
     private fun getJson(url: String): JSONObject? = getText(url)?.let { runCatching { JSONObject(it) }.getOrNull() }
 
-    private fun getText(url: String): String? {
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .get()
-            .build()
-        return runCatching {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val body = response.body ?: return@use null
-                val length = body.contentLength()
-                if (length > MAX_PACK_BYTES) return@use null
-                body.string().takeIf { it.toByteArray().size.toLong() <= MAX_PACK_BYTES }
-            }
-        }.getOrNull()
-    }
+    private fun getText(url: String): String? = runCatching {
+        http.get(url, mapOf("Accept" to "application/json")) { response ->
+            if (!response.isSuccessful || response.contentLength > MAX_PACK_BYTES) return@get null
+            response.text().takeIf { it.toByteArray().size.toLong() <= MAX_PACK_BYTES }
+        }
+    }.getOrNull()
 
     private fun parsePack(raw: String): RemotePack? {
         val rootObject = runCatching { JSONObject(raw) }.getOrNull() ?: return null

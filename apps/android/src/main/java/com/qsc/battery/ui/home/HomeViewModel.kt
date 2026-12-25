@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qsc.battery.core.RootManagerApp
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.data.model.StatusBundle
 import com.qsc.battery.xposed.XpRuntime
 import kotlinx.coroutines.delay
@@ -21,6 +22,7 @@ data class HomeUiState(
     val rootEnv: String = "",
     val managerApp: RootManagerApp? = null,
     val xpLevel: XpRuntime.Level? = null,
+    val recentEvents: List<ChargeEvent> = emptyList(),
     val refreshing: Boolean = false,
     val pullRefreshing: Boolean = false,
     val bootstrapped: Boolean = false,
@@ -72,11 +74,19 @@ class HomeViewModel(
             } else {
                 _ui.value.configProfiles
             }
+            // 事件只在全量刷新时读取，定时轮询不额外跑 shell
+            val events = if ((full || firstLoad) && next.modulePresent) {
+                runCatching { container.logRepository.loadEvents(maxLines = 20).take(RECENT_EVENTS) }
+                    .getOrDefault(_ui.value.recentEvents)
+            } else {
+                _ui.value.recentEvents
+            }
             _ui.update {
                 it.copy(
                     status = next,
                     conf = conf,
                     configProfiles = profiles,
+                    recentEvents = events,
                     rootEnv = env,
                     managerApp = manager,
                     xpLevel = xpLevel,
@@ -146,5 +156,6 @@ class HomeViewModel(
 
     private companion object {
         const val PULL_MIN_VISIBLE_MS = 450L
+        const val RECENT_EVENTS = 3
     }
 }

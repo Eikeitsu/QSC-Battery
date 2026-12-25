@@ -2,8 +2,6 @@ package com.qsc.battery.ui.design.charge
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material3.Icon
@@ -24,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -130,32 +126,14 @@ private fun BatteryInfoRow(
     val accent = ChargeTheme.colors.accent
     val ink = ChargeTheme.colors.ink
     val muted = ChargeTheme.colors.muted
-    val surface = ChargeTheme.colors.surface
-    val surfaceStrong = ChargeTheme.colors.surfaceStrong
     val track = ChargeTheme.colors.stroke
     val boltAlpha = if (charging) 0.65f + 0.35f * currentEnergy else 1f
 
-    val cardShape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
+    // 外层由首页电量卡片提供容器，这里只负责内容排布
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(cardShape)
-            .background(surface)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        accent.copy(alpha = if (charging) 0.11f else 0.055f),
-                        surfaceStrong.copy(alpha = 0.30f),
-                        Color.Transparent,
-                    ),
-                ),
-            )
-            .border(
-                width = 1.dp,
-                color = if (charging) accent.copy(alpha = 0.24f) else track,
-                shape = cardShape,
-            )
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {

@@ -153,7 +153,7 @@ data class ThemeSettings(
     val keyColor: Int = 0xFF0B6E4F.toInt(),
     val paletteStyle: PaletteStyleName = PaletteStyleName.TonalSpot,
     val colorSpec: String = "SPEC_2021",
-    /** 动态取色：整套界面按 MD3 色调层级着色，Android 12+ 取自系统壁纸，更低版本取自种子色 */
+    /** 壁纸取色（Android 12+）：配色取自系统壁纸；关闭或系统不支持时由种子色生成 */
     val dynamicColor: Boolean = false,
     val alternativeIcon: Boolean = false,
     val dynamicBatteryIcon: Boolean = false,

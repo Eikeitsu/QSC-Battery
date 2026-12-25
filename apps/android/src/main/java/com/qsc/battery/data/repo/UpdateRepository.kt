@@ -9,6 +9,7 @@ import com.qsc.battery.core.RootBridge
 import com.qsc.battery.data.model.RemoteUpdateInfo
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
+import com.qsc.battery.data.net.HttpFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -16,20 +17,16 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.util.concurrent.TimeUnit
 
 class UpdateRepository(
     private val context: Context,
     private val root: RootBridge,
 ) {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
+    private val http = HttpFetcher(
+        connectTimeoutMs = 12_000,
+        readTimeoutMs = 120_000,
+        userAgent = "QSC-Battery-App",
+    )
     private val json = Json { ignoreUnknownKeys = true }
 
     private companion object {
@@ -172,38 +169,31 @@ class UpdateRepository(
         fileName: String,
         onProgress: ((Long, Long?) -> Unit)? = null,
     ): java.io.File = withContext(Dispatchers.IO) {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "QSC-Battery-App")
-            .get()
-            .build()
-        client.newCall(req).execute().use { resp ->
+        http.get(url) { resp ->
             if (!resp.isSuccessful) error("download failed: HTTP ${resp.code}")
-            val body = resp.body
-            val total = body.contentLength().takeIf { it >= 0L }
+            val total = resp.contentLength.takeIf { it >= 0L }
             val out = java.io.File(context.cacheDir, fileName)
+            val src = resp.body
             out.outputStream().use { sink ->
-                body.byteStream().use { src ->
-                    val buf = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var readTotal = 0L
-                    var lastEmit = -1L
-                    while (true) {
-                        val n = src.read(buf)
-                        if (n < 0) break
-                        sink.write(buf, 0, n)
-                        readTotal += n
-                        val pctStep = if (total != null && total > 0L) {
-                            (readTotal * 100 / total) != lastEmit
-                        } else {
-                            readTotal - lastEmit >= 64 * 1024
-                        }
-                        if (onProgress != null && (pctStep || lastEmit < 0L)) {
-                            lastEmit = if (total != null && total > 0L) readTotal * 100 / total else readTotal
-                            onProgress(readTotal, total)
-                        }
+                val buf = ByteArray(DEFAULT_BUFFER_SIZE)
+                var readTotal = 0L
+                var lastEmit = -1L
+                while (true) {
+                    val n = src.read(buf)
+                    if (n < 0) break
+                    sink.write(buf, 0, n)
+                    readTotal += n
+                    val pctStep = if (total != null && total > 0L) {
+                        (readTotal * 100 / total) != lastEmit
+                    } else {
+                        readTotal - lastEmit >= 64 * 1024
                     }
-                    onProgress?.invoke(readTotal, total)
+                    if (onProgress != null && (pctStep || lastEmit < 0L)) {
+                        lastEmit = if (total != null && total > 0L) readTotal * 100 / total else readTotal
+                        onProgress(readTotal, total)
+                    }
                 }
+                onProgress?.invoke(readTotal, total)
             }
             out
         }
@@ -228,7 +218,7 @@ class UpdateRepository(
     }
 
     /**
-     * APP OkHttp 拉清单 + 二进制，写入模块 data，供 qscd_fetch 走 QSCD_LOCAL_BIN
+     * APP 侧拉清单 + 二进制，写入模块 data，供 qscd_fetch 走 QSCD_LOCAL_BIN
      *（避开设备 curl 访问 GitHub raw / 慢 CDN）。
      */
     suspend fun prepareChannelDaemonInstall(
@@ -238,14 +228,9 @@ class UpdateRepository(
         onProgress: ((Long, Long?) -> Unit)? = null,
     ): ChannelDaemonPrep = withContext(Dispatchers.IO) {
         val reachable = metaUrl(manifestUrl, preferCdn)
-        val req = Request.Builder()
-            .url(reachable)
-            .header("User-Agent", "QSC-Battery-App")
-            .get()
-            .build()
-        val body = client.newCall(req).execute().use { resp ->
+        val body = http.get(reachable) { resp ->
             if (!resp.isSuccessful) error("daemon manifest HTTP ${resp.code}")
-            resp.body.string()
+            resp.text()
         }
         val rewritten = GithubCdn.rewriteManifestBody(body, preferCdn)
         val localManifest = "${ModulePaths.DATADIR}/update_manifest.json"
@@ -325,14 +310,9 @@ class UpdateRepository(
         preferCdn: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
         val reachable = metaUrl(url, preferCdn)
-        val req = Request.Builder()
-            .url(reachable)
-            .header("User-Agent", "QSC-Battery-App")
-            .get()
-            .build()
-        val body = client.newCall(req).execute().use { resp ->
+        val body = http.get(reachable) { resp ->
             if (!resp.isSuccessful) error("daemon manifest HTTP ${resp.code}")
-            resp.body.string()
+            resp.text()
         }
         val rewritten = GithubCdn.rewriteManifestBody(body, preferCdn)
         val dest = "${ModulePaths.DATADIR}/update_manifest.json"
@@ -432,28 +412,14 @@ class UpdateRepository(
 
     private fun channelUrl(url: String, preferCdn: Boolean): String = metaUrl(url, preferCdn)
 
-    private fun fetchUpdateJson(url: String, preferCdn: Boolean): RemoteUpdateInfo {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "QSC-Battery-App")
-            .get()
-            .build()
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) error("HTTP ${resp.code}")
-            return parseUpdateJson(resp.body.string(), preferCdn)
-        }
+    private fun fetchUpdateJson(url: String, preferCdn: Boolean): RemoteUpdateInfo = http.get(url) { resp ->
+        if (!resp.isSuccessful) error("HTTP ${resp.code}")
+        parseUpdateJson(resp.text(), preferCdn)
     }
 
-    private fun fetchDaemonJson(url: String, preferCdn: Boolean): RemoteUpdateInfo {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "QSC-Battery-App")
-            .get()
-            .build()
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) error("daemon HTTP ${resp.code}")
-            return parseUpdateJson(resp.body.string(), preferCdn).copy(manifestUrl = url)
-        }
+    private fun fetchDaemonJson(url: String, preferCdn: Boolean): RemoteUpdateInfo = http.get(url) { resp ->
+        if (!resp.isSuccessful) error("daemon HTTP ${resp.code}")
+        parseUpdateJson(resp.text(), preferCdn).copy(manifestUrl = url)
     }
 
     private fun parseUpdateJson(text: String, preferCdn: Boolean): RemoteUpdateInfo {

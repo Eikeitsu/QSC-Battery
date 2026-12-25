@@ -1,18 +1,14 @@
 package com.qsc.battery.ui.config
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -23,13 +19,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,12 +34,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -398,69 +389,46 @@ private fun RowScope.QuickToggleCard(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, pressedScale = 0.95f)
     val haptics = rememberChargeHaptics()
-    val tint = if (active) {
-        ChargeTheme.colors.accent.copy(alpha = 0.08f)
-    } else {
-        Color.Transparent
-    }
-    val border = if (active) {
-        ChargeTheme.colors.accent.copy(alpha = 0.28f)
-    } else {
-        ChargeTheme.colors.stroke
-    }
-    Column(
+    val colors = ChargeTheme.colors
+    val container by animateColorAsState(
+        targetValue = if (active) colors.accentContainer else colors.surface,
+        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
+        label = "quickBg",
+    )
+    val content = if (active) colors.onAccentContainer else colors.ink
+    Surface(
+        onClick = {
+            haptics.tick()
+            onClick()
+        },
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .pressScale(scale)
-            .clip(shape)
-            .background(ChargeTheme.colors.surface)
-            .background(tint)
-            .border(1.dp, border, shape)
-            .clickable(
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                onClick = {
-                    haptics.tick()
-                    onClick()
-                },
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .pressScale(scale),
+        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
+        color = container,
+        contentColor = content,
+        interactionSource = interaction,
     ) {
-        Text(
-            text = title,
-            style = ChargeTheme.typography.caption,
-            color = ChargeTheme.colors.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(5.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (active) {
-                            ChargeTheme.colors.accent
-                        } else {
-                            ChargeTheme.colors.muted.copy(alpha = 0.4f)
-                        },
-                    ),
+            Text(
+                text = title,
+                style = ChargeTheme.typography.caption,
+                color = if (active) content.copy(alpha = 0.8f) else colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = status,
-                style = ChargeTheme.typography.label,
-                color = if (active) ChargeTheme.colors.accent else ChargeTheme.colors.muted,
-                fontWeight = FontWeight.SemiBold,
+                style = ChargeTheme.typography.headline,
+                color = if (active) content else colors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

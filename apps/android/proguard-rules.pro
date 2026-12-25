@@ -8,13 +8,13 @@
 -keep class com.qsc.battery.xposed.** { *; }
 -keep class io.github.libxposed.service.XposedProvider { *; }
 
-# libsu
--keep class com.topjohnwu.superuser.** { *; }
+# libsu：仅 Shell.Initializer 子类会被反射实例化，其余交给 R8 按引用裁剪
+-keepclassmembers class * extends com.topjohnwu.superuser.Shell$Initializer {
+    public <init>();
+}
 -dontwarn com.topjohnwu.superuser.**
 
-# OkHttp / Kotlin serialization
--dontwarn okhttp3.**
--dontwarn okio.**
+# Kotlin serialization
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** {
@@ -23,6 +23,3 @@
 -keepclasseswithmembers class **$$serializer {
     *** INSTANCE;
 }
-
-# Compose / Material Kolor
--keep class com.materialkolor.** { *; }

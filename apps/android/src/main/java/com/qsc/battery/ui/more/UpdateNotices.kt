@@ -1,7 +1,6 @@
 package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,27 +26,26 @@ internal fun UpdateInlineNotice(
     onAction: (() -> Unit)? = null,
 ) {
     val bg = when (tone) {
-        UpdateNoticeTone.Info -> ChargeTheme.colors.accent.copy(alpha = 0.10f)
-        UpdateNoticeTone.Warn -> ChargeTheme.colors.danger.copy(alpha = 0.10f)
+        UpdateNoticeTone.Info -> ChargeTheme.colors.secondaryContainer
+        UpdateNoticeTone.Warn -> ChargeTheme.colors.dangerContainer
     }
-    val border = when (tone) {
-        UpdateNoticeTone.Info -> ChargeTheme.colors.accent.copy(alpha = 0.22f)
-        UpdateNoticeTone.Warn -> ChargeTheme.colors.danger.copy(alpha = 0.24f)
+    val fg = when (tone) {
+        UpdateNoticeTone.Info -> ChargeTheme.colors.onSecondaryContainer
+        UpdateNoticeTone.Warn -> ChargeTheme.colors.onDangerContainer
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusMd))
+            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
             .background(bg)
-            .border(1.dp, border, RoundedCornerShape(ChargeTheme.dimens.radiusMd))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = text,
             style = ChargeTheme.typography.caption,
-            color = ChargeTheme.colors.ink,
+            color = fg,
             modifier = Modifier.weight(1f),
         )
         if (!action.isNullOrBlank() && onAction != null) {

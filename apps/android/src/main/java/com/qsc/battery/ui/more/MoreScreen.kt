@@ -1,9 +1,7 @@
 package com.qsc.battery.ui.more
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -76,13 +74,6 @@ fun MoreScreen(
 
     ChargeLargeTopBarPage(
         title = t("android.more.title"),
-        subtitle = buildString {
-            append("v${BuildConfig.VERSION_NAME}")
-            if (ui.rootEnv.isNotBlank()) {
-                append(" · ")
-                append(ui.rootEnv)
-            }
-        },
         actions = {
             ChargeIconButton(
                 icon = Icons.Outlined.Build,
@@ -102,54 +93,31 @@ fun MoreScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
-            val chips = buildList {
-                add(Triple(if (ui.rootOk) "Root ✓" else "Root ✗", ui.rootOk, false))
-                add(
-                    Triple(
-                        if (ui.modulePresent) {
-                            t("android.more.status.module_chip_ok")
-                        } else {
-                            t("android.more.status.module_chip_missing")
-                        },
-                        ui.modulePresent,
-                        false,
-                    ),
-                )
-                add(
-                    when (xpStatus?.level) {
-                        XpRuntime.Level.Active ->
-                            Triple(t("android.more.status.xp_active"), true, false)
-
-                        XpRuntime.Level.Enabled ->
-                            Triple(t("android.more.status.xp_enabled"), true, false)
-
-                        XpRuntime.Level.Framework ->
-                            Triple(t("android.more.status.xp_disabled"), false, true)
-
-                        XpRuntime.Level.ManagerOnly ->
-                            Triple(t("android.more.status.xp_manager_only"), false, true)
-
-                        else -> Triple(t("android.more.status.xp_missing"), false, false)
+            val (xpValue, xpTone) = when (xpStatus?.level) {
+                XpRuntime.Level.Active -> t("android.more.status.xp_active") to ChargeChipTone.Ok
+                XpRuntime.Level.Enabled -> t("android.more.status.xp_enabled") to ChargeChipTone.Update
+                XpRuntime.Level.Framework -> t("android.more.status.xp_disabled") to ChargeChipTone.Caution
+                XpRuntime.Level.ManagerOnly -> t("android.more.status.xp_manager_only") to ChargeChipTone.Caution
+                else -> t("android.more.status.xp_missing") to ChargeChipTone.Neutral
+            }
+            MoreInfoCard(
+                rootCell = MoreInfoCell(
+                    label = t("android.more.info.root"),
+                    value = if (ui.rootOk) ui.rootEnv.ifBlank { "Root ✓" } else "Root ✗",
+                    tone = if (ui.rootOk) ChargeChipTone.Ok else ChargeChipTone.Warn,
+                ),
+                moduleCell = MoreInfoCell(
+                    label = t("android.more.info.module"),
+                    value = when {
+                        !ui.modulePresent -> t("android.more.status.module_chip_missing")
+                        ui.moduleVersion.isNotBlank() -> ui.moduleVersion
+                        else -> t("android.more.status.module_chip_ok")
                     },
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                chips.forEach { (chip, ok, warn) ->
-                    val chipTone = when {
-                        ok -> ChargeChipTone.Ok
-                        warn -> ChargeChipTone.Caution
-                        else -> ChargeChipTone.Warn
-                    }
-                    ChargeStatusChip(
-                        text = chip,
-                        tone = chipTone,
-                        showDot = ok,
-                    )
-                }
-            }
+                    tone = if (ui.modulePresent) ChargeChipTone.Ok else ChargeChipTone.Warn,
+                ),
+                xpCell = MoreInfoCell(label = t("android.more.info.xp"), value = xpValue, tone = xpTone),
+                onOpenXp = onOpenXp,
+            )
 
             // 1. 常用工具箱（瘦身后集中高频入口）
             ChargeSection(title = t("android.more.toolbox")) {
@@ -159,28 +127,28 @@ fun MoreScreen(
                     leadingIcon = Icons.Outlined.Palette,
                     onClick = onOpenAppearance,
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.updates"),
                     summary = t("android.more.updates_summary"),
                     leadingIcon = Icons.Outlined.Update,
                     onClick = onOpenUpdates,
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.profiles"),
                     summary = t("android.more.profiles_summary"),
                     leadingIcon = Icons.Outlined.FolderCopy,
                     onClick = onOpenProfiles,
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = "LSPosed / XP",
                     summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
                     leadingIcon = Icons.Outlined.Extension,
                     onClick = onOpenXp,
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.entry_title"),
                     leadingIcon = Icons.Outlined.BugReport,
@@ -215,7 +183,7 @@ fun MoreScreen(
                     },
                     onClick = { languageDialog = true },
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.permissions.redetect"),
                     summary = permHint.ifBlank { t("android.more.permissions.summary") },
@@ -226,7 +194,7 @@ fun MoreScreen(
                         }
                     },
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.permissions.tiles"),
                     summary = t("android.more.permissions.tiles_summary"),

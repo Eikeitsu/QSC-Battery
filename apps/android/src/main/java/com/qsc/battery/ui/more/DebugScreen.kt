@@ -133,7 +133,7 @@ fun DebugScreen(
                         }
                     },
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.su_paths"),
                     summary = ui.suPaths.ifBlank { "none" },
@@ -141,7 +141,7 @@ fun DebugScreen(
                     monoSummary = true,
                 )
                 if (ui.rootDiagRaw.isNotBlank()) {
-                    ChargeDivider(insetStart = 66.dp)
+                    ChargeDivider(insetStart = 72.dp)
                     ChargeListRow(
                         title = t("android.more.debug_page.root_diag_raw"),
                         summary = ui.rootDiagRaw,
@@ -149,7 +149,7 @@ fun DebugScreen(
                         monoSummary = true,
                     )
                 }
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.copy_env"),
                     summary = t("android.more.debug_page.copy_env_summary"),
@@ -181,7 +181,7 @@ fun DebugScreen(
                     leadingIcon = Icons.Outlined.Extension,
                     onClick = onOpenXp,
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.preferred_node"),
                     summary = ui.preferredPath.ifBlank { t("android.more.device_db.adapt_missing") },
@@ -199,7 +199,7 @@ fun DebugScreen(
                     leadingIcon = Icons.Outlined.BugReport,
                     onCheckedChange = { vm.setDebugOn(it) },
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t(
                         if (ui.exporting) {
@@ -216,7 +216,7 @@ fun DebugScreen(
                         }
                     },
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.open_logs"),
                     summary = t("android.more.debug_page.open_logs_summary"),
@@ -242,7 +242,7 @@ fun DebugScreen(
                     },
                 )
                 ui.recommended?.let { rec ->
-                    ChargeDivider(insetStart = 66.dp)
+                    ChargeDivider(insetStart = 72.dp)
                     ChargeListRow(
                         title = t("android.more.device_db.apply_recommendation"),
                         summary = t(
@@ -257,7 +257,7 @@ fun DebugScreen(
                         onClick = { recommendConfirmDialog = true },
                     )
                 }
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t(
                         if (ui.adaptBusy) {
@@ -277,7 +277,7 @@ fun DebugScreen(
                         adaptConfirmDialog = true
                     },
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t(
                         if (ui.reportBusy) {
@@ -300,7 +300,7 @@ fun DebugScreen(
                         }
                     },
                 )
-                ChargeDivider(insetStart = 66.dp)
+                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.device_db.bug_report"),
                     summary = t("android.more.device_db.bug_report_summary"),

@@ -38,8 +38,8 @@ fun ChargeEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ChargeTheme.colors.surface,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        containerColor = ChargeTheme.colors.surfaceHigh,
+        shape = RoundedCornerShape(topStart = ChargeTheme.dimens.radiusXl, topEnd = ChargeTheme.dimens.radiusXl),
     ) {
         Column(
             modifier = Modifier

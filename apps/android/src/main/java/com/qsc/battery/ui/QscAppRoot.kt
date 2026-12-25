@@ -173,6 +173,14 @@ private fun QscMainNav(container: AppContainer) {
                     onOpenUpdates = { nav.navigate("updates") },
                     onOpenXp = { nav.navigate("xp") },
                     onOpenDebug = { nav.navigate("debug") },
+                    onOpenEvents = {
+                        container.requestLogTab("events")
+                        nav.navigate(QscTab.Log.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = false
+                        }
+                    },
                 )
             }
             composable(QscTab.Config.route) {

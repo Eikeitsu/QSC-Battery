@@ -1,7 +1,6 @@
 package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -156,9 +155,8 @@ fun UpdatesScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(ChargeTheme.dimens.radiusMd))
+                        .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
                         .background(ChargeTheme.colors.surface)
-                        .border(1.dp, ChargeTheme.colors.stroke, RoundedCornerShape(ChargeTheme.dimens.radiusMd))
                         .padding(horizontal = 16.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,

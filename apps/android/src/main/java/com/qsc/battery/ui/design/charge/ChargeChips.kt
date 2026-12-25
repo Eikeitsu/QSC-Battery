@@ -3,8 +3,6 @@ package com.qsc.battery.ui.design.charge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -13,6 +11,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,11 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 enum class ChargeChipTone { Neutral, Ok, Update, Caution, Warn }
 
+/** 状态标签：8dp 圆角色调填充，仅展示不可交互。 */
 @Composable
 fun ChargeStatusChip(
     text: String,
@@ -32,39 +42,30 @@ fun ChargeStatusChip(
     modifier: Modifier = Modifier,
     showDot: Boolean = false,
 ) {
+    val colors = ChargeTheme.colors
     val targetBg = when (tone) {
-        ChargeChipTone.Neutral -> ChargeTheme.colors.surfaceStrong
-        ChargeChipTone.Ok -> ChargeTheme.colors.success.copy(alpha = 0.12f)
-        ChargeChipTone.Update -> ChargeTheme.colors.accent.copy(alpha = 0.12f)
-        ChargeChipTone.Caution -> ChargeTheme.colors.warn.copy(alpha = 0.14f)
-        ChargeChipTone.Warn -> ChargeTheme.colors.danger.copy(alpha = 0.12f)
+        ChargeChipTone.Neutral -> colors.surfaceStrong
+        ChargeChipTone.Ok -> colors.success.copy(alpha = 0.16f)
+        ChargeChipTone.Update -> colors.accentContainer
+        ChargeChipTone.Caution -> colors.warn.copy(alpha = 0.18f)
+        ChargeChipTone.Warn -> colors.dangerContainer
     }
     val targetFg = when (tone) {
-        ChargeChipTone.Neutral -> ChargeTheme.colors.muted
-        ChargeChipTone.Ok -> ChargeTheme.colors.success
-        ChargeChipTone.Update -> ChargeTheme.colors.accent
-        ChargeChipTone.Caution -> ChargeTheme.colors.warn
-        ChargeChipTone.Warn -> ChargeTheme.colors.danger
+        ChargeChipTone.Neutral -> colors.muted
+        ChargeChipTone.Ok -> colors.success
+        ChargeChipTone.Update -> colors.onAccentContainer
+        ChargeChipTone.Caution -> colors.warn
+        ChargeChipTone.Warn -> colors.onDangerContainer
     }
     val bg by animateColorAsState(targetBg, tween(240), label = "chipBg")
     val fg by animateColorAsState(targetFg, tween(240), label = "chipFg")
-    val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = modifier
-            .clip(shape)
+            .clip(RoundedCornerShape(8.dp))
             .background(bg)
-            .border(
-                width = 1.dp,
-                color = if (tone == ChargeChipTone.Neutral) {
-                    ChargeTheme.colors.stroke
-                } else {
-                    fg.copy(alpha = 0.22f)
-                },
-                shape = shape,
-            )
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (showDot) {
             Box(
@@ -76,44 +77,64 @@ fun ChargeStatusChip(
         }
         Text(
             text = text,
-            style = ChargeTheme.typography.caption,
+            style = ChargeTheme.typography.label,
             color = fg,
-            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 enum class BannerTone { Info, Warn, Caution, Ok }
 
+/** 提示横幅：色调容器 + 语义图标。 */
 @Composable
 fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
+    val colors = ChargeTheme.colors
     val targetBg = when (tone) {
-        BannerTone.Info -> ChargeTheme.colors.accent.copy(alpha = 0.09f)
-        BannerTone.Warn -> ChargeTheme.colors.danger.copy(alpha = 0.10f)
-        BannerTone.Caution -> ChargeTheme.colors.warn.copy(alpha = 0.12f)
-        BannerTone.Ok -> ChargeTheme.colors.success.copy(alpha = 0.11f)
+        BannerTone.Info -> colors.secondaryContainer
+        BannerTone.Warn -> colors.dangerContainer
+        BannerTone.Caution -> colors.warn.copy(alpha = 0.16f)
+        BannerTone.Ok -> colors.success.copy(alpha = 0.16f)
     }
-    val targetBorder = when (tone) {
-        BannerTone.Info -> ChargeTheme.colors.accent.copy(alpha = 0.22f)
-        BannerTone.Warn -> ChargeTheme.colors.danger.copy(alpha = 0.26f)
-        BannerTone.Caution -> ChargeTheme.colors.warn.copy(alpha = 0.28f)
-        BannerTone.Ok -> ChargeTheme.colors.success.copy(alpha = 0.26f)
+    val targetFg = when (tone) {
+        BannerTone.Info -> colors.onSecondaryContainer
+        BannerTone.Warn -> colors.onDangerContainer
+        BannerTone.Caution -> colors.ink
+        BannerTone.Ok -> colors.ink
+    }
+    val iconTint = when (tone) {
+        BannerTone.Info -> colors.onSecondaryContainer
+        BannerTone.Warn -> colors.onDangerContainer
+        BannerTone.Caution -> colors.warn
+        BannerTone.Ok -> colors.success
+    }
+    val icon = when (tone) {
+        BannerTone.Info -> Icons.Outlined.Info
+        BannerTone.Warn -> Icons.Outlined.ErrorOutline
+        BannerTone.Caution -> Icons.Outlined.WarningAmber
+        BannerTone.Ok -> Icons.Outlined.CheckCircle
     }
     val bg by animateColorAsState(targetBg, tween(260), label = "bannerBg")
-    val border by animateColorAsState(targetBorder, tween(260), label = "bannerBorder")
-    val shape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, border, shape)
-            .padding(15.dp),
+    val fg by animateColorAsState(targetFg, tween(260), label = "bannerFg")
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
+        color = bg,
+        contentColor = fg,
     ) {
-        Text(text = text, style = ChargeTheme.typography.body, color = ChargeTheme.colors.ink)
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+            Text(text = text, style = ChargeTheme.typography.body, color = fg)
+        }
     }
 }
 
+/** 单选分段按钮：MD3 SegmentedButton。 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeSegmented(
     options: List<String>,
@@ -122,53 +143,35 @@ fun ChargeSegmented(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberChargeHaptics()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(ChargeTheme.colors.surfaceStrong.copy(alpha = 0.72f))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
-            val bg by animateColorAsState(
-                targetValue = if (selected) ChargeTheme.colors.surface else Color.Transparent,
-                animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasized),
-                label = "segBg",
-            )
-            val fg by animateColorAsState(
-                targetValue = if (selected) ChargeTheme.colors.accent else ChargeTheme.colors.muted,
-                animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
-                label = "segFg",
-            )
-            val segShape = RoundedCornerShape(9.dp)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(segShape)
-                    .background(bg)
-                    .then(
-                        if (selected) {
-                            Modifier.border(1.dp, ChargeTheme.colors.stroke, segShape)
-                        } else {
-                            Modifier
-                        },
+            SegmentedButton(
+                selected = selected,
+                onClick = {
+                    if (!selected) haptics.tick()
+                    onSelect(index)
+                },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = ChargeTheme.colors.secondaryContainer,
+                    activeContentColor = ChargeTheme.colors.onSecondaryContainer,
+                    inactiveContainerColor = Color.Transparent,
+                    inactiveContentColor = ChargeTheme.colors.ink,
+                    activeBorderColor = ChargeTheme.colors.outline,
+                    inactiveBorderColor = ChargeTheme.colors.outline,
+                ),
+                // 选项多为 3~4 个短词，省掉勾选图标把宽度留给文字
+                icon = {},
+                label = {
+                    Text(
+                        text = label,
+                        style = ChargeTheme.typography.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    .clickable {
-                        if (!selected) haptics.tick()
-                        onSelect(index)
-                    }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = ChargeTheme.typography.label,
-                    color = fg,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                )
-            }
+                },
+            )
         }
     }
 }

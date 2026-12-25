@@ -15,7 +15,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -468,18 +467,12 @@ private fun StatusBlock(
         caution -> ChargeTheme.colors.warn
         else -> ChargeTheme.colors.danger
     }
-    val borderColor by animateColorAsState(
-        targetValue = toneColor.copy(alpha = 0.32f),
-        animationSpec = tween(260),
-        label = "statusBorder",
-    )
     val shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(ChargeTheme.colors.surface)
-            .border(1.dp, borderColor, shape)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top,

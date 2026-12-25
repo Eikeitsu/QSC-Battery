@@ -174,9 +174,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.libsu.core)
-    implementation(libs.libsu.io)
     implementation(libs.material.kolor)
-    implementation(libs.okhttp)
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)
 }

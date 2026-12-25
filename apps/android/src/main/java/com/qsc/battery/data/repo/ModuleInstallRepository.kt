@@ -8,16 +8,14 @@ import com.qsc.battery.BuildConfig
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.core.RootBridge
 import com.qsc.battery.data.i18n.I18nMessages
+import com.qsc.battery.data.net.HttpFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 class ModuleInstallRepository(
     private val context: Context,
@@ -26,10 +24,7 @@ class ModuleInstallRepository(
     private val messages: () -> I18nMessages = { I18nMessages.Empty },
 ) {
     private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages().t(key, replacements)
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .build()
+    private val http = HttpFetcher(connectTimeoutMs = 15_000, readTimeoutMs = 120_000)
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun isHotUpdateBusy(): Boolean = root.exists(ModulePaths.HOT_UPDATE_LOCK)
@@ -150,24 +145,16 @@ class ModuleInstallRepository(
         Result.success("installer-opened")
     }
 
-    private fun resolveApkUrl(): String? {
-        val req = Request.Builder().url(BuildConfig.APP_UPDATE_URL).get().build()
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            val text = resp.body.string()
-            val obj = json.parseToJsonElement(text) as? JsonObject ?: return null
-            return obj["apkUrl"]?.jsonPrimitive?.contentOrNull
-        }
+    private fun resolveApkUrl(): String? = http.get(BuildConfig.APP_UPDATE_URL) { resp ->
+        if (!resp.isSuccessful) return@get null
+        val obj = json.parseToJsonElement(resp.text()) as? JsonObject ?: return@get null
+        obj["apkUrl"]?.jsonPrimitive?.contentOrNull
     }
 
-    private fun downloadApk(url: String): File {
-        val req = Request.Builder().url(url).get().build()
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) error("download failed: HTTP ${resp.code}")
-            val body = resp.body
-            val out = File(context.cacheDir, "QSC-Battery-online.apk")
-            out.outputStream().use { body.byteStream().copyTo(it) }
-            return out
-        }
+    private fun downloadApk(url: String): File = http.get(url) { resp ->
+        if (!resp.isSuccessful) error("download failed: HTTP ${resp.code}")
+        val out = File(context.cacheDir, "QSC-Battery-online.apk")
+        out.outputStream().use { resp.body.copyTo(it) }
+        out
     }
 }

@@ -41,9 +41,9 @@ Kotlin + Jetpack Compose。配置 / 状态 / 更新 / 主题；**不挂后台保
 | 导航 / 架构   | Navigation Compose · Activity Compose · Lifecycle / ViewModel Compose |
 | 异步 / 序列化 | Kotlin Coroutines · kotlinx.serialization JSON                        |
 | 本地存储      | DataStore Preferences                                                 |
-| Root          | libsu（`core` + `io`）                                                |
-| 网络          | OkHttp（模块 / APP / 守护更新检查）                                   |
-| 主题          | MaterialKolor（动态取色）                                             |
+| Root          | libsu（`core`）                                                       |
+| 网络          | 系统 HttpURLConnection（模块 / APP / 守护更新检查）                   |
+| 主题          | MaterialKolor（壁纸 / 种子色取色）                                    |
 | Xposed        | libxposed API（compileOnly）+ libxposed Service                       |
 | 构建          | AGP 9 · Gradle · Compose / Serialization 插件                         |
 | 质量          | Spotless + ktlint · R8 / ProGuard（release minify）                   |

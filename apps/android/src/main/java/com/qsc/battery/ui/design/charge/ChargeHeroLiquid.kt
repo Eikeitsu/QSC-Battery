@@ -6,8 +6,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,7 +22,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -67,35 +63,17 @@ internal fun ChargeHeroBattery(
     val progress = ChargeTheme.colors.accent
     val ink = ChargeTheme.colors.ink
     val muted = ChargeTheme.colors.muted
-    val surface = ChargeTheme.colors.surface
-    val surfaceStrong = ChargeTheme.colors.surfaceStrong
     val motion = rememberLiquidMotion(charging, currentEnergy, animated)
     val gravity = rememberGravityDown()
     val idleBubbles = remember { randomBubbleActors(charging = false) }
     val chargeBubbles = remember { randomBubbleActors(charging = true) }
     val feedBubbles = remember { randomChargeFeedActors() }
 
-    val cardShape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
+    // 外层由首页电量卡片提供容器，这里只负责内容排布
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(cardShape)
-            .background(surface)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        progress.copy(alpha = if (charging) 0.11f else 0.055f),
-                        surfaceStrong.copy(alpha = 0.30f),
-                        Color.Transparent,
-                    ),
-                ),
-            )
-            .border(
-                width = 1.dp,
-                color = if (charging) progress.copy(alpha = 0.24f) else ChargeTheme.colors.stroke,
-                shape = cardShape,
-            )
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {

@@ -7,21 +7,16 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,15 +25,25 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.Power
+import androidx.compose.material.icons.outlined.PowerOff
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -52,9 +57,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,9 +80,7 @@ fun ChargeTopBar(
     subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    // 顶栏节奏：状态栏 → 标题区 → 与正文的明确空隙。
-    // 空隙与页面同色，不是分割线；用来建立层级，避免标题贴内容。
-    // 透明顶栏：让 ChargeScaffold 左上角氛围渐变连贯穿过标题区，避免白条切断
+    // 顶栏节奏：状态栏 → 标题区 → 与正文的明确空隙（与页面同色，不是分割线）
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -90,23 +94,13 @@ fun ChargeTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                val backInteraction = remember { MutableInteractionSource() }
-                val backScale = rememberPressScale(backInteraction, pressedScale = 0.86f)
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = t("android.common.back"),
-                    tint = ChargeTheme.colors.ink,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .pressScale(backScale)
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = backInteraction,
-                            indication = LocalIndication.current,
-                            onClick = onBack,
-                        )
-                        .padding(8.dp),
-                )
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = t("android.common.back"),
+                        tint = ChargeTheme.colors.ink,
+                    )
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -163,12 +157,10 @@ fun ChargeTextField(
         ),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = ChargeTheme.colors.accent,
-            unfocusedBorderColor = ChargeTheme.colors.stroke,
+            unfocusedBorderColor = ChargeTheme.colors.outline,
             cursorColor = ChargeTheme.colors.accent,
             focusedTextColor = ChargeTheme.colors.ink,
             unfocusedTextColor = ChargeTheme.colors.ink,
-            focusedContainerColor = ChargeTheme.colors.surface,
-            unfocusedContainerColor = ChargeTheme.colors.surface,
             focusedLabelColor = ChargeTheme.colors.accent,
             unfocusedLabelColor = ChargeTheme.colors.muted,
         ),
@@ -216,48 +208,51 @@ fun ChargeChipGroup(
     }
 }
 
+/** MD3 FilterChip：选中态 secondaryContainer + 勾选图标。 */
 @Composable
 private fun ChargeChipPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(999.dp)
     val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, pressedScale = 0.93f)
+    val scale = rememberPressScale(interaction, pressedScale = 0.94f)
     val haptics = rememberChargeHaptics()
-    val bg by animateColorAsState(
-        targetValue = if (selected) ChargeTheme.colors.accent else ChargeTheme.colors.surfaceStrong.copy(alpha = 0.72f),
-        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
-        label = "chipBg",
+    val colors = ChargeTheme.colors
+    FilterChip(
+        selected = selected,
+        onClick = {
+            if (!selected) haptics.tick()
+            onClick()
+        },
+        label = { Text(text = label, style = ChargeTheme.typography.label) },
+        modifier = Modifier.pressScale(scale),
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                )
+            }
+        } else {
+            null
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.Transparent,
+            labelColor = colors.ink,
+            selectedContainerColor = colors.secondaryContainer,
+            selectedLabelColor = colors.onSecondaryContainer,
+            selectedLeadingIconColor = colors.onSecondaryContainer,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = colors.outline,
+            selectedBorderColor = Color.Transparent,
+        ),
+        interactionSource = interaction,
     )
-    val fg by animateColorAsState(
-        targetValue = if (selected) ChargeTheme.colors.onAccent else ChargeTheme.colors.ink,
-        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
-        label = "chipFg",
-    )
-    Box(
-        modifier = Modifier
-            .pressScale(scale)
-            .clip(shape)
-            .background(bg)
-            .clickable(
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                onClick = {
-                    if (!selected) haptics.tick()
-                    onClick()
-                },
-            )
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text = label,
-            style = ChargeTheme.typography.label,
-            color = fg,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-        )
-    }
 }
 
 @Composable
@@ -314,29 +309,28 @@ fun ChargeSearchBar(
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
+    // MD3 搜索栏外观：surfaceContainerHigh 全圆角 56dp，聚焦时加深底色
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(999.dp)
-    val border by animateColorAsState(
-        targetValue = if (focused) ChargeTheme.colors.accent else ChargeTheme.colors.stroke,
+    val bg by animateColorAsState(
+        targetValue = if (focused) ChargeTheme.colors.surfaceStrong else ChargeTheme.colors.surfaceHigh,
         animationSpec = tween(200),
-        label = "searchBorder",
+        label = "searchBg",
     )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(46.dp)
-            .clip(shape)
-            .background(ChargeTheme.colors.surface)
-            .border(width = if (focused) 1.5.dp else 1.dp, color = border, shape = shape)
-            .padding(start = 14.dp, end = 8.dp),
+            .height(56.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(bg)
+            .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
             imageVector = Icons.Outlined.Search,
             contentDescription = null,
-            tint = if (focused) ChargeTheme.colors.accent else ChargeTheme.colors.muted,
-            modifier = Modifier.size(19.dp),
+            tint = ChargeTheme.colors.ink,
+            modifier = Modifier.size(24.dp),
         )
         Box(
             modifier = Modifier.weight(1f),
@@ -361,16 +355,13 @@ fun ChargeSearchBar(
             )
         }
         if (query.isNotEmpty()) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = t("android.common.clear"),
-                tint = ChargeTheme.colors.muted,
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .clickable { onQueryChange("") }
-                    .padding(6.dp),
-            )
+            IconButton(onClick = { onQueryChange("") }) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = t("android.common.clear"),
+                    tint = ChargeTheme.colors.muted,
+                )
+            }
         }
     }
 }
@@ -404,12 +395,23 @@ fun ChargeSkeletonBox(
 
 @Composable
 fun ChargeMetricSkeleton() {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        repeat(3) {
-            ChargeSkeletonBox(modifier = Modifier.weight(1f), height = 76.dp)
+        repeat(2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                repeat(2) {
+                    ChargeSkeletonBox(
+                        modifier = Modifier.weight(1f),
+                        height = 96.dp,
+                        cornerRadius = ChargeTheme.dimens.radiusLg,
+                    )
+                }
+            }
         }
     }
 }
@@ -419,12 +421,12 @@ fun ChargeMetricSkeleton() {
 fun ChargeHomeSkeleton() {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ChargeSkeletonBox(height = 208.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
-        ChargeSkeletonBox(height = 68.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
+        ChargeSkeletonBox(height = 320.dp, cornerRadius = ChargeTheme.dimens.radiusXl)
+        ChargeSkeletonBox(height = 80.dp, cornerRadius = ChargeTheme.dimens.radiusXl)
         ChargeMetricSkeleton()
-        ChargeSkeletonBox(height = 116.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
+        ChargeSkeletonBox(height = 136.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
     }
 }
 
@@ -438,29 +440,6 @@ fun ChargeConfigSkeleton() {
         ChargeSkeletonBox(height = 54.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
         ChargeSkeletonBox(height = 220.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
         ChargeSkeletonBox(height = 160.dp, cornerRadius = ChargeTheme.dimens.radiusLg)
-    }
-}
-
-@Composable
-fun ChargeScreen(
-    topBar: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(modifier = modifier.fillMaxSize()) {
-        topBar()
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = true)
-                .fillMaxWidth()
-                .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-                .padding(
-                    top = ChargeTheme.dimens.pageContentTop,
-                    bottom = ChargeTheme.dimens.bottomBarContentGap,
-                ),
-            verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
-            content = content,
-        )
     }
 }
 
@@ -593,6 +572,16 @@ fun chargeEventTypeLabel(
     "WARNING" -> messages.t("android.charge.event.warning")
     "CUSTOM" -> messages.t("android.charge.event.custom")
     else -> type
+}
+
+fun chargeEventIcon(type: String): ImageVector = when (type.uppercase()) {
+    "PLUG" -> Icons.Outlined.Power
+    "UNPLUG" -> Icons.Outlined.PowerOff
+    "CHARGE_START" -> Icons.Outlined.BatteryChargingFull
+    "CHARGE_STOP" -> Icons.Outlined.PauseCircle
+    "THERMAL" -> Icons.Outlined.Thermostat
+    "WARNING", "HEALTH" -> Icons.Outlined.WarningAmber
+    else -> Icons.Outlined.Bolt
 }
 
 /**

@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,12 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,9 +27,13 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,12 +45,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 
+/** 分组：组标题（primary 色 labelLarge）+ surfaceContainer 填充卡片。 */
 @Composable
 fun ChargeSection(
     title: String? = null,
@@ -80,7 +80,7 @@ fun ChargeSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -88,23 +88,15 @@ fun ChargeSection(
                     text = title,
                     style = ChargeTheme.typography.label,
                     color = ChargeTheme.colors.accent,
-                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
                 if (!badgeText.isNullOrBlank()) {
                     ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Update)
                 }
                 if (onResetSection != null) {
-                    Text(
-                        text = t("android.common.reset"),
-                        style = ChargeTheme.typography.caption,
-                        color = ChargeTheme.colors.accent,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable(onClick = onResetSection)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
+                    TextButton(onClick = onResetSection) {
+                        Text(text = t("android.common.reset"), style = ChargeTheme.typography.label)
+                    }
                 }
             }
         }
@@ -112,7 +104,7 @@ fun ChargeSection(
     }
 }
 
-/** 可折叠分组：收起时仍是完整的白底卡片头，避免裸文字悬浮在背景上。 */
+/** 可折叠分组：收起时保留完整卡片头。 */
 @Composable
 private fun ChargeCollapsibleSection(
     title: String,
@@ -131,83 +123,74 @@ private fun ChargeCollapsibleSection(
         label = "secChevron",
     )
     val haptics = rememberChargeHaptics()
-    val shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(ChargeTheme.colors.surface)
-            .border(1.dp, ChargeTheme.colors.stroke, shape),
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
+        color = ChargeTheme.colors.surface,
+        contentColor = ChargeTheme.colors.ink,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    haptics.tick()
-                    expandedState = !expandedState
-                }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = title,
-                style = ChargeTheme.typography.body,
-                color = ChargeTheme.colors.ink,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            if (!badgeText.isNullOrBlank()) {
-                ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Update)
-            }
-            if (expanded && onResetSection != null) {
-                Text(
-                    text = t("android.common.reset"),
-                    style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.accent,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(ChargeTheme.colors.accent.copy(alpha = 0.10f))
-                        .clickable(onClick = onResetSection)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
-            Box(
+        Column {
+            Row(
                 modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .background(ChargeTheme.colors.surfaceStrong.copy(alpha = 0.8f)),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .clickable {
+                        haptics.tick()
+                        expandedState = !expandedState
+                    }
+                    .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.ExpandMore,
-                    contentDescription = null,
-                    tint = ChargeTheme.colors.muted,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .graphicsLayer { rotationZ = chevronDeg },
+                Text(
+                    text = title,
+                    style = ChargeTheme.typography.headline,
+                    color = ChargeTheme.colors.ink,
+                    modifier = Modifier.weight(1f),
                 )
+                if (!badgeText.isNullOrBlank()) {
+                    ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Update)
+                }
+                if (expanded && onResetSection != null) {
+                    TextButton(onClick = onResetSection) {
+                        Text(text = t("android.common.reset"), style = ChargeTheme.typography.label)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(ChargeTheme.colors.surfaceHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = ChargeTheme.colors.muted,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = chevronDeg },
+                    )
+                }
             }
-        }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(
-                animationSpec = ChargeMotion.expressiveSpatial(),
-            ) + fadeIn(animationSpec = ChargeMotion.effects()),
-            exit = shrinkVertically(
-                animationSpec = tween(ChargeMotion.DURATION_SHORT + 50, easing = ChargeMotion.emphasizedAccelerate),
-            ) + fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT)),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(color = ChargeTheme.colors.stroke)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    content = content,
-                )
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(
+                    animationSpec = ChargeMotion.expressiveSpatial(),
+                ) + fadeIn(animationSpec = ChargeMotion.effects()),
+                exit = shrinkVertically(
+                    animationSpec = tween(ChargeMotion.DURATION_SHORT + 50, easing = ChargeMotion.emphasizedAccelerate),
+                ) + fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT)),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = ChargeTheme.colors.stroke)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        content = content,
+                    )
+                }
             }
         }
     }
@@ -215,16 +198,14 @@ private fun ChargeCollapsibleSection(
 
 @Composable
 private fun ChargeSectionSurface(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(ChargeTheme.colors.surface)
-            .border(1.dp, ChargeTheme.colors.stroke, shape)
-            .padding(vertical = 4.dp),
-        content = content,
-    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
+        color = ChargeTheme.colors.surface,
+        contentColor = ChargeTheme.colors.ink,
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp), content = content)
+    }
 }
 
 @Composable
@@ -251,47 +232,51 @@ internal fun ChargeModifiedTitle(
             text = title,
             style = ChargeTheme.typography.body,
             color = ChargeTheme.colors.ink,
-            fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f, fill = false),
         )
         if (modified && onReset != null) {
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
-                    .background(ChargeTheme.colors.accent.copy(alpha = 0.12f))
+                    .background(ChargeTheme.colors.secondaryContainer)
                     .clickable(onClick = onReset),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Replay,
                     contentDescription = t("android.common.reset"),
-                    tint = ChargeTheme.colors.accent,
-                    modifier = Modifier.size(13.dp),
+                    tint = ChargeTheme.colors.onSecondaryContainer,
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
     }
 }
 
-/** 行首图标块：36dp 圆角方块 + 着色图标，让长列表一眼分出条目类型。 */
+/**
+ * 行首图标：40dp 圆形色调容器。默认取 secondaryContainer；
+ * 传入 [tint] 时按该色生成浅色容器，用于告警等语义着色。
+ */
 @Composable
 fun ChargeIconTile(
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    tint: Color = ChargeTheme.colors.accent,
+    tint: Color = Color.Unspecified,
 ) {
+    val container = if (tint == Color.Unspecified) ChargeTheme.colors.secondaryContainer else tint.copy(alpha = 0.14f)
+    val iconColor = if (tint == Color.Unspecified) ChargeTheme.colors.onSecondaryContainer else tint
     Box(
         modifier = modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusSm))
-            .background(tint.copy(alpha = 0.11f)),
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(container),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = tint,
+            tint = iconColor,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -311,58 +296,60 @@ fun ChargeListRow(
     trailing: @Composable (RowScope.() -> Unit)? = null,
 ) {
     val hasEnd = !value.isNullOrBlank() || trailing != null || showChevron
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-            )
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leadingIcon != null) {
-            ChargeIconTile(icon = leadingIcon)
-            Spacer(modifier = Modifier.width(14.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
+    ListItem(
+        headlineContent = {
             ChargeModifiedTitle(title = title, modified = modified, onReset = onReset)
-            if (!summary.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
+        },
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        supportingContent = if (!summary.isNullOrBlank()) {
+            {
                 Text(
                     text = summary,
                     style = if (monoSummary) ChargeTheme.typography.mono else ChargeTheme.typography.caption,
                     color = ChargeTheme.colors.muted,
                 )
             }
-        }
-        if (hasEnd) {
-            Spacer(modifier = Modifier.width(12.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (!value.isNullOrBlank()) {
-                    Text(
-                        text = value,
-                        style = ChargeTheme.typography.label,
-                        color = ChargeTheme.colors.accent,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                trailing?.invoke(this)
-                if (showChevron) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = ChargeTheme.colors.muted.copy(alpha = 0.55f),
-                        modifier = Modifier.size(18.dp),
-                    )
+        } else {
+            null
+        },
+        leadingContent = leadingIcon?.let { icon -> { ChargeIconTile(icon = icon) } },
+        trailingContent = if (hasEnd) {
+            {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!value.isNullOrBlank()) {
+                        Text(
+                            text = value,
+                            style = ChargeTheme.typography.label,
+                            color = ChargeTheme.colors.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    trailing?.invoke(this)
+                    if (showChevron) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = ChargeTheme.colors.muted,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
-        }
-    }
+        } else {
+            null
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            headlineColor = ChargeTheme.colors.ink,
+            supportingColor = ChargeTheme.colors.muted,
+            leadingIconColor = ChargeTheme.colors.onSecondaryContainer,
+            trailingIconColor = ChargeTheme.colors.muted,
+        ),
+    )
 }
 
 @Composable
@@ -405,22 +392,6 @@ fun ChargeToggleRow(
                 } else {
                     null
                 },
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = ChargeTheme.colors.accent,
-                    checkedThumbColor = ChargeTheme.colors.onAccent,
-                    checkedBorderColor = Color.Transparent,
-                    checkedIconColor = ChargeTheme.colors.accent,
-                    uncheckedTrackColor = ChargeTheme.colors.surfaceStrong,
-                    uncheckedThumbColor = ChargeTheme.colors.muted,
-                    uncheckedBorderColor = ChargeTheme.colors.muted.copy(alpha = 0.38f),
-                    disabledCheckedTrackColor = ChargeTheme.colors.accent.copy(alpha = 0.35f),
-                    disabledCheckedThumbColor = ChargeTheme.colors.onAccent.copy(alpha = 0.8f),
-                    disabledCheckedBorderColor = Color.Transparent,
-                    disabledCheckedIconColor = ChargeTheme.colors.accent.copy(alpha = 0.45f),
-                    disabledUncheckedTrackColor = ChargeTheme.colors.surfaceStrong.copy(alpha = 0.55f),
-                    disabledUncheckedThumbColor = ChargeTheme.colors.muted.copy(alpha = 0.38f),
-                    disabledUncheckedBorderColor = ChargeTheme.colors.stroke,
-                ),
             )
         },
     )
