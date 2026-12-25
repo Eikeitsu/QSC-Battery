@@ -25,8 +25,9 @@ Kotlin + Jetpack Compose。配置 / 状态 / 更新 / 主题；**不挂后台保
 ## 功能摘要
 
 - 首页 / 策略 / 动态 / 我的；Root 读写模块
-- 主题：浅/深/AMOLED/动态取色、调色板
-- 动态桌面图标（约 10% 档 + 充电黄闪）；快捷设置磁贴
+- 双界面风格：Material 3 Expressive / HyperOS，支持常规与悬浮胶囊底栏、壁纸动态取色、调色板与纯黑深色模式
+- 界面缩放（80%～120%）与备用环形桌面图标切换
+- 快捷设置磁贴（模块软开关 / 充满再停）
 - 可选 LSPosed：系统框架插拔边沿唤醒（qscd 降级时）；配置/存活标记检测
 - 首启引导、配置档、检查模块/自身更新
 
@@ -34,20 +35,20 @@ Kotlin + Jetpack Compose。配置 / 状态 / 更新 / 主题；**不挂后台保
 
 按 `gradle/libs.versions.toml` / `build.gradle.kts`：
 
-| 区域          | 技术                                                                  |
-| ------------- | --------------------------------------------------------------------- |
-| 语言          | Kotlin 2.4 · JVM 17                                                   |
-| UI            | Jetpack Compose（BOM）· Material 3 · Material Icons Extended          |
-| 导航 / 架构   | Navigation Compose · Activity Compose · Lifecycle / ViewModel Compose |
-| 异步 / 序列化 | Kotlin Coroutines · kotlinx.serialization JSON                        |
-| 本地存储      | DataStore Preferences                                                 |
-| Root          | libsu（`core`）                                                       |
-| 网络          | 系统 HttpURLConnection（模块 / APP / 守护更新检查）                   |
-| 主题          | MaterialKolor（壁纸 / 种子色取色）                                    |
-| Xposed        | libxposed API（compileOnly）+ libxposed Service                       |
-| 构建          | AGP 9 · Gradle · Compose / Serialization 插件                         |
-| 质量          | Spotless + ktlint · R8 / ProGuard（release minify）                   |
-| CI            | GitHub Actions（**App** 打 APK；**Lint** 跑 Spotless）                |
+| 区域          | 技术                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| 语言          | Kotlin 2.4 · JVM 17                                                                       |
+| UI            | Jetpack Compose（BOM）· Material 3 Expressive · miuix（HyperOS）· Material Icons Extended |
+| 导航 / 架构   | Navigation Compose · Activity Compose · Lifecycle / ViewModel Compose                     |
+| 异步 / 序列化 | Kotlin Coroutines · kotlinx.serialization JSON                                            |
+| 本地存储      | DataStore Preferences                                                                     |
+| Root          | libsu（`core`）                                                                           |
+| 网络          | 系统 HttpURLConnection（模块 / APP / 守护更新检查）                                       |
+| 主题          | MaterialKolor（壁纸 / 种子色取色）                                                        |
+| Xposed        | libxposed API（compileOnly）+ libxposed Service                                           |
+| 构建          | AGP 9 · Gradle · Compose / Serialization 插件                                             |
+| 质量          | Spotless + ktlint · R8 / ProGuard（release minify）                                       |
+| CI            | GitHub Actions（**App** 打 APK；**Lint** 跑 Spotless）                                    |
 
 图标来自 [Skill Icons](https://skillicons.dev)；徽章来自 [Shields.io](https://shields.io)。
 

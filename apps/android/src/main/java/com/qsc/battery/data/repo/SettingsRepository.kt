@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -12,27 +13,35 @@ import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.icon.LauncherIconController
 import com.qsc.battery.ui.theme.BatteryFillStyle
 import com.qsc.battery.ui.theme.BatteryOrientation
+import com.qsc.battery.ui.theme.BottomBarStyle
 import com.qsc.battery.ui.theme.ChargeAnimConfig
 import com.qsc.battery.ui.theme.ChargeAnimShape
 import com.qsc.battery.ui.theme.ColorMode
 import com.qsc.battery.ui.theme.PaletteStyleName
 import com.qsc.battery.ui.theme.RingEffect
 import com.qsc.battery.ui.theme.ThemeSettings
+import com.qsc.battery.ui.theme.UiScale
+import com.qsc.battery.ui.theme.UiStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("qsc_settings")
 
 class SettingsRepository(private val context: Context) {
     private object Keys {
+        val uiStyle = stringPreferencesKey("ui_style")
+        val bottomBarStyle = stringPreferencesKey("bottom_bar_style")
         val themeMode = intPreferencesKey("theme_mode")
+        val pureBlack = booleanPreferencesKey("pure_black")
         val keyColor = intPreferencesKey("key_color")
         val colorStyle = stringPreferencesKey("color_style")
         val colorSpec = stringPreferencesKey("color_spec")
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val alternativeIcon = booleanPreferencesKey("alternative_icon")
-        val dynamicBatteryIcon = booleanPreferencesKey("dynamic_battery_icon")
+        val uiScale = floatPreferencesKey("ui_scale")
         val homeProfileSwitcher = booleanPreferencesKey("home_profile_switcher")
         val activeConfigProfile = stringPreferencesKey("active_config_profile")
         val chargeAnimShape = stringPreferencesKey("charge_anim_shape")
@@ -51,14 +60,16 @@ class SettingsRepository(private val context: Context) {
 
     val settings: Flow<ThemeSettings> = context.settingsStore.data.map { prefs ->
         ThemeSettings(
-            colorMode = ColorMode.fromValue(prefs[Keys.themeMode] ?: 0),
+            uiStyle = UiStyle.fromWire(prefs[Keys.uiStyle]),
+            bottomBarStyle = BottomBarStyle.fromWire(prefs[Keys.bottomBarStyle]),
+            colorMode = ColorMode.fromValue(prefs[Keys.themeMode] ?: ColorMode.SYSTEM.value),
+            pureBlack = prefs[Keys.pureBlack] ?: false,
             keyColor = prefs[Keys.keyColor] ?: 0xFF0B6E4F.toInt(),
             paletteStyle = PaletteStyleName.fromWire(prefs[Keys.colorStyle]),
             colorSpec = prefs[Keys.colorSpec] ?: "SPEC_2021",
             dynamicColor = prefs[Keys.dynamicColor] ?: false,
             alternativeIcon = prefs[Keys.alternativeIcon] ?: false,
-            // 默认关：避免安装后立即切换 alias 导致部分桌面「无图标」
-            dynamicBatteryIcon = prefs[Keys.dynamicBatteryIcon] ?: false,
+            uiScale = UiScale.sanitize(prefs[Keys.uiScale]),
             homeProfileSwitcher = prefs[Keys.homeProfileSwitcher] ?: false,
             activeConfigProfile = prefs[Keys.activeConfigProfile].orEmpty(),
             chargeAnim = readChargeAnim(prefs),
@@ -102,16 +113,32 @@ class SettingsRepository(private val context: Context) {
         context.settingsStore.edit { it[Keys.startupUpdateSnooze] = fingerprint }
     }
 
-    suspend fun alternativeIconEnabled(): Boolean = context.settingsStore.data.first()[Keys.alternativeIcon] ?: false
-
-    suspend fun dynamicBatteryIconEnabled(): Boolean = context.settingsStore.data.first()[Keys.dynamicBatteryIcon] ?: false
-
     suspend fun setOnboardingDone(done: Boolean) {
         context.settingsStore.edit { it[Keys.onboardingDone] = done }
     }
 
+    suspend fun setUiStyle(style: UiStyle) {
+        context.settingsStore.edit { it[Keys.uiStyle] = style.wire }
+    }
+
+    suspend fun setBottomBarStyle(style: BottomBarStyle) {
+        context.settingsStore.edit { it[Keys.bottomBarStyle] = style.wire }
+    }
+
     suspend fun setColorMode(mode: ColorMode) {
         context.settingsStore.edit { it[Keys.themeMode] = mode.value }
+    }
+
+    suspend fun setPureBlack(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.pureBlack] = enabled }
+    }
+
+    /** 选种子色时一步写入颜色并关闭壁纸取色，避免两次 edit 闪烁。 */
+    suspend fun selectSeedColor(color: Int) {
+        context.settingsStore.edit {
+            it[Keys.keyColor] = color
+            it[Keys.dynamicColor] = false
+        }
     }
 
     suspend fun setKeyColor(color: Int) {
@@ -132,24 +159,17 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAlternativeIcon(enabled: Boolean) {
         context.settingsStore.edit { it[Keys.alternativeIcon] = enabled }
-        val dynamic = dynamicBatteryIconEnabled()
-        LauncherIconController.apply(
-            context,
-            alternative = enabled,
-            dynamic = dynamic,
-            force = true,
-        )
+        withContext(Dispatchers.IO) { LauncherIconController.apply(context, enabled) }
     }
 
-    suspend fun setDynamicBatteryIcon(enabled: Boolean) {
-        context.settingsStore.edit { it[Keys.dynamicBatteryIcon] = enabled }
-        val alternative = alternativeIconEnabled()
-        LauncherIconController.apply(
-            context,
-            alternative = alternative,
-            dynamic = enabled,
-            force = true,
-        )
+    /** 启动时把桌面入口与已保存的图标选择对齐（新装或升级后别名回到清单默认状态）。 */
+    suspend fun syncLauncherIcon() {
+        val alternative = context.settingsStore.data.first()[Keys.alternativeIcon] ?: false
+        withContext(Dispatchers.IO) { LauncherIconController.apply(context, alternative) }
+    }
+
+    suspend fun setUiScale(scale: Float) {
+        context.settingsStore.edit { it[Keys.uiScale] = UiScale.sanitize(scale) }
     }
 
     suspend fun setHomeProfileSwitcher(enabled: Boolean) {
@@ -168,10 +188,5 @@ class SettingsRepository(private val context: Context) {
             it[Keys.batteryFill] = c.batteryFill.wire
             it[Keys.ringEffect] = c.ringEffect.wire
         }
-    }
-
-    /** 启动时按偏好同步 alias，避免升级后图标状态丢失。 */
-    suspend fun syncLauncherIcon(force: Boolean = false) {
-        LauncherIconController.syncFromSettings(context, this, force = force)
     }
 }

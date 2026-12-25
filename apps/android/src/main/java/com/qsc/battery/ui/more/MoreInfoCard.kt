@@ -37,7 +37,31 @@ internal data class MoreInfoCell(
     val tone: ChargeChipTone,
 )
 
-/** 「我的」页顶部信息卡：应用版本 + Root / 模块 / XP 运行环境。 */
+internal fun compactRootEnvLabel(raw: String, fallbackOk: String, fallbackMissing: String, rootOk: Boolean): String {
+    if (!rootOk) return fallbackMissing
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return fallbackOk
+    return when {
+        trimmed.contains("KernelSU", ignoreCase = true) && trimmed.contains("Next", ignoreCase = true) -> "KSU Next"
+        trimmed.contains("KernelSU", ignoreCase = true) || trimmed.startsWith("ksu", ignoreCase = true) -> "KernelSU"
+        trimmed.contains("APatch", ignoreCase = true) -> "APatch"
+        trimmed.contains("Magisk", ignoreCase = true) -> "Magisk"
+        else -> trimmed.substringBefore('(').substringBefore(' ').trim().ifBlank { fallbackOk }
+    }
+}
+
+internal fun compactModuleVersionLabel(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return trimmed
+    return trimmed
+        .substringBefore('(')
+        .substringBefore(' ')
+        .substringBefore('-')
+        .trim()
+        .ifBlank { trimmed }
+}
+
+/** 「我的」页顶部信息卡：应用版本 + Root / 模块 / XP 简洁状态卡。 */
 @Composable
 internal fun MoreInfoCard(
     rootCell: MoreInfoCell,
@@ -49,21 +73,21 @@ internal fun MoreInfoCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = colors.surfaceHigh,
+        color = colors.surface,
         contentColor = colors.ink,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                modifier = Modifier.padding(start = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
                         .background(colors.accentContainer),
                     contentAlignment = Alignment.Center,
@@ -72,7 +96,7 @@ internal fun MoreInfoCard(
                         imageVector = Icons.Outlined.BatteryChargingFull,
                         contentDescription = null,
                         tint = colors.onAccentContainer,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -112,19 +136,19 @@ private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null)
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
-            .background(colors.surface)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.surfaceHigh.copy(alpha = 0.65f))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
                     .background(dot),
             )
@@ -140,7 +164,7 @@ private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null)
             text = cell.value,
             style = ChargeTheme.typography.label,
             color = colors.ink,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }

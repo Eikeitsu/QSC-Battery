@@ -21,23 +21,10 @@ import com.qsc.battery.ui.theme.ColorMode
 import com.qsc.battery.ui.theme.QscTheme
 import com.qsc.battery.ui.theme.ThemeBootGuard
 import com.qsc.battery.ui.theme.ThemeSettings
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import com.qsc.battery.ui.theme.UiScale
+import com.qsc.battery.ui.theme.UiStyle
 
 class MainActivity : ComponentActivity() {
-    private val iconScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    override fun onStart() {
-        super.onStart()
-        val app = application as? QscApp ?: return
-        // 打开应用时低频刷新电量档位（档未变则 no-op）
-        iconScope.launch {
-            app.container.settingsRepository.syncLauncherIcon(force = false)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeBootGuard.onProcessStart(this)
@@ -81,8 +68,11 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(forceSafe) {
                     if (forceSafe) {
+                        container.settingsRepository.setUiStyle(UiStyle.Material)
                         container.settingsRepository.setColorMode(ColorMode.SYSTEM)
+                        container.settingsRepository.setPureBlack(false)
                         container.settingsRepository.setDynamicColor(false)
+                        container.settingsRepository.setUiScale(UiScale.DEFAULT)
                     }
                 }
                 LaunchedEffect(container) {

@@ -1,5 +1,6 @@
 package com.qsc.battery.ui.home
 
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -39,7 +40,6 @@ internal fun formatWatts(currentRaw: String, voltageRaw: String): String {
     return String.format(Locale.ROOT, "%.1f W", w)
 }
 
-/** 解析 battery_info 的 key=value 行。 */
 internal fun parseKeyValues(raw: String): Map<String, String> = raw.lineSequence()
     .mapNotNull { line ->
         val idx = line.indexOf('=')
@@ -47,14 +47,34 @@ internal fun parseKeyValues(raw: String): Map<String, String> = raw.lineSequence
     }
     .toMap()
 
-/**
- * 充到 [target]% 的预计分钟数：(target − level) × 实际容量 ÷ 当前电流。
- * 数据缺失、已达目标或电流过小（< 50mA）时返回 null，不做猜测。
- */
 internal fun chargeEtaMinutes(level: Int?, target: Int, fullMah: Int?, currentMa: Int?): Int? {
     if (level == null || fullMah == null || currentMa == null) return null
     if (fullMah <= 0 || currentMa < 50 || level >= target) return null
     val needMah = (target - level) / 100f * fullMah
     val minutes = (needMah / currentMa * 60f).roundToInt()
     return minutes.takeIf { it in 1..24 * 60 }
+}
+
+/** 将 YYYY-MM-DD + HH:mm(:ss) 精简为「今天 04:33」或「12-23 04:33」。 */
+internal fun formatShortEventTime(
+    dateText: String,
+    timeText: String,
+    todayLabel: String,
+    yesterdayLabel: String,
+): String {
+    val shortTime = timeText.trim().let { raw ->
+        val parts = raw.split(':')
+        if (parts.size >= 2) "${parts[0]}:${parts[1]}" else raw
+    }
+    val d = dateText.trim()
+    if (d.isEmpty()) return shortTime
+    val parsed = runCatching { LocalDate.parse(d) }.getOrNull()
+    val today = runCatching { LocalDate.now() }.getOrNull()
+    val shortDate = when {
+        parsed != null && today != null && parsed == today -> todayLabel
+        parsed != null && today != null && parsed == today.minusDays(1) -> yesterdayLabel
+        d.length >= 10 && d[4] == '-' -> d.substring(5)
+        else -> d
+    }
+    return if (shortTime.isEmpty()) shortDate else "$shortDate $shortTime"
 }

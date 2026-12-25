@@ -40,7 +40,6 @@ internal fun ConfigTempSection(
     val modCount = TEMP_SECTION_KEYS.count { mod(it) }
     ChargeSection(
         title = sectionTitle,
-        badgeText = if (modCount > 0) t("android.config.modified_count", mapOf("count" to modCount)) else null,
         onResetSection = if (modCount > 0) ({ resetKeys(TEMP_SECTION_KEYS) }) else null,
     ) {
         if (showEnable) {

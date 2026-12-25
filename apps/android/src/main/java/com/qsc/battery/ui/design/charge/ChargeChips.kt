@@ -28,13 +28,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 
 enum class ChargeChipTone { Neutral, Ok, Update, Caution, Warn }
 
-/** 状态标签：8dp 圆角色调填充，仅展示不可交互。 */
+/** 状态标签：柔和色调胶囊，仅展示不可交互。 */
 @Composable
 fun ChargeStatusChip(
     text: String,
@@ -44,10 +46,10 @@ fun ChargeStatusChip(
 ) {
     val colors = ChargeTheme.colors
     val targetBg = when (tone) {
-        ChargeChipTone.Neutral -> colors.surfaceStrong
-        ChargeChipTone.Ok -> colors.success.copy(alpha = 0.16f)
+        ChargeChipTone.Neutral -> colors.surfaceHigh
+        ChargeChipTone.Ok -> colors.success.copy(alpha = 0.15f)
         ChargeChipTone.Update -> colors.accentContainer
-        ChargeChipTone.Caution -> colors.warn.copy(alpha = 0.18f)
+        ChargeChipTone.Caution -> colors.warn.copy(alpha = 0.16f)
         ChargeChipTone.Warn -> colors.dangerContainer
     }
     val targetFg = when (tone) {
@@ -61,7 +63,7 @@ fun ChargeStatusChip(
     val fg by animateColorAsState(targetFg, tween(240), label = "chipFg")
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(bg)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -92,19 +94,19 @@ enum class BannerTone { Info, Warn, Caution, Ok }
 fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
     val colors = ChargeTheme.colors
     val targetBg = when (tone) {
-        BannerTone.Info -> colors.secondaryContainer
+        BannerTone.Info -> colors.surface
         BannerTone.Warn -> colors.dangerContainer
-        BannerTone.Caution -> colors.warn.copy(alpha = 0.16f)
-        BannerTone.Ok -> colors.success.copy(alpha = 0.16f)
+        BannerTone.Caution -> colors.warn.copy(alpha = 0.14f)
+        BannerTone.Ok -> colors.success.copy(alpha = 0.14f)
     }
     val targetFg = when (tone) {
-        BannerTone.Info -> colors.onSecondaryContainer
+        BannerTone.Info -> colors.ink
         BannerTone.Warn -> colors.onDangerContainer
         BannerTone.Caution -> colors.ink
         BannerTone.Ok -> colors.ink
     }
     val iconTint = when (tone) {
-        BannerTone.Info -> colors.onSecondaryContainer
+        BannerTone.Info -> colors.accent
         BannerTone.Warn -> colors.onDangerContainer
         BannerTone.Caution -> colors.warn
         BannerTone.Ok -> colors.success
@@ -133,7 +135,7 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
     }
 }
 
-/** 单选分段按钮：MD3 SegmentedButton。 */
+/** 单选分段按钮：MD3 SegmentedButton / HyperOS TabRowWithContour。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeSegmented(
@@ -143,6 +145,18 @@ fun ChargeSegmented(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberChargeHaptics()
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        TabRowWithContour(
+            tabs = options,
+            selectedTabIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
+            onTabSelected = { idx ->
+                if (idx != selectedIndex) haptics.tick()
+                onSelect(idx)
+            },
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
@@ -156,12 +170,11 @@ fun ChargeSegmented(
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = ChargeTheme.colors.secondaryContainer,
                     activeContentColor = ChargeTheme.colors.onSecondaryContainer,
-                    inactiveContainerColor = Color.Transparent,
+                    inactiveContainerColor = ChargeTheme.colors.surface,
                     inactiveContentColor = ChargeTheme.colors.ink,
-                    activeBorderColor = ChargeTheme.colors.outline,
-                    inactiveBorderColor = ChargeTheme.colors.outline,
+                    activeBorderColor = ChargeTheme.colors.outline.copy(alpha = 0.5f),
+                    inactiveBorderColor = ChargeTheme.colors.outline.copy(alpha = 0.4f),
                 ),
-                // 选项多为 3~4 个短词，省掉勾选图标把宽度留给文字
                 icon = {},
                 label = {
                     Text(

@@ -14,11 +14,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
-import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeSegmented
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
+import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.update.UpdatesSession
 
 @Composable
@@ -33,79 +33,76 @@ internal fun UpdateChannelSection(
     session: UpdatesSession,
 ) {
     ChargeSection(title = t("android.updates.channel_title")) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            modifier = Modifier
+                .chargeSectionItem()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ChargeSegmented(
+                options = channelOptions,
+                selectedIndex = channel.ordinal,
+                onSelect = { index ->
+                    if (busy) return@ChargeSegmented
+                    val next = UpdateChannel.entries.getOrElse(index) { UpdateChannel.Stable }
+                    if (next == UpdateChannel.Ci && channel != UpdateChannel.Ci) {
+                        onPendingCi()
+                    } else {
+                        session.setChannel(next)
+                    }
+                },
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                ChargeSegmented(
-                    options = channelOptions,
-                    selectedIndex = channel.ordinal,
-                    onSelect = { index ->
-                        if (busy) return@ChargeSegmented
-                        val next = UpdateChannel.entries.getOrElse(index) { UpdateChannel.Stable }
-                        if (next == UpdateChannel.Ci && channel != UpdateChannel.Ci) {
-                            onPendingCi()
-                        } else {
-                            session.setChannel(next)
-                        }
+                Text(
+                    text = when (channel) {
+                        UpdateChannel.Stable -> t("android.updates.channel.stable_hint")
+                        UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_hint")
+                        UpdateChannel.Ci -> t("android.updates.channel.ci_hint")
                     },
+                    style = ChargeTheme.typography.caption,
+                    color = ChargeTheme.colors.muted,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = when (channel) {
-                            UpdateChannel.Stable -> t("android.updates.channel.stable_hint")
-                            UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_hint")
-                            UpdateChannel.Ci -> t("android.updates.channel.ci_hint")
+                Text(
+                    text = t(
+                        if (showTech) {
+                            "android.updates.channel.collapse"
+                        } else {
+                            "android.updates.channel.learn"
                         },
-                        style = ChargeTheme.typography.caption,
-                        color = ChargeTheme.colors.muted,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = t(
-                            if (showTech) {
-                                "android.updates.channel.collapse"
-                            } else {
-                                "android.updates.channel.learn"
-                            },
-                        ),
-                        style = ChargeTheme.typography.caption,
-                        color = ChargeTheme.colors.accent,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .clickable { onShowTechChange(!showTech) }
-                            .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
-                    )
-                }
-                if (showTech) {
-                    Text(
-                        text = when (channel) {
-                            UpdateChannel.Stable -> t("android.updates.channel.stable_tech")
-                            UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_tech")
-                            UpdateChannel.Ci -> t("android.updates.channel.ci_tech")
-                        },
-                        style = ChargeTheme.typography.caption,
-                        color = ChargeTheme.colors.muted,
-                    )
-                }
-            }
-            if (channel == UpdateChannel.Ci) {
-                ChargeDivider()
-                ChargeToggleRow(
-                    title = t("android.updates.cdn"),
-                    checked = preferCdn,
-                    summary = t("android.updates.cdn_summary"),
-                    enabled = !busy,
-                    onCheckedChange = { session.setPreferCdn(it) },
+                    ),
+                    style = ChargeTheme.typography.caption,
+                    color = ChargeTheme.colors.accent,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clickable { onShowTechChange(!showTech) }
+                        .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
                 )
             }
+            if (showTech) {
+                Text(
+                    text = when (channel) {
+                        UpdateChannel.Stable -> t("android.updates.channel.stable_tech")
+                        UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_tech")
+                        UpdateChannel.Ci -> t("android.updates.channel.ci_tech")
+                    },
+                    style = ChargeTheme.typography.caption,
+                    color = ChargeTheme.colors.muted,
+                )
+            }
+        }
+        if (channel == UpdateChannel.Ci) {
+            ChargeToggleRow(
+                title = t("android.updates.cdn"),
+                checked = preferCdn,
+                summary = t("android.updates.cdn_summary"),
+                enabled = !busy,
+                onCheckedChange = { session.setPreferCdn(it) },
+            )
         }
     }
 }

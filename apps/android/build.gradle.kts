@@ -175,6 +175,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.libsu.core)
     implementation(libs.material.kolor)
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)
 }

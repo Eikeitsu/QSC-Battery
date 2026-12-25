@@ -1,37 +1,23 @@
 package com.qsc.battery.ui.config
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -56,18 +42,18 @@ import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeConfigSkeleton
+import com.qsc.battery.ui.design.charge.ChargeDialog
 import com.qsc.battery.ui.design.charge.ChargeEditSheet
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeMotion
+import com.qsc.battery.ui.design.charge.ChargePageScaffold
 import com.qsc.battery.ui.design.charge.ChargeSearchBar
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
+import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeTopBar
-import com.qsc.battery.ui.design.charge.pressScale
-import com.qsc.battery.ui.design.charge.rememberChargeHaptics
-import com.qsc.battery.ui.design.charge.rememberPressScale
+import com.qsc.battery.ui.theme.LocalBottomBarPadding
 
 private enum class ConfigPhase { Loading, RootMissing, ModuleMissing, Basic, Advanced }
 
@@ -87,11 +73,9 @@ fun ConfigScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var resetAllDialog by remember { mutableStateOf(false) }
 
-    // 直接订阅 ui.conf / ui.current：编辑草稿必须从 Compose 状态读，否则芯片/开关不重绘
     val conf = ui.conf
 
     LaunchedEffect(Unit) { vm.reload() }
-    // 改动自动保存：离开页面或退到后台时不等防抖，立即收尾
     DisposableEffect(vm) { onDispose { vm.flushNow() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushNow() }
     val undoLabel = t("android.common.undo")
@@ -126,11 +110,6 @@ fun ConfigScreen(
         advancedOnly -> ConfigPhase.Advanced
         else -> ConfigPhase.Basic
     }
-    val navBarBottom = if (advancedOnly) {
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    } else {
-        0.dp
-    }
     val phaseEnterOffset = with(LocalDensity.current) { 16.dp.roundToPx() }
     val modifiedAny = remember(conf) {
         ConfigKeys.ALL.any { isConfModified(conf, it) }
@@ -138,33 +117,27 @@ fun ConfigScreen(
     val advModifiedCount = remember(conf) {
         ALL_ADVANCED_CONF_KEYS.count { isConfModified(conf, it) }
     }
+    val tabBottomPad = LocalBottomBarPadding.current
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(
-            title = t(
-                if (advancedOnly) "android.config.advanced_title" else "android.config.title",
-            ),
-            subtitle = if (advancedOnly) null else t("android.config.subtitle"),
-            onBack = onBack,
-            actions = {
-                if (canEdit && modifiedAny) {
-                    ChargeTextAction(
-                        text = t("android.config.reset_all"),
-                        onClick = { resetAllDialog = true },
-                    )
-                }
-            },
-        )
+    val topActions: @Composable RowScope.() -> Unit = {
+        if (canEdit && modifiedAny) {
+            ChargeTextAction(
+                text = t("android.config.reset_all"),
+                onClick = { resetAllDialog = true },
+            )
+        }
+    }
+
+    val body: @Composable (PaddingValues, Dp) -> Unit = { innerPadding, bottomPad ->
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
                 .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
                 .padding(
                     top = ChargeTheme.dimens.pageContentTop,
-                    // 进阶页无底部 Tab，原先由底部操作条避让手势条；现在由内容底部留白承担
-                    bottom = ChargeTheme.dimens.bottomBarContentGap + navBarBottom,
+                    bottom = bottomPad,
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
@@ -198,35 +171,6 @@ fun ConfigScreen(
                                 placeholder = t("android.config.search_placeholder"),
                             )
 
-                            if (query.isBlank()) {
-                                val stopLevelLabel = t("android.config.power.stop_level")
-                                ConfigQuickStrip(
-                                    conf = conf,
-                                    onEditStop = {
-                                        edit = ConfigEditField(
-                                            stopLevelLabel,
-                                            "%",
-                                            true,
-                                            1,
-                                            { conf["power_stop"].orEmpty() },
-                                        ) {
-                                            vm.setLocal("power_stop", it)
-                                            if (it != "100" && conf["charge_full"] == "1") {
-                                                vm.setLocal("charge_full", "0")
-                                            }
-                                        }
-                                    },
-                                    onToggleTemp = {
-                                        val next = if (conf["temperature_switch"] == "1") "0" else "1"
-                                        vm.setLocal("temperature_switch", next)
-                                    },
-                                    onToggleUnplug = {
-                                        val next = if (conf["unplug_restore"] != "0") "0" else "1"
-                                        vm.setLocal("unplug_restore", next)
-                                    },
-                                )
-                            }
-
                             ConfigPowerSection(
                                 conf = conf,
                                 setLocal = vm::setLocal,
@@ -245,7 +189,6 @@ fun ConfigScreen(
                             )
 
                             if (query.isNotBlank()) {
-                                // 主策略页输入搜索词时，直接跨页搜索全部高级项，免去来回翻找
                                 ConfigAdvancedSections(
                                     vm = vm,
                                     ui = ui,
@@ -259,12 +202,13 @@ fun ConfigScreen(
                                     ChargeListRow(
                                         title = t("android.config.advanced_title"),
                                         summary = t("android.config.advanced_summary"),
+                                        showChevron = true,
                                         onClick = { onOpenAdvanced?.invoke() },
                                         trailing = if (advModifiedCount > 0) {
                                             {
                                                 ChargeStatusChip(
                                                     text = t("android.config.modified_count", mapOf("count" to advModifiedCount)),
-                                                    tone = ChargeChipTone.Update,
+                                                    tone = ChargeChipTone.Neutral,
                                                 )
                                             }
                                         } else {
@@ -293,6 +237,23 @@ fun ConfigScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (advancedOnly) {
+        ChargePageScaffold(
+            title = t("android.config.advanced_title"),
+            onBack = onBack ?: {},
+            actions = topActions,
+        ) { innerPadding ->
+            body(innerPadding, 28.dp)
+        }
+    } else {
+        ChargeTabScaffold(
+            title = t("android.config.title"),
+            actions = topActions,
+        ) { innerPadding ->
+            body(innerPadding, tabBottomPad)
         }
     }
 
@@ -325,125 +286,17 @@ fun ConfigScreen(
     }
 
     if (resetAllDialog) {
-        AlertDialog(
+        ChargeDialog(
+            title = t("android.config.reset_all_title"),
+            summary = t("android.config.reset_all_body"),
             onDismissRequest = { resetAllDialog = false },
-            title = { Text(t("android.config.reset_all_title")) },
-            text = { Text(t("android.config.reset_all_body")) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        resetAllDialog = false
-                        vm.resetKeys(ConfigKeys.ALL)
-                        if (advancedOnly) vm.resetCurrentSection()
-                    },
-                ) {
-                    Text(t("android.common.reset"))
-                }
+            confirmText = t("android.common.reset"),
+            onConfirm = {
+                resetAllDialog = false
+                vm.resetKeys(ConfigKeys.ALL)
+                if (advancedOnly) vm.resetCurrentSection()
             },
-            dismissButton = {
-                TextButton(onClick = { resetAllDialog = false }) {
-                    Text(t("android.common.cancel"))
-                }
-            },
+            dismissText = t("android.common.cancel"),
         )
-    }
-}
-
-/** 策略页顶部常用三项等宽快捷卡片：停充阈值、温控开关、拔线恢复充电。 */
-@Composable
-private fun ConfigQuickStrip(
-    conf: Map<String, String>,
-    onEditStop: () -> Unit,
-    onToggleTemp: () -> Unit,
-    onToggleUnplug: () -> Unit,
-) {
-    val stopRaw = conf["power_stop"].orEmpty()
-    val stopNum = stopRaw.toIntOrNull()
-    val stopOn = stopNum != null && stopNum in 1..100
-    val tempOn = conf["temperature_switch"] == "1"
-    val unplugOn = conf["unplug_restore"] != "0"
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        QuickToggleCard(
-            title = t("android.config.power.stop"),
-            status = if (stopOn) "$stopRaw%" else t("android.common.off"),
-            active = stopOn,
-            onClick = onEditStop,
-        )
-        QuickToggleCard(
-            title = t("android.config.temp.enable"),
-            status = if (tempOn) {
-                "${conf["temperature_switch_stop"] ?: "60"}°C"
-            } else {
-                t("android.common.off")
-            },
-            active = tempOn,
-            onClick = onToggleTemp,
-        )
-        QuickToggleCard(
-            title = t("android.config.advanced.unplug_restore"),
-            status = t(if (unplugOn) "android.common.on" else "android.common.off"),
-            active = unplugOn,
-            onClick = onToggleUnplug,
-        )
-    }
-}
-
-@Composable
-private fun RowScope.QuickToggleCard(
-    title: String,
-    status: String,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, pressedScale = 0.95f)
-    val haptics = rememberChargeHaptics()
-    val colors = ChargeTheme.colors
-    val container by animateColorAsState(
-        targetValue = if (active) colors.accentContainer else colors.surface,
-        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
-        label = "quickBg",
-    )
-    val content = if (active) colors.onAccentContainer else colors.ink
-    Surface(
-        onClick = {
-            haptics.tick()
-            onClick()
-        },
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .pressScale(scale),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
-        color = container,
-        contentColor = content,
-        interactionSource = interaction,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = title,
-                style = ChargeTheme.typography.caption,
-                color = if (active) content.copy(alpha = 0.8f) else colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = status,
-                style = ChargeTheme.typography.headline,
-                color = if (active) content else colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }

@@ -3,7 +3,6 @@ package com.qsc.battery.ui.more
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -11,9 +10,9 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
-import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTextAction
+import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.update.UpdateTarget
 import com.qsc.battery.update.UpdateWork
 import com.qsc.battery.update.UpdatesSession
@@ -94,7 +93,6 @@ internal fun UpdateResultsSection(
             },
             onOpenChangelog = { openUpdateChangelog(context, it) },
         )
-        ChargeDivider()
         UpdateProductRow(
             title = "APP",
             localText = r.appLocalVersion,
@@ -118,7 +116,6 @@ internal fun UpdateResultsSection(
             },
             onOpenChangelog = { openUpdateChangelog(context, it) },
         )
-        ChargeDivider()
         UpdateProductRow(
             title = t(
                 "android.updates.daemon_impl",
@@ -149,11 +146,10 @@ internal fun UpdateResultsSection(
             },
         )
         if (UpdatesSession.updatableCount(r) >= 2) {
-            ChargeDivider()
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .chargeSectionItem()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
                 ChargeTextAction(

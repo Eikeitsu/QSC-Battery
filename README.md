@@ -104,6 +104,12 @@ npm run build:module
 
 发版：Actions → **Release Module**，或推送 `v*` 标签。
 
+## 赞赏支持
+
+如果这个模块帮到了你，欢迎微信扫码请作者喝杯咖啡；App 内「我的 → 关于 → 赞赏支持」也可查看并保存赞赏码。
+
+<img src="docs/public/donate/wechat.png" alt="微信赞赏码" width="240" />
+
 ## 文档与致谢
 
 完整指南见 [`docs/`](docs/) 或 [在线文档](https://eikeitsu.github.io/QSC-Battery/)。  

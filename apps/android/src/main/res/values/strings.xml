@@ -12,8 +12,6 @@
     <string name="settings_theme">颜色模式</string>
     <string name="settings_color_palette">调色板</string>
     <string name="settings_miuix_monet">MIUIX 跟随动态取色</string>
-    <string name="icon_switch_title">备用桌面图标</string>
-    <string name="icon_switch_summary">切换应用在桌面上显示的图标</string>
     <string name="tile_label">充电控制</string>
     <string name="tile_description">查看或切换模块软开关</string>
     <string name="tile_charge_full_label">充满再停</string>

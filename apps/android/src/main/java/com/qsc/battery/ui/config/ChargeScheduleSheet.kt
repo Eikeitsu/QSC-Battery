@@ -1,18 +1,11 @@
 package com.qsc.battery.ui.config
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,8 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
+import com.qsc.battery.ui.design.charge.ChargeBottomSheet
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
+import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTextField
 import com.qsc.battery.ui.design.charge.ChargeTheme
 
@@ -39,7 +34,6 @@ internal fun normalizeScheduleRange(raw: String): String? {
     return "%02d:%02d-%02d:%02d".format(sh, sm, eh, em)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChargeScheduleSheet(
     title: String,
@@ -54,7 +48,6 @@ internal fun ChargeScheduleSheet(
     var startText by remember { mutableStateOf("23:00") }
     var endText by remember { mutableStateOf("07:00") }
     var error by remember { mutableStateOf<String?>(null) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val resolvedHint = hint ?: t("android.config.schedule.hint")
     val invalidFormat = t("android.config.schedule.invalid")
 
@@ -89,101 +82,91 @@ internal fun ChargeScheduleSheet(
         error = null
     }
 
-    ModalBottomSheet(
+    ChargeBottomSheet(
+        title = title,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = ChargeTheme.colors.surface,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(text = title, style = ChargeTheme.typography.title, color = ChargeTheme.colors.ink)
-            Text(text = resolvedHint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
+        Text(text = resolvedHint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
 
-            if (draft.isEmpty()) {
-                Text(
-                    text = t("android.config.schedule.empty"),
-                    style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.muted,
-                )
-            }
-            draft.forEachIndexed { i, item ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ChargeSecondaryButton(
-                        text = item,
-                        equalHeight = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = { openEdit(i) },
-                    )
-                    TextButton(onClick = { draft = draft.filterIndexed { idx, _ -> idx != i } }) {
-                        Text(t("android.config.schedule.delete"), color = ChargeTheme.colors.danger)
-                    }
-                }
-            }
-
-            if (editing != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ChargeTextField(
-                        value = startText,
-                        onValueChange = { startText = it },
-                        label = t("android.config.schedule.start"),
-                        modifier = Modifier.weight(1f),
-                    )
-                    ChargeTextField(
-                        value = endText,
-                        onValueChange = { endText = it },
-                        label = t("android.config.schedule.end"),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (error != null) {
-                    Text(text = error!!, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.danger)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ChargeSecondaryButton(
-                        text = t("android.common.cancel"),
-                        equalHeight = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = { editing = null },
-                    )
-                    ChargePrimaryButton(
-                        text = t(
-                            if (editing!! < 0) {
-                                "android.config.schedule.add"
-                            } else {
-                                "android.common.update"
-                            },
-                        ),
-                        modifier = Modifier.weight(1f),
-                        onClick = { confirmRange() },
-                    )
-                }
-            } else {
-                ChargeSecondaryButton(
-                    text = t("android.config.schedule.add_range"),
-                    equalHeight = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { openAdd() },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-            ChargePrimaryButton(
-                text = t("android.common.save"),
-                onClick = { onSave(draft) },
+        if (draft.isEmpty()) {
+            Text(
+                text = t("android.config.schedule.empty"),
+                style = ChargeTheme.typography.caption,
+                color = ChargeTheme.colors.muted,
             )
         }
+        draft.forEachIndexed { i, item ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChargeSecondaryButton(
+                    text = item,
+                    equalHeight = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { openEdit(i) },
+                )
+                ChargeTextAction(
+                    text = t("android.config.schedule.delete"),
+                    onClick = { draft = draft.filterIndexed { idx, _ -> idx != i } },
+                )
+            }
+        }
+
+        if (editing != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ChargeTextField(
+                    value = startText,
+                    onValueChange = { startText = it },
+                    label = t("android.config.schedule.start"),
+                    modifier = Modifier.weight(1f),
+                )
+                ChargeTextField(
+                    value = endText,
+                    onValueChange = { endText = it },
+                    label = t("android.config.schedule.end"),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (error != null) {
+                Text(text = error!!, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.danger)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChargeSecondaryButton(
+                    text = t("android.common.cancel"),
+                    equalHeight = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { editing = null },
+                )
+                ChargePrimaryButton(
+                    text = t(
+                        if (editing!! < 0) {
+                            "android.config.schedule.add"
+                        } else {
+                            "android.common.update"
+                        },
+                    ),
+                    modifier = Modifier.weight(1f),
+                    onClick = { confirmRange() },
+                )
+            }
+        } else {
+            ChargeSecondaryButton(
+                text = t("android.config.schedule.add_range"),
+                equalHeight = true,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { openAdd() },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        ChargePrimaryButton(
+            text = t("android.common.save"),
+            onClick = { onSave(draft) },
+        )
     }
 }

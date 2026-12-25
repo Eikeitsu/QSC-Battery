@@ -74,7 +74,6 @@ internal fun ConfigPowerSection(
     val modCount = POWER_SECTION_KEYS.count { mod(it) }
     ChargeSection(
         title = sectionTitle,
-        badgeText = if (modCount > 0) t("android.config.modified_count", mapOf("count" to modCount)) else null,
         onResetSection = if (modCount > 0) ({ resetKeys(POWER_SECTION_KEYS) }) else null,
     ) {
         var hasRow = false
@@ -144,6 +143,7 @@ internal fun ConfigPowerSection(
                 },
                 modified = mod("power_stop_time"),
                 onReset = { resetKey("power_stop_time") },
+                showChevron = true,
                 onClick = {
                     onEdit(
                         ConfigEditField(

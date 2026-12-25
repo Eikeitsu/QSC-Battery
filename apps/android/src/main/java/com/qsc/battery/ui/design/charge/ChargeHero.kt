@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -231,7 +230,7 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
         contentColor = colors.ink,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -254,7 +253,7 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             ChargeRollingText(value = item.value) { shown ->
                 Text(
                     text = shown,
@@ -278,7 +277,7 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
     }
 }
 
-/** 停充 / 恢复区间条：嵌在首页电量卡片内，不自带容器。 */
+/** 停充 / 恢复区间槽：融合在首页电量卡片底部，圆润直观展示恢复点、停充点与当前电量。 */
 @Composable
 fun ChargeThresholdBand(
     levelPct: Int?,
@@ -297,12 +296,12 @@ fun ChargeThresholdBand(
         animationSpec = tween(600, easing = FastOutSlowInEasing),
         label = "bandLevel",
     )
-    val chipPair = when {
-        !stopEnabled -> t("android.home.gauge.disabled") to ChargeChipTone.Neutral
-        stopped && powered -> t("android.home.gauge.holding") to ChargeChipTone.Ok
-        charging -> t("android.home.gauge.charging_to", mapOf("stop" to stopClamped)) to ChargeChipTone.Update
-        levelPct != null && levelPct <= resumeClamped -> t("android.home.gauge.below_resume") to ChargeChipTone.Caution
-        else -> "$resumeClamped% – $stopClamped%" to ChargeChipTone.Neutral
+    val statusText = when {
+        !stopEnabled -> t("android.home.gauge.disabled")
+        stopped && powered -> t("android.home.gauge.holding")
+        charging -> t("android.home.gauge.charging_to", mapOf("stop" to stopClamped))
+        levelPct != null && levelPct <= resumeClamped -> t("android.home.gauge.below_resume")
+        else -> "$resumeClamped% – $stopClamped%"
     }
     val thumbTarget = when {
         stopped && powered -> ChargeTheme.colors.success
@@ -310,35 +309,20 @@ fun ChargeThresholdBand(
         else -> ChargeTheme.colors.accent
     }
     val thumbColor by animateColorAsState(thumbTarget, tween(300), label = "bandThumb")
-    val trackColor = ChargeTheme.colors.surfaceStrong
-    val bandColor = ChargeTheme.colors.accent.copy(alpha = 0.32f)
-    val stopTickColor = ChargeTheme.colors.accent
-    val resumeTickColor = ChargeTheme.colors.muted
-    val knobRing = ChargeTheme.colors.surfaceHigh
+    val trackColor = ChargeTheme.colors.surfaceStrong.copy(alpha = 0.7f)
+    val bandColor = ChargeTheme.colors.accent.copy(alpha = 0.30f)
+    val knobRing = ChargeTheme.colors.surface
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = t("android.home.gauge.title"),
-                style = ChargeTheme.typography.label,
-                color = ChargeTheme.colors.muted,
-                modifier = Modifier.weight(1f),
-            )
-            ChargeStatusChip(text = chipPair.first, tone = chipPair.second)
-        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(20.dp),
+                .height(18.dp),
         ) {
-            val barH = 8.dp.toPx()
+            val barH = 10.dp.toPx()
             val topY = (size.height - barH) / 2f
             val r = CornerRadius(barH / 2f, barH / 2f)
             drawRoundRect(color = trackColor, topLeft = Offset(0f, topY), size = Size(size.width, barH), cornerRadius = r)
@@ -353,28 +337,12 @@ fun ChargeThresholdBand(
                         cornerRadius = r,
                     )
                 }
-                val tickW = 2.dp.toPx()
-                val overhang = 3.dp.toPx()
-                drawLine(
-                    color = resumeTickColor,
-                    start = Offset(xStart, topY - overhang),
-                    end = Offset(xStart, topY + barH + overhang),
-                    strokeWidth = tickW,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = stopTickColor,
-                    start = Offset(xStop, topY - overhang),
-                    end = Offset(xStop, topY + barH + overhang),
-                    strokeWidth = tickW,
-                    cap = StrokeCap.Round,
-                )
             }
             if (levelPct != null) {
-                val cx = (size.width * curFrac).coerceIn(8.dp.toPx(), size.width - 8.dp.toPx())
+                val cx = (size.width * curFrac).coerceIn(7.dp.toPx(), size.width - 7.dp.toPx())
                 val cy = size.height / 2f
-                drawCircle(color = knobRing, radius = 8.dp.toPx(), center = Offset(cx, cy))
-                drawCircle(color = thumbColor, radius = 5.5.dp.toPx(), center = Offset(cx, cy))
+                drawCircle(color = knobRing, radius = 7.5.dp.toPx(), center = Offset(cx, cy))
+                drawCircle(color = thumbColor, radius = 5.dp.toPx(), center = Offset(cx, cy))
             }
         }
         Row(
@@ -384,6 +352,11 @@ fun ChargeThresholdBand(
         ) {
             Text(
                 text = if (stopEnabled) t("android.home.gauge.resume_mark", mapOf("value" to resumeClamped)) else "0%",
+                style = ChargeTheme.typography.caption,
+                color = ChargeTheme.colors.muted,
+            )
+            Text(
+                text = statusText,
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
             )

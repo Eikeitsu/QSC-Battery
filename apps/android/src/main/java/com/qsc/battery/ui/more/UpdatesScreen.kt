@@ -34,7 +34,7 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.ui.design.charge.ChargeIconButton
-import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
+import com.qsc.battery.ui.design.charge.ChargePageScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.update.UpdateTarget
 import com.qsc.battery.update.UpdateWork
@@ -98,7 +98,7 @@ fun UpdatesScreen(
         },
     )
 
-    ChargeLargeTopBarPage(
+    ChargePageScaffold(
         title = t("android.updates.title"),
         onBack = onBack,
         subtitle = t("android.updates.subtitle"),
@@ -112,82 +112,88 @@ fun UpdatesScreen(
                 onClick = { session.refresh() },
             )
         },
-    ) {
-        if (checking) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp),
-                color = ChargeTheme.colors.accent,
-                trackColor = ChargeTheme.colors.stroke,
-            )
-        }
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-                .padding(
-                    top = ChargeTheme.dimens.pageContentTop,
-                    bottom = ChargeTheme.dimens.sectionGap,
-                ),
-            verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+                .padding(innerPadding),
         ) {
-            UpdateChannelSection(
-                channel = channel,
-                channelOptions = channelOptions,
-                preferCdn = preferCdn,
-                busy = busy,
-                showTech = showTech,
-                onShowTechChange = { showTech = it },
-                onPendingCi = { pendingCi = true },
-                session = session,
-            )
-
-            if (channel == UpdateChannel.Prerelease) {
-                UpdateInlineNotice(
-                    text = t("android.updates.prerelease_notice"),
-                    tone = UpdateNoticeTone.Info,
-                )
-            }
-
-            if (result == null && checking) {
-                Row(
+            if (checking) {
+                LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
-                        .background(ChargeTheme.colors.surface)
-                        .padding(horizontal = 16.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = ChargeTheme.colors.accent,
-                    )
-                    Text(
-                        text = t("android.updates.checking"),
-                        style = ChargeTheme.typography.caption,
-                        color = ChargeTheme.colors.muted,
-                        modifier = Modifier.padding(start = 10.dp),
+                        .height(2.dp),
+                    color = ChargeTheme.colors.accent,
+                    trackColor = ChargeTheme.colors.stroke,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
+                    .padding(
+                        top = ChargeTheme.dimens.pageContentTop,
+                        bottom = 28.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+            ) {
+                UpdateChannelSection(
+                    channel = channel,
+                    channelOptions = channelOptions,
+                    preferCdn = preferCdn,
+                    busy = busy,
+                    showTech = showTech,
+                    onShowTechChange = { showTech = it },
+                    onPendingCi = { pendingCi = true },
+                    session = session,
+                )
+
+                if (channel == UpdateChannel.Prerelease) {
+                    UpdateInlineNotice(
+                        text = t("android.updates.prerelease_notice"),
+                        tone = UpdateNoticeTone.Info,
                     )
                 }
-            }
 
-            val r = result
-            if (r != null) {
-                UpdateResultsSection(
-                    r = r,
-                    work = work,
-                    busy = busy,
-                    actionError = actionError,
-                    actionErrorTarget = actionErrorTarget,
-                    context = context,
-                    session = session,
-                    onInstallModule = onInstallModule,
-                    onPendingSwitch = { pendingSwitch = it },
-                )
+                if (result == null && checking) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
+                            .background(ChargeTheme.colors.surface)
+                            .padding(horizontal = 16.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = ChargeTheme.colors.accent,
+                        )
+                        Text(
+                            text = t("android.updates.checking"),
+                            style = ChargeTheme.typography.caption,
+                            color = ChargeTheme.colors.muted,
+                            modifier = Modifier.padding(start = 10.dp),
+                        )
+                    }
+                }
+
+                val r = result
+                if (r != null) {
+                    UpdateResultsSection(
+                        r = r,
+                        work = work,
+                        busy = busy,
+                        actionError = actionError,
+                        actionErrorTarget = actionErrorTarget,
+                        context = context,
+                        session = session,
+                        onInstallModule = onInstallModule,
+                        onPendingSwitch = { pendingSwitch = it },
+                    )
+                }
             }
         }
     }

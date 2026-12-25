@@ -13,20 +13,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.theme.Colors
 
 /**
- * 业务层使用的语义色，全部由 MD3 配色角色映射而来（见 [chargeColorsFromScheme]），
- * 与 MaterialTheme 组件取色保持一致。
+ * 业务层使用的语义色，分别由 MD3 ColorScheme 与 miuix Colors 映射而来，
+ * 使自定义图表与封装组件在两种界面风格下都拥有清晰的底色与卡片对比层次。
  */
 @Immutable
 data class ChargeColors(
-    /** 页面底色（surface） */
+    /** 页面底色（拉开与卡片的明度差） */
     val background: Color,
-    /** 卡片 / 分组底色（surfaceContainer） */
+    /** 分段列表行与标准卡片底色 */
     val surface: Color,
-    /** 强调层卡片（surfaceContainerHigh） */
+    /** 浮层、次级强调容器 */
     val surfaceHigh: Color,
-    /** 轨道、骨架等最深的容器层（surfaceContainerHighest） */
+    /** 轨道、骨架等高对比容器 */
     val surfaceStrong: Color,
     val ink: Color,
     val muted: Color,
@@ -41,7 +42,6 @@ data class ChargeColors(
     val onDangerContainer: Color,
     val warn: Color,
     val success: Color,
-    /** 分割线与描边（outlineVariant） */
     val stroke: Color,
     val outline: Color,
     val scrimTop: Color,
@@ -50,7 +50,6 @@ data class ChargeColors(
 @Immutable
 data class ChargeTypography(
     val display: TextStyle,
-    /** 可折叠顶栏展开态的大标题；收起时整体缩放到 [title] 的字号 */
     val largeTitle: TextStyle,
     val title: TextStyle,
     val headline: TextStyle,
@@ -64,21 +63,13 @@ data class ChargeTypography(
 data class ChargeDimens(
     val pageHorizontal: Dp = 16.dp,
     val sectionGap: Dp = 16.dp,
-    /** 状态栏 insets 之后，标题再略下沉 */
     val topBarTitleTop: Dp = 10.dp,
-    /** 顶栏标题区自身底距（宜小；与正文的空隙交给 pageContentTop） */
     val topBarContentGap: Dp = 2.dp,
-    /** 正文顶部相对顶栏的 padding（各页统一加在内容区） */
     val pageContentTop: Dp = 8.dp,
-    /** 主 Tab 内容相对底栏顶边的呼吸 */
     val bottomBarContentGap: Dp = 20.dp,
-    /** MD3 shape：extraLarge，用于首页主卡片 */
     val radiusXl: Dp = 28.dp,
-    /** MD3 shape：large，用于分组卡片 */
     val radiusLg: Dp = 20.dp,
-    /** MD3 shape：medium */
     val radiusMd: Dp = 12.dp,
-    /** MD3 shape：small */
     val radiusSm: Dp = 8.dp,
     val primaryButton: Dp = 48.dp,
     val secondaryButton: Dp = 40.dp,
@@ -87,16 +78,32 @@ data class ChargeDimens(
 )
 
 /**
- * MD3 配色角色 → 业务语义色。页面用 surface，卡片用 surfaceContainer，
- * 纯黑模式下页面纯黑、卡片保留一层深色容器以维持层次。
+ * MD3 配色角色 → 业务语义色。
+ * 页面采用 surfaceContainerLowest（浅色下近纯白、深色下深底），
+ * 分段卡片采用 surfaceContainer，彻底消除页面与卡片融成一片色汤的问题。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
-    val background = if (dark && amoled) Color.Black else scheme.surface
+    val background = when {
+        dark && amoled -> Color.Black
+        else -> scheme.surfaceContainerLowest
+    }
+    val surface = when {
+        dark && amoled -> scheme.surfaceContainerLow
+        else -> scheme.surfaceContainer
+    }
+    val surfaceHigh = when {
+        dark && amoled -> scheme.surfaceContainer
+        else -> scheme.surfaceContainerHigh
+    }
+    val surfaceStrong = when {
+        dark && amoled -> scheme.surfaceContainerHigh
+        else -> scheme.surfaceContainerHighest
+    }
     return ChargeColors(
         background = background,
-        surface = if (dark && amoled) scheme.surfaceContainerLow else scheme.surfaceContainer,
-        surfaceHigh = scheme.surfaceContainerHigh,
-        surfaceStrong = scheme.surfaceContainerHighest,
+        surface = surface,
+        surfaceHigh = surfaceHigh,
+        surfaceStrong = surfaceStrong,
         ink = scheme.onSurface,
         muted = scheme.onSurfaceVariant,
         accent = scheme.primary,
@@ -116,9 +123,36 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
     )
 }
 
+/** HyperOS（miuix）配色方案 → 业务语义色。 */
+fun chargeColorsFromMiuix(miuix: Colors, dark: Boolean, amoled: Boolean): ChargeColors {
+    val background = if (dark && amoled) Color.Black else miuix.background
+    return ChargeColors(
+        background = background,
+        surface = miuix.surfaceContainer,
+        surfaceHigh = miuix.surfaceContainerHigh,
+        surfaceStrong = miuix.surfaceContainerHighest,
+        ink = miuix.onSurface,
+        muted = miuix.onSurfaceVariantSummary,
+        accent = miuix.primary,
+        onAccent = miuix.onPrimary,
+        accentContainer = miuix.primaryContainer,
+        onAccentContainer = miuix.onPrimaryContainer,
+        secondaryContainer = miuix.secondaryContainer,
+        onSecondaryContainer = miuix.onSecondaryContainer,
+        danger = miuix.error,
+        dangerContainer = miuix.errorContainer,
+        onDangerContainer = miuix.onErrorContainer,
+        warn = if (dark) Color(0xFFFFB95C) else Color(0xFF8F5300),
+        success = if (dark) Color(0xFF7DD99E) else Color(0xFF1B6D3F),
+        stroke = miuix.dividerLine,
+        outline = miuix.outline,
+        scrimTop = background,
+    )
+}
+
 private val BaseTypography = Typography()
 
-fun chargeTypography() = ChargeTypography(
+fun chargeTypography(base: Typography = BaseTypography) = ChargeTypography(
     display = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
@@ -127,17 +161,17 @@ fun chargeTypography() = ChargeTypography(
         letterSpacing = (-1.5).sp,
         fontFeatureSettings = "tnum",
     ),
-    largeTitle = BaseTypography.headlineMedium.copy(fontWeight = FontWeight.Normal),
-    title = BaseTypography.titleLarge.copy(fontWeight = FontWeight.Normal),
-    headline = BaseTypography.titleMedium.copy(fontFeatureSettings = "tnum"),
-    body = BaseTypography.bodyLarge,
-    label = BaseTypography.labelLarge.copy(fontFeatureSettings = "tnum"),
-    caption = BaseTypography.bodySmall,
+    largeTitle = base.headlineMedium.copy(fontWeight = FontWeight.Medium),
+    title = base.titleLarge.copy(fontWeight = FontWeight.Medium),
+    headline = base.titleMedium.copy(fontFeatureSettings = "tnum"),
+    body = base.bodyLarge,
+    label = base.labelLarge.copy(fontFeatureSettings = "tnum"),
+    caption = base.bodySmall,
     mono = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 15.5.sp,
     ),
 )
 

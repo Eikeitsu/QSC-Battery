@@ -36,13 +36,11 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.config.ConfigScreen
 import com.qsc.battery.ui.design.charge.ChargeMotion
-import com.qsc.battery.ui.design.charge.ChargeNavItem
+import com.qsc.battery.ui.design.charge.ChargeNavTabItem
 import com.qsc.battery.ui.design.charge.ChargeScaffold
-import com.qsc.battery.ui.design.charge.ImmersiveBottomBar
 import com.qsc.battery.ui.home.HomeScreen
 import com.qsc.battery.ui.log.LogScreen
 import com.qsc.battery.ui.more.AppearanceScreen
-import com.qsc.battery.ui.more.ColorPaletteScreen
 import com.qsc.battery.ui.more.DebugScreen
 import com.qsc.battery.ui.more.ModuleInstallConsoleScreen
 import com.qsc.battery.ui.more.MoreScreen
@@ -61,17 +59,14 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boo
     return from in tabRoutes && to in tabRoutes
 }
 
-// 底部 Tab 之间：旧页快速淡出，新页带轻微回弹地放大淡入（同层级切换，不做方向位移）
 private val tabEnter = fadeIn(
     animationSpec = ChargeMotion.effects(),
 ) + scaleIn(
-    initialScale = 0.94f,
+    initialScale = 0.96f,
     animationSpec = ChargeMotion.expressiveSpatialFast(),
 )
 private val tabExit = fadeOut(animationSpec = tween(90, easing = ChargeMotion.emphasizedAccelerate))
 
-// 进入二级页：弹簧驱动滑入，底层页向左轻推并淡出。
-// 返回保持时长曲线：预测性返回手势会直接拖动返回动画
 private val pushEnter = slideInHorizontally(
     animationSpec = ChargeMotion.standardSpatial(),
     initialOffsetX = { it / 5 },
@@ -81,17 +76,16 @@ private val pushExit = slideOutHorizontally(
     targetOffsetX = { -it / 10 },
 ) + fadeOut(animationSpec = ChargeMotion.effectsFast())
 private val popEnter = slideInHorizontally(
-    animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
+    animationSpec = ChargeMotion.standardSpatial(),
     initialOffsetX = { -it / 10 },
-) + fadeIn(animationSpec = tween(260, delayMillis = 40))
+) + fadeIn(animationSpec = ChargeMotion.effects())
 private val popExit = slideOutHorizontally(
-    animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedAccelerate),
+    animationSpec = ChargeMotion.standardSpatial(),
     targetOffsetX = { it / 5 },
-) + fadeOut(animationSpec = tween(200))
+) + fadeOut(animationSpec = ChargeMotion.effectsFast())
 
 @Composable
 fun QscAppRoot(container: AppContainer) {
-    // 初值为 null：偏好读出来之前不渲染任何页面，避免已完成引导的用户启动时闪一下引导页
     val onboardingDone by container.settingsRepository.onboardingDone
         .collectAsStateWithLifecycle(initialValue = null)
     val done = onboardingDone ?: return
@@ -119,34 +113,32 @@ private fun QscMainNav(container: AppContainer) {
     val showBar = QscTab.entries.any { it.route == route }
     val snackbar = remember { SnackbarHostState() }
 
+    val navItems = QscTab.entries.map { tab ->
+        val (icon, selectedIcon) = when (tab) {
+            QscTab.Home -> Icons.Outlined.Home to Icons.Filled.Home
+            QscTab.Config -> Icons.Outlined.Tune to Icons.Filled.Tune
+            QscTab.Log -> Icons.Outlined.Bolt to Icons.Filled.Bolt
+            QscTab.More -> Icons.Outlined.Person to Icons.Filled.Person
+        }
+        ChargeNavTabItem(
+            selected = route == tab.route,
+            icon = icon,
+            selectedIcon = selectedIcon,
+            label = t(tab.labelKey),
+            onClick = {
+                nav.navigate(tab.route) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
+        )
+    }
+
     ChargeScaffold(
         snackbarHostState = snackbar,
-        bottomBar = {
-            if (!showBar) return@ChargeScaffold
-            ImmersiveBottomBar {
-                QscTab.entries.forEach { tab ->
-                    val (icon, selectedIcon) = when (tab) {
-                        QscTab.Home -> Icons.Outlined.Home to Icons.Filled.Home
-                        QscTab.Config -> Icons.Outlined.Tune to Icons.Filled.Tune
-                        QscTab.Log -> Icons.Outlined.Bolt to Icons.Filled.Bolt
-                        QscTab.More -> Icons.Outlined.Person to Icons.Filled.Person
-                    }
-                    ChargeNavItem(
-                        selected = route == tab.route,
-                        icon = icon,
-                        label = t(tab.labelKey),
-                        selectedIcon = selectedIcon,
-                        onClick = {
-                            nav.navigate(tab.route) {
-                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                    )
-                }
-            }
-        },
+        showBottomBar = showBar,
+        navItems = navItems,
     ) {
         StartupUpdatePrompt(
             container = container,
@@ -221,11 +213,7 @@ private fun QscMainNav(container: AppContainer) {
                 AppearanceScreen(
                     container = container,
                     onBack = { nav.popBackStack() },
-                    onOpenPalette = { nav.navigate("palette") },
                 )
-            }
-            composable("palette") {
-                ColorPaletteScreen(container = container, onBack = { nav.popBackStack() })
             }
             composable("xp") {
                 XpPanelScreen(
@@ -236,7 +224,6 @@ private fun QscMainNav(container: AppContainer) {
                         nav.navigate(QscTab.Log.route) {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
-                            // 不恢复旧 Runtime tab 状态，确保能切到 LSP
                             restoreState = false
                         }
                     },

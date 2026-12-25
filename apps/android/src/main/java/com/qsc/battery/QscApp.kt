@@ -2,7 +2,6 @@ package com.qsc.battery
 
 import android.app.Application
 import com.qsc.battery.data.AppContainer
-import com.qsc.battery.icon.LauncherIconController
 import com.qsc.battery.xposed.XpServiceHolder
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
@@ -28,11 +27,7 @@ class QscApp : Application() {
         )
         container = AppContainer(this)
         appScope.launch {
-            runCatching {
-                container.settingsRepository.syncLauncherIcon(force = true)
-            }.onFailure {
-                LauncherIconController.restoreDefaultLauncher(this@QscApp)
-            }
+            runCatching { container.settingsRepository.syncLauncherIcon() }
         }
     }
 }

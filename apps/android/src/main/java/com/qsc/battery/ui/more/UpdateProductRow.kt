@@ -3,6 +3,7 @@ package com.qsc.battery.ui.more
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,11 +11,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
@@ -23,6 +26,7 @@ import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeTonalButton
+import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.update.UpdateTarget
 import com.qsc.battery.update.UpdateWork
 
@@ -37,26 +41,26 @@ internal fun openUpdateChangelog(context: Context, url: String) {
 @Composable
 internal fun updateModuleChip(r: UpdateCheckResult): UpdateChipSpec = when {
     r.moduleRemote == null -> UpdateChipSpec(t("android.updates.chip.no_data"), ChargeChipTone.Warn)
-    r.moduleLocal == null -> UpdateChipSpec(t("android.common.not_installed"), ChargeChipTone.Update)
+    r.moduleLocal == null -> UpdateChipSpec(t("android.common.not_installed"), ChargeChipTone.Caution)
     r.moduleHasUpdate -> UpdateChipSpec(t("android.updates.chip.updatable"), ChargeChipTone.Update)
-    r.moduleCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Update)
-    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Ok)
+    r.moduleCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Neutral)
+    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Neutral)
 }
 
 @Composable
 internal fun updateAppChip(r: UpdateCheckResult): UpdateChipSpec = when {
     r.appRemote == null -> UpdateChipSpec(t("android.updates.chip.no_data"), ChargeChipTone.Warn)
     r.appHasUpdate -> UpdateChipSpec(t("android.updates.chip.updatable"), ChargeChipTone.Update)
-    r.appCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Update)
-    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Ok)
+    r.appCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Neutral)
+    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Neutral)
 }
 
 @Composable
 internal fun updateDaemonChip(r: UpdateCheckResult): UpdateChipSpec = when {
     r.daemonRemote == null -> UpdateChipSpec(t("android.updates.chip.no_data"), ChargeChipTone.Warn)
     r.daemonHasUpdate -> UpdateChipSpec(t("android.updates.chip.updatable"), ChargeChipTone.Update)
-    r.daemonCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Update)
-    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Ok)
+    r.daemonCanSwitch -> UpdateChipSpec(t("android.updates.chip.switchable"), ChargeChipTone.Neutral)
+    else -> UpdateChipSpec(t("android.updates.chip.latest"), ChargeChipTone.Neutral)
 }
 
 internal fun updateVersionLine(local: String, remote: String): String {
@@ -65,6 +69,11 @@ internal fun updateVersionLine(local: String, remote: String): String {
     return if (l == rem) l else "$l → $rem"
 }
 
+/**
+ * 单个更新产物行：
+ * - 有操作按钮（更新 / 安装 / 切换）时右侧只放一个主色实心按钮，不再并排堆叠「可更新」绿胶囊。
+ * - 已是最新时右侧仅显示柔和中性「最新」标签。
+ */
 @Composable
 internal fun UpdateProductRow(
     title: String,
@@ -91,68 +100,75 @@ internal fun UpdateProductRow(
         else -> null
     }
     val fraction = (work as? UpdateWork.Downloading)?.takeIf { it.target == target }?.fraction
+    val hasAction = !actionLabel.isNullOrBlank()
+    val colors = ChargeTheme.colors
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .chargeSectionItem()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = title,
-                style = ChargeTheme.typography.body,
-                color = ChargeTheme.colors.ink,
-                fontWeight = FontWeight.SemiBold,
+            Column(
                 modifier = Modifier.weight(1f),
-            )
-            ChargeStatusChip(text = chip.text, tone = chip.tone)
-            if (!actionLabel.isNullOrBlank() && progressLabel == null) {
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = ChargeTheme.typography.body,
+                    color = colors.ink,
+                    fontWeight = FontWeight.Medium,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = updateVersionLine(localText, remoteText),
+                        style = ChargeTheme.typography.caption,
+                        color = if (hasAction) colors.accent else colors.muted,
+                        fontWeight = if (hasAction) FontWeight.Medium else FontWeight.Normal,
+                    )
+                    if (!changelog.isNullOrBlank()) {
+                        Text(
+                            text = t("android.updates.changelog_action"),
+                            style = ChargeTheme.typography.caption,
+                            color = colors.ink,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.surfaceHigh)
+                                .clickable { onOpenChangelog(changelog) }
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            if (hasAction && progressLabel == null) {
                 ChargeTonalButton(
-                    text = actionLabel,
+                    text = actionLabel!!,
+                    primary = chip.tone == ChargeChipTone.Update || chip.tone == ChargeChipTone.Caution,
                     enabled = actionsEnabled && !active,
                     onClick = onAction,
                 )
+            } else if (!hasAction) {
+                ChargeStatusChip(text = chip.text, tone = chip.tone)
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = if (progressLabel == null && rowError.isNullOrBlank()) 12.dp else 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = updateVersionLine(localText, remoteText),
-                style = ChargeTheme.typography.caption,
-                color = ChargeTheme.colors.muted,
-                modifier = Modifier.weight(1f),
-            )
-            if (!changelog.isNullOrBlank()) {
-                Text(
-                    text = t("android.updates.changelog"),
-                    style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.accent,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable { onOpenChangelog(changelog) },
-                )
-            }
-        }
+
         if (progressLabel != null) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = progressLabel,
                     style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.accent,
+                    color = colors.accent,
                     fontWeight = FontWeight.Medium,
                 )
                 if (fraction != null) {
@@ -161,16 +177,16 @@ internal fun UpdateProductRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp),
-                        color = ChargeTheme.colors.accent,
-                        trackColor = ChargeTheme.colors.stroke,
+                        color = colors.accent,
+                        trackColor = colors.stroke,
                     )
                 } else {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp),
-                        color = ChargeTheme.colors.accent,
-                        trackColor = ChargeTheme.colors.stroke,
+                        color = colors.accent,
+                        trackColor = colors.stroke,
                     )
                 }
             }
@@ -179,11 +195,8 @@ internal fun UpdateProductRow(
             Text(
                 text = rowError,
                 style = ChargeTheme.typography.caption,
-                color = ChargeTheme.colors.danger,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 12.dp),
+                color = colors.danger,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

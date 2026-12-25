@@ -1,8 +1,5 @@
 package com.qsc.battery.ui.update
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +11,7 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
+import com.qsc.battery.ui.design.charge.ChargeDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -21,7 +19,6 @@ import kotlinx.coroutines.withContext
 
 /**
  * 冷启动后静默查一次正式版；有可升级项再弹窗。失败/已是最新不打扰。
- * 「稍后」会记住当前这批远端 versionCode，同一批不再弹；远端升号后才再提示。
  */
 @Composable
 fun StartupUpdatePrompt(
@@ -106,24 +103,18 @@ fun StartupUpdatePrompt(
         append(t("android.updates.startup.body_footer"))
     }.trimEnd()
 
-    AlertDialog(
+    ChargeDialog(
+        title = t("android.updates.startup.title"),
+        summary = body,
         onDismissRequest = { snoozeAndClose() },
-        title = { Text(t("android.updates.startup.title")) },
-        text = { Text(body) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    snoozeAndClose()
-                    container.updatesSession.setChannel(UpdateChannel.Stable)
-                    onGoUpdates()
-                },
-            ) { Text(t("android.updates.startup.go")) }
+        confirmText = t("android.updates.startup.go"),
+        onConfirm = {
+            snoozeAndClose()
+            container.updatesSession.setChannel(UpdateChannel.Stable)
+            onGoUpdates()
         },
-        dismissButton = {
-            TextButton(onClick = { snoozeAndClose() }) {
-                Text(t("android.updates.startup.later"))
-            }
-        },
+        dismissText = t("android.updates.startup.later"),
+        onDismissAction = { snoozeAndClose() },
     )
 }
 

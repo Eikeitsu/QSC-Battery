@@ -4,17 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -23,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,22 +43,29 @@ import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.ChargeChip
 import com.qsc.battery.ui.design.charge.ChargeChipGroup
 import com.qsc.battery.ui.design.charge.ChargeIconButton
+import com.qsc.battery.ui.design.charge.ChargeIconTile
 import com.qsc.battery.ui.design.charge.ChargePresets
 import com.qsc.battery.ui.design.charge.ChargeSegmented
 import com.qsc.battery.ui.design.charge.ChargeSkeletonBox
+import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeTopBar
 import com.qsc.battery.ui.design.charge.chargeEventIcon
+import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
+import com.qsc.battery.ui.theme.LocalBottomBarPadding
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
 import java.time.LocalDate
 
-/** 事件类型筛选：id 对应的事件 type 集合；空集合表示全部。 */
 private val eventFilters = listOf(
     ChargeChip("", "android.preset.log.all") to emptySet(),
     ChargeChip("power", "android.log.filter.power") to setOf("PLUG", "UNPLUG"),
     ChargeChip("charge", "android.log.filter.charge") to setOf("CHARGE_START", "CHARGE_STOP", "MAINTAIN"),
     ChargeChip("alert", "android.log.filter.alert") to setOf("THERMAL", "WARNING", "HEALTH"),
 )
+
+private val LOG_PREFIX_RE = Regex("""^(?:(\d{4}-\d{2}-\d{2})[_\s])?(\d{2}:\d{2}:\d{2})\s*""")
+private val LOG_LEVEL_RE = Regex("""^\[?(ERROR|WARN|WARNING|DEBUG|INFO)]?\s*:?\s*""", RegexOption.IGNORE_CASE)
 
 @Composable
 fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
@@ -76,6 +77,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
     val loading = ui.loading
     val exporting = ui.exporting
     var eventFilter by rememberSaveable { mutableStateOf("") }
+    val bottomBarPad = LocalBottomBarPadding.current
 
     LaunchedEffect(Unit) {
         vm.toast.collect { snackbar.showSnackbar(it) }
@@ -97,7 +99,6 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
     }
     val pendingTab by container.pendingLogTab.collectAsStateWithLifecycle()
     LaunchedEffect(pendingTab) {
-        // 已在动态页时再次从 XP 跳入
         val key = container.consumePendingLogTab() ?: return@LaunchedEffect
         vm.setTab(
             when (key.lowercase()) {
@@ -108,130 +109,131 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(
-            title = t("android.log.title"),
-            subtitle = when (tab) {
-                LogTab.Runtime -> t("android.log.subtitle.runtime")
-                LogTab.Events -> t("android.log.subtitle.events")
-                LogTab.Lsp -> t("android.log.subtitle.lsp")
-            },
-            actions = {
-                ChargeIconButton(
-                    icon = Icons.Outlined.Refresh,
-                    contentDescription = t("android.common.refresh"),
-                    spinning = loading,
-                    onClick = {
-                        when (tab) {
-                            LogTab.Lsp -> vm.refreshXp()
-                            else -> vm.refresh()
-                        }
-                    },
-                )
-                ChargeIconButton(
-                    icon = Icons.Outlined.IosShare,
-                    contentDescription = t(if (exporting) "android.common.exporting" else "android.common.export"),
-                    enabled = !exporting,
-                    onClick = { vm.exportAndShare() },
-                )
-                ChargeIconButton(
-                    icon = Icons.Outlined.DeleteOutline,
-                    contentDescription = t("android.common.clear"),
-                    onClick = { vm.clearCurrent() },
-                )
-            },
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-                .padding(top = 4.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ChargeSegmented(
-                options = listOf(
-                    t("android.log.tab.runtime"),
-                    t("android.log.tab.events"),
-                    t("android.log.tab.lsp"),
-                ),
-                selectedIndex = when (tab) {
-                    LogTab.Runtime -> 0
-                    LogTab.Events -> 1
-                    LogTab.Lsp -> 2
-                },
-                onSelect = {
-                    vm.setTab(
-                        when (it) {
-                            1 -> LogTab.Events
-                            2 -> LogTab.Lsp
-                            else -> LogTab.Runtime
-                        },
-                    )
+    ChargeTabScaffold(
+        title = t("android.log.title"),
+        actions = {
+            ChargeIconButton(
+                icon = Icons.Outlined.Refresh,
+                contentDescription = t("android.common.refresh"),
+                spinning = loading,
+                onClick = {
+                    when (tab) {
+                        LogTab.Lsp -> vm.refreshXp()
+                        else -> vm.refresh()
+                    }
                 },
             )
-            if (tab == LogTab.Events) {
-                ChargeChipGroup(
-                    chips = eventFilters.map { it.first },
-                    selectedId = eventFilter,
-                    onSelect = { eventFilter = it },
-                )
-            } else {
-                ChargeChipGroup(
-                    chips = ChargePresets.logLevels,
-                    selectedId = level,
-                    onSelect = { vm.setLevel(it) },
-                )
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = ChargeTheme.dimens.pageHorizontal,
-                end = ChargeTheme.dimens.pageHorizontal,
-                top = 8.dp,
-                bottom = ChargeTheme.dimens.bottomBarContentGap + 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            ChargeIconButton(
+                icon = Icons.Outlined.IosShare,
+                contentDescription = t(if (exporting) "android.common.exporting" else "android.common.export"),
+                enabled = !exporting,
+                onClick = { vm.exportAndShare() },
+            )
+            ChargeIconButton(
+                icon = Icons.Outlined.DeleteOutline,
+                contentDescription = t("android.common.clear"),
+                onClick = { vm.clearCurrent() },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
         ) {
-            if (loading && tab != LogTab.Lsp) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        repeat(4) { ChargeSkeletonBox(height = 64.dp, cornerRadius = ChargeTheme.dimens.radiusLg) }
-                    }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
+                    .padding(top = 4.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChargeSegmented(
+                    options = listOf(
+                        t("android.log.tab.runtime"),
+                        t("android.log.tab.events"),
+                        t("android.log.tab.lsp"),
+                    ),
+                    selectedIndex = when (tab) {
+                        LogTab.Runtime -> 0
+                        LogTab.Events -> 1
+                        LogTab.Lsp -> 2
+                    },
+                    onSelect = {
+                        vm.setTab(
+                            when (it) {
+                                1 -> LogTab.Events
+                                2 -> LogTab.Lsp
+                                else -> LogTab.Runtime
+                            },
+                        )
+                    },
+                )
+                if (tab == LogTab.Events) {
+                    ChargeChipGroup(
+                        chips = eventFilters.map { it.first },
+                        selectedId = eventFilter,
+                        scrollable = true,
+                        onSelect = { eventFilter = it },
+                    )
+                } else {
+                    ChargeChipGroup(
+                        chips = ChargePresets.logLevels,
+                        selectedId = level,
+                        scrollable = true,
+                        onSelect = { vm.setLevel(it) },
+                    )
                 }
-                return@LazyColumn
             }
-            when (tab) {
-                LogTab.Runtime, LogTab.Lsp -> {
-                    val source = if (tab == LogTab.Runtime) ui.lines else ui.xpLines.asReversed()
-                    val filtered = source.filter { level.isEmpty() || it.level == level }
-                    if (filtered.isEmpty()) {
-                        item {
-                            LogEmpty(t(if (tab == LogTab.Runtime) "android.log.empty.runtime" else "android.log.empty.lsp"))
-                        }
-                    } else {
-                        itemsIndexed(filtered) { index, line ->
-                            LogRuntimeRow(line, groupShape(index, filtered.size))
+
+            val isMiuix = LocalUiStyle.current == UiStyle.Miuix
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = ChargeTheme.dimens.pageHorizontal,
+                    end = ChargeTheme.dimens.pageHorizontal,
+                    top = 6.dp,
+                    bottom = bottomBarPad,
+                ),
+                verticalArrangement = Arrangement.spacedBy(if (isMiuix) 0.dp else 2.dp),
+            ) {
+                if (loading && tab != LogTab.Lsp) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(4) { ChargeSkeletonBox(height = 56.dp, cornerRadius = ChargeTheme.dimens.radiusLg) }
                         }
                     }
+                    return@LazyColumn
                 }
+                when (tab) {
+                    LogTab.Runtime, LogTab.Lsp -> {
+                        val source = if (tab == LogTab.Runtime) ui.lines else ui.xpLines.asReversed()
+                        val filtered = source.filter { level.isEmpty() || it.level == level }
+                        if (filtered.isEmpty()) {
+                            item {
+                                LogEmpty(t(if (tab == LogTab.Runtime) "android.log.empty.runtime" else "android.log.empty.lsp"))
+                            }
+                        } else {
+                            itemsIndexed(filtered) { index, line ->
+                                LogRuntimeRow(line, groupShape(index, filtered.size, isMiuix))
+                            }
+                        }
+                    }
 
-                LogTab.Events -> {
-                    val types = eventFilters.firstOrNull { it.first.id == eventFilter }?.second.orEmpty()
-                    val events = ui.events.filter { types.isEmpty() || it.type.uppercase() in types }
-                    if (events.isEmpty()) {
-                        item { LogEmpty(t("android.log.empty.events")) }
-                    } else {
-                        events.groupBy { it.dateText }.forEach { (date, dayEvents) ->
-                            item(key = "date-$date") { LogDateHeader(date) }
-                            itemsIndexed(dayEvents, key = { i, e -> "$date-$i-${e.raw.hashCode()}" }) { index, event ->
-                                EventTimelineRow(
-                                    event = event,
-                                    shape = groupShape(index, dayEvents.size),
-                                    isLast = index == dayEvents.lastIndex,
-                                )
+                    LogTab.Events -> {
+                        val types = eventFilters.firstOrNull { it.first.id == eventFilter }?.second.orEmpty()
+                        val events = ui.events.filter { types.isEmpty() || it.type.uppercase() in types }
+                        if (events.isEmpty()) {
+                            item { LogEmpty(t("android.log.empty.events")) }
+                        } else {
+                            events.groupBy { it.dateText }.forEach { (date, dayEvents) ->
+                                item(key = "date-$date") { LogDateHeader(date) }
+                                itemsIndexed(dayEvents, key = { i, e -> "$date-$i-${e.raw.hashCode()}" }) { index, event ->
+                                    EventTimelineRow(
+                                        event = event,
+                                        shape = groupShape(index, dayEvents.size, isMiuix),
+                                    )
+                                }
                             }
                         }
                     }
@@ -241,11 +243,10 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
     }
 }
 
-/** 分组列表外形：组首尾大圆角，中间小圆角，形成一张连续卡片。 */
 @Composable
-private fun groupShape(index: Int, count: Int): Shape {
-    val big = ChargeTheme.dimens.radiusLg
-    val small = 4.dp
+private fun groupShape(index: Int, count: Int, isMiuix: Boolean): Shape {
+    val big = if (isMiuix) 16.dp else ChargeTheme.dimens.radiusLg
+    val small = if (isMiuix) 0.dp else 4.dp
     return RoundedCornerShape(
         topStart = if (index == 0) big else small,
         topEnd = if (index == 0) big else small,
@@ -276,7 +277,7 @@ private fun LogDateHeader(date: String) {
         text = label,
         style = ChargeTheme.typography.label,
         color = ChargeTheme.colors.accent,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 6.dp),
     )
 }
 
@@ -296,88 +297,77 @@ private fun LogRuntimeRow(line: LogLine, shape: Shape) {
         "info" -> t("android.log.level.info")
         else -> line.level.ifBlank { t("android.log.level.generic") }
     }
-    val time = Regex("""\d{2}:\d{2}:\d{2}""").find(line.raw)?.value.orEmpty()
-    val message = line.raw
-        .replace(Regex("""^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s*"""), "")
-        .replace(Regex("""\[(ERROR|WARN|DEBUG|INFO)\]\s*""", RegexOption.IGNORE_CASE), "")
-        .ifBlank { line.raw }
+    val trimmed = line.raw.trim()
+    val prefixMatch = LOG_PREFIX_RE.find(trimmed)
+    val stampLabel = prefixMatch?.let { m ->
+        val d = m.groupValues[1]
+        val tm = m.groupValues[2]
+        if (d.length >= 10) "${d.substring(5)} $tm" else tm
+    }.orEmpty()
+    val stripped = trimmed
+        .replace(LOG_PREFIX_RE, "")
+        .replace(LOG_LEVEL_RE, "")
+        .ifBlank { trimmed }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
                     .background(color),
             )
-            Text(text = levelLabel, style = ChargeTheme.typography.label, color = color)
-            if (time.isNotBlank()) {
-                Text(text = time, style = ChargeTheme.typography.caption, color = colors.muted)
+            Text(text = levelLabel, style = ChargeTheme.typography.caption, color = color)
+            if (stampLabel.isNotBlank()) {
+                Text(
+                    text = stampLabel,
+                    style = ChargeTheme.typography.mono,
+                    color = colors.muted,
+                )
             }
         }
-        Text(text = message, style = ChargeTheme.typography.body, color = colors.ink)
+        Text(
+            text = stripped,
+            style = ChargeTheme.typography.mono,
+            color = colors.ink,
+        )
     }
 }
 
-/** 时间线行：左侧图标与竖线串起同一天的事件。 */
 @Composable
-private fun EventTimelineRow(event: ChargeEvent, shape: Shape, isLast: Boolean) {
+private fun EventTimelineRow(event: ChargeEvent, shape: Shape) {
     val colors = ChargeTheme.colors
     val messages = LocalI18nMessages.current
     val meta = buildList {
-        event.level?.let { add(t("android.log.event.level", mapOf("value" to it)).trim()) }
-        event.temp?.let { add(t("android.log.event.temp", mapOf("value" to it)).trim()) }
+        event.level?.let { add("${it.trim()}%") }
+        event.temp?.let { add("${it.trim()}°C") }
     }.joinToString(" · ")
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .clip(shape)
             .background(colors.surface)
-            .padding(start = 12.dp, end = 16.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        ChargeIconTile(
+            icon = chargeEventIcon(event.type),
+            tint = chargeEventTint(event.type),
+        )
         Column(
-            modifier = Modifier.fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(colors.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = chargeEventIcon(event.type),
-                    contentDescription = null,
-                    tint = colors.onSecondaryContainer,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            if (!isLast) {
-                Box(
-                    modifier = Modifier
-                        .width(2.dp)
-                        .weight(1f)
-                        .background(colors.stroke),
-                )
-            }
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 12.dp),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -387,13 +377,15 @@ private fun EventTimelineRow(event: ChargeEvent, shape: Shape, isLast: Boolean) 
                     color = colors.ink,
                     modifier = Modifier.weight(1f),
                 )
-                Text(text = event.timeText, style = ChargeTheme.typography.caption, color = colors.muted)
+                Text(
+                    text = event.timeText,
+                    style = ChargeTheme.typography.mono,
+                    color = colors.muted,
+                )
             }
-            if (meta.isNotBlank()) {
-                Text(text = meta, style = ChargeTheme.typography.label, color = colors.muted)
-            }
-            if (event.detail.isNotBlank()) {
-                Text(text = event.detail, style = ChargeTheme.typography.caption, color = colors.muted)
+            if (meta.isNotBlank() || event.detail.isNotBlank()) {
+                val sub = listOf(meta, event.detail).filter { it.isNotBlank() }.joinToString(" · ")
+                Text(text = sub, style = ChargeTheme.typography.caption, color = colors.muted)
             }
         }
     }

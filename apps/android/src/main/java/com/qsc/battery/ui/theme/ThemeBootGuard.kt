@@ -34,7 +34,10 @@ object ThemeBootGuard {
     }
 
     fun safeSettings(base: ThemeSettings): ThemeSettings = base.copy(
+        uiStyle = UiStyle.Material,
         colorMode = ColorMode.SYSTEM,
+        pureBlack = false,
         dynamicColor = false,
+        uiScale = UiScale.DEFAULT,
     )
 }

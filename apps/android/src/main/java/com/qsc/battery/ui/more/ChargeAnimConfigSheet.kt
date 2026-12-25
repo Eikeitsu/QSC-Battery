@@ -10,19 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -37,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
+import com.qsc.battery.ui.design.charge.ChargeBottomSheet
 import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.theme.BatteryFillStyle
@@ -140,47 +136,31 @@ private fun ScaleToFitBox(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeAnimConfigSheet(
     config: ChargeAnimConfig,
     onChange: (ChargeAnimConfig) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cfg = config.normalized()
-    // 最高约 86% 屏高，圆角顶边始终留在状态栏下方（不是故意顶满）
-    val maxSheetH = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
-    // 内容淡入稍慢，减轻「一下弹出」的生硬感（框架 sheet 弹簧本身不好改时长）
+    val maxSheetH = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
     val contentAlpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        contentAlpha.animateTo(1f, animationSpec = tween(durationMillis = 380))
+        contentAlpha.animateTo(1f, animationSpec = tween(durationMillis = 320))
     }
 
-    ModalBottomSheet(
+    ChargeBottomSheet(
+        title = t("android.appearance.charge_animation"),
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = ChargeTheme.colors.surface,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-        // 只吃导航栏 inset，避免系统把 sheet 往状态栏里顶
-        contentWindowInsets = { WindowInsets.navigationBars },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxSheetH)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
                 .alpha(contentAlpha.value),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = t("android.appearance.charge_animation"),
-                style = ChargeTheme.typography.title,
-                color = ChargeTheme.colors.ink,
-                fontWeight = FontWeight.SemiBold,
-            )
             Text(
                 text = chargeAnimSummary(cfg),
                 style = ChargeTheme.typography.caption,

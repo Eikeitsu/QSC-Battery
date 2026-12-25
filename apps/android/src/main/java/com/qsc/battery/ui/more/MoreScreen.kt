@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.GridView
@@ -16,10 +15,8 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Update
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.BuildConfig
@@ -36,13 +32,15 @@ import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.data.i18n.LocaleRepository
 import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.ChargeChipTone
-import com.qsc.battery.ui.design.charge.ChargeDivider
-import com.qsc.battery.ui.design.charge.ChargeIconButton
-import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
+import com.qsc.battery.ui.design.charge.ChargeDialog
 import com.qsc.battery.ui.design.charge.ChargeListRow
+import com.qsc.battery.ui.design.charge.ChargeRadioRow
+import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
+import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.theme.LocalBottomBarPadding
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpRuntime
 import kotlinx.coroutines.launch
@@ -66,51 +64,55 @@ fun MoreScreen(
     val languageSelection by container.localeRepository.selection.collectAsStateWithLifecycle()
     var tileSheet by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
+    var donateDialog by remember { mutableStateOf(false) }
+    val bottomBarPad = LocalBottomBarPadding.current
 
     LifecycleResumeEffect { vm.refreshMeta() }
 
     val permHint = ui.permHint
     val xpStatus = ui.xpStatus
 
-    ChargeLargeTopBarPage(
+    ChargeTabScaffold(
         title = t("android.more.title"),
-        actions = {
-            ChargeIconButton(
-                icon = Icons.Outlined.Build,
-                contentDescription = t("android.more.debug_page.title"),
-                onClick = onOpenDebug,
-            )
-        },
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
                 .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
                 .padding(
                     top = ChargeTheme.dimens.pageContentTop,
-                    bottom = ChargeTheme.dimens.bottomBarContentGap,
+                    bottom = bottomBarPad,
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
             val (xpValue, xpTone) = when (xpStatus?.level) {
-                XpRuntime.Level.Active -> t("android.more.status.xp_active") to ChargeChipTone.Ok
-                XpRuntime.Level.Enabled -> t("android.more.status.xp_enabled") to ChargeChipTone.Update
-                XpRuntime.Level.Framework -> t("android.more.status.xp_disabled") to ChargeChipTone.Caution
-                XpRuntime.Level.ManagerOnly -> t("android.more.status.xp_manager_only") to ChargeChipTone.Caution
-                else -> t("android.more.status.xp_missing") to ChargeChipTone.Neutral
+                XpRuntime.Level.Active -> t("android.more.info.xp_short_active") to ChargeChipTone.Ok
+
+                XpRuntime.Level.Enabled -> t("android.more.info.xp_short_pending") to ChargeChipTone.Update
+
+                XpRuntime.Level.Framework, XpRuntime.Level.ManagerOnly ->
+                    t("android.more.info.xp_short_inactive") to ChargeChipTone.Caution
+
+                else -> t("android.more.info.xp_short_missing") to ChargeChipTone.Neutral
             }
             MoreInfoCard(
                 rootCell = MoreInfoCell(
                     label = t("android.more.info.root"),
-                    value = if (ui.rootOk) ui.rootEnv.ifBlank { "Root ✓" } else "Root ✗",
+                    value = compactRootEnvLabel(
+                        raw = ui.rootEnv,
+                        fallbackOk = t("android.onboarding.granted"),
+                        fallbackMissing = t("android.onboarding.badge.unauthorized"),
+                        rootOk = ui.rootOk,
+                    ),
                     tone = if (ui.rootOk) ChargeChipTone.Ok else ChargeChipTone.Warn,
                 ),
                 moduleCell = MoreInfoCell(
                     label = t("android.more.info.module"),
                     value = when {
                         !ui.modulePresent -> t("android.more.status.module_chip_missing")
-                        ui.moduleVersion.isNotBlank() -> ui.moduleVersion
+                        ui.moduleVersion.isNotBlank() -> compactModuleVersionLabel(ui.moduleVersion)
                         else -> t("android.more.status.module_chip_ok")
                     },
                     tone = if (ui.modulePresent) ChargeChipTone.Ok else ChargeChipTone.Warn,
@@ -119,36 +121,35 @@ fun MoreScreen(
                 onOpenXp = onOpenXp,
             )
 
-            // 1. 常用工具箱（瘦身后集中高频入口）
             ChargeSection(title = t("android.more.toolbox")) {
                 ChargeListRow(
                     title = t("android.more.appearance"),
                     summary = t("android.more.appearance_summary"),
                     leadingIcon = Icons.Outlined.Palette,
+                    showChevron = true,
                     onClick = onOpenAppearance,
                 )
-                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.updates"),
                     summary = t("android.more.updates_summary"),
                     leadingIcon = Icons.Outlined.Update,
+                    showChevron = true,
                     onClick = onOpenUpdates,
                 )
-                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.profiles"),
                     summary = t("android.more.profiles_summary"),
                     leadingIcon = Icons.Outlined.FolderCopy,
+                    showChevron = true,
                     onClick = onOpenProfiles,
                 )
-                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = "LSPosed / XP",
                     summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
                     leadingIcon = Icons.Outlined.Extension,
+                    showChevron = true,
                     onClick = onOpenXp,
                 )
-                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.debug_page.entry_title"),
                     leadingIcon = Icons.Outlined.BugReport,
@@ -167,11 +168,11 @@ fun MoreScreen(
                     } else {
                         null
                     },
+                    showChevron = true,
                     onClick = onOpenDebug,
                 )
             }
 
-            // 2. 偏好与权限
             ChargeSection(title = t("android.more.permissions.section")) {
                 ChargeListRow(
                     title = t("android.language.title"),
@@ -181,9 +182,9 @@ fun MoreScreen(
                         LocaleRepository.ENGLISH_LOCALE -> t("android.language.en_us")
                         else -> t("android.language.system")
                     },
+                    showChevron = true,
                     onClick = { languageDialog = true },
                 )
-                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.permissions.redetect"),
                     summary = permHint.ifBlank { t("android.more.permissions.summary") },
@@ -194,32 +195,34 @@ fun MoreScreen(
                         }
                     },
                 )
-                ChargeDivider(insetStart = 72.dp)
                 ChargeListRow(
                     title = t("android.more.permissions.tiles"),
                     summary = t("android.more.permissions.tiles_summary"),
                     leadingIcon = Icons.Outlined.GridView,
+                    showChevron = true,
                     onClick = { tileSheet = true },
                 )
             }
 
-            // 3. 关于
             ChargeSection(title = t("android.more.about")) {
-                ChargeListRow(
-                    title = t("android.more.version"),
-                    value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                )
-                ChargeDivider()
                 ChargeListRow(
                     title = t("android.more.package_name"),
                     value = BuildConfig.APPLICATION_ID,
                 )
-                ChargeDivider()
-                ChargeListRow(title = t("android.more.module_id"), value = BuildConfig.MODULE_ID)
-                ChargeDivider()
+                ChargeListRow(
+                    title = t("android.more.module_id"),
+                    value = BuildConfig.MODULE_ID,
+                )
                 ChargeListRow(
                     title = t("android.more.description"),
                     summary = t("android.more.description_summary"),
+                )
+                ChargeListRow(
+                    title = t("android.more.donate"),
+                    summary = t("android.more.donate_summary"),
+                    leadingIcon = Icons.Outlined.VolunteerActivism,
+                    showChevron = true,
+                    onClick = { donateDialog = true },
                 )
             }
         }
@@ -238,62 +241,68 @@ fun MoreScreen(
                 snackbar.showSnackbar(message)
             }
         }
-        AlertDialog(
+        val activeLang = when (languageSelection) {
+            LocaleRepository.DEFAULT_LOCALE, LocaleRepository.ENGLISH_LOCALE -> languageSelection
+            else -> LocaleRepository.SYSTEM_LOCALE
+        }
+        ChargeDialog(
+            title = t("android.language.title"),
             onDismissRequest = { languageDialog = false },
-            title = { Text(t("android.language.title")) },
-            text = {
-                Column {
-                    TextButton(onClick = { selectLanguage(LocaleRepository.SYSTEM_LOCALE) }) {
-                        Text(t("android.language.system"))
+            dismissText = t("android.common.cancel"),
+        ) {
+            ChargeSection {
+                ChargeRadioRow(
+                    title = t("android.language.system"),
+                    selected = activeLang == LocaleRepository.SYSTEM_LOCALE,
+                    onClick = { selectLanguage(LocaleRepository.SYSTEM_LOCALE) },
+                )
+                ChargeRadioRow(
+                    title = t("android.language.zh_cn"),
+                    selected = activeLang == LocaleRepository.DEFAULT_LOCALE,
+                    onClick = { selectLanguage(LocaleRepository.DEFAULT_LOCALE) },
+                )
+                ChargeRadioRow(
+                    title = t("android.language.en_us"),
+                    selected = activeLang == LocaleRepository.ENGLISH_LOCALE,
+                    onClick = { selectLanguage(LocaleRepository.ENGLISH_LOCALE) },
+                )
+            }
+            ChargeSecondaryButton(
+                text = t("android.language.refresh"),
+                onClick = {
+                    languageDialog = false
+                    scope.launch {
+                        val ok = container.localeRepository.refreshLanguagePack()
+                        snackbar.showSnackbar(
+                            container.localeRepository.messages.value.t(
+                                if (ok) {
+                                    "android.language.refresh_success"
+                                } else {
+                                    "android.language.refresh_failed"
+                                },
+                            ),
+                        )
                     }
-                    TextButton(onClick = { selectLanguage(LocaleRepository.DEFAULT_LOCALE) }) {
-                        Text(t("android.language.zh_cn"))
-                    }
-                    TextButton(onClick = { selectLanguage(LocaleRepository.ENGLISH_LOCALE) }) {
-                        Text(t("android.language.en_us"))
-                    }
-                    TextButton(
-                        onClick = {
-                            languageDialog = false
-                            scope.launch {
-                                val ok = container.localeRepository.refreshLanguagePack()
-                                snackbar.showSnackbar(
-                                    container.localeRepository.messages.value.t(
-                                        if (ok) {
-                                            "android.language.refresh_success"
-                                        } else {
-                                            "android.language.refresh_failed"
-                                        },
-                                    ),
-                                )
-                            }
-                        },
-                    ) {
-                        Text(t("android.language.refresh"))
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { languageDialog = false }) {
-                    Text(t("android.common.cancel"))
-                }
-            },
-        )
+                },
+            )
+        }
     }
 
     if (tileSheet) {
-        AlertDialog(
+        ChargeDialog(
+            title = t("android.more.permissions.tiles"),
+            summary = t("android.more.dialog.tiles_body"),
             onDismissRequest = { tileSheet = false },
-            title = { Text(t("android.more.permissions.tiles")) },
-            text = {
-                Text(t("android.more.dialog.tiles_body"))
-            },
-            confirmButton = {
-                TextButton(onClick = { tileSheet = false }) {
-                    Text(t("android.common.got_it"))
-                }
-            },
+            confirmText = t("android.common.got_it"),
+            onConfirm = { tileSheet = false },
+        )
+    }
+
+    if (donateDialog) {
+        DonateDialog(
+            scope = scope,
+            onDismiss = { donateDialog = false },
+            onMessage = { snackbar.showSnackbar(it) },
         )
     }
 }

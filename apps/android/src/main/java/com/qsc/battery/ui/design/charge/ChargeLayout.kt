@@ -1,102 +1,474 @@
 package com.qsc.battery.ui.design.charge
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import com.qsc.battery.data.i18n.t
+import com.qsc.battery.ui.theme.BottomBarStyle
+import com.qsc.battery.ui.theme.LocalBottomBarPadding
+import com.qsc.battery.ui.theme.LocalBottomBarStyle
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixLargeTopAppBar
+
+data class ChargeNavTabItem(
+    val selected: Boolean,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val label: String,
+    val onClick: () -> Unit,
+)
 
 @Composable
 fun ChargeThemeProvider(
     colors: ChargeColors,
     content: @Composable () -> Unit,
 ) {
+    val typography = chargeTypography(MaterialTheme.typography)
     CompositionLocalProvider(
         LocalChargeColors provides colors,
-        LocalChargeTypography provides chargeTypography(),
+        LocalChargeTypography provides typography,
         LocalChargeDimens provides ChargeDimens(),
         content = content,
     )
 }
 
-@Composable
-fun StatusScrim(modifier: Modifier = Modifier) {
-    val bg = ChargeTheme.colors.scrimTop
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .windowInsetsTopHeight(WindowInsets.statusBars)
-            .background(
-                Brush.verticalGradient(
-                    listOf(bg.copy(alpha = 0.92f), bg.copy(alpha = 0.45f), bg.copy(alpha = 0f)),
-                ),
-            )
-            .zIndex(8f),
-    )
-}
-
-/** 底部导航栏：MD3 NavigationBar，自动避开系统导航条。 */
-@Composable
-fun ImmersiveBottomBar(
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    NavigationBar(
-        modifier = modifier,
-        containerColor = ChargeTheme.colors.surface,
-        contentColor = ChargeTheme.colors.ink,
-        content = content,
-    )
-}
-
+/**
+ * 根导航外壳：同时支持常规贴底（Docked）与悬浮胶囊（Floating）两种底栏，
+ * 并在 Material 3 与 HyperOS 风格下自动切换对应的底栏实现与内容底部安全留白。
+ */
 @Composable
 fun ChargeScaffold(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState? = null,
-    bottomBar: @Composable () -> Unit = {},
+    showBottomBar: Boolean = false,
+    navItems: List<ChargeNavTabItem> = emptyList(),
     content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ChargeTheme.colors.background),
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                content()
-                snackbarHostState?.let {
-                    SnackbarHost(
-                        hostState = it,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(16.dp)
-                            .windowInsetsPadding(WindowInsets.navigationBars),
-                    )
+    val uiStyle = LocalUiStyle.current
+    val barStyle = LocalBottomBarStyle.current
+    val floating = showBottomBar && barStyle == BottomBarStyle.Floating
+    val docked = showBottomBar && barStyle == BottomBarStyle.Docked
+    val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val contentBottomPadding = when {
+        floating && uiStyle == UiStyle.Miuix -> 100.dp + navBottomInset
+        floating -> 94.dp + navBottomInset
+        docked -> 20.dp
+        else -> 24.dp + navBottomInset
+    }
+
+    CompositionLocalProvider(LocalBottomBarPadding provides contentBottomPadding) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(ChargeTheme.colors.background),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    content()
+                    snackbarHostState?.let {
+                        SnackbarHost(
+                            hostState = it,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = if (floating) 84.dp else 16.dp)
+                                .then(
+                                    if (docked) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                                ),
+                        )
+                    }
+                }
+                if (docked && navItems.isNotEmpty()) {
+                    ChargeDockedBottomBar(items = navItems, uiStyle = uiStyle)
                 }
             }
-            bottomBar()
+            if (floating && navItems.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    ChargeFloatingBottomBar(items = navItems, uiStyle = uiStyle)
+                }
+            }
         }
-        StatusScrim(modifier = Modifier.align(Alignment.TopCenter))
+    }
+}
+
+@Composable
+private fun ChargeDockedBottomBar(
+    items: List<ChargeNavTabItem>,
+    uiStyle: UiStyle,
+) {
+    val haptics = rememberChargeHaptics()
+    if (uiStyle == UiStyle.Miuix) {
+        MiuixNavigationBar(color = MiuixTheme.colorScheme.surface) {
+            items.forEach { item ->
+                MiuixNavigationBarItem(
+                    selected = item.selected,
+                    onClick = {
+                        if (!item.selected) haptics.tick()
+                        item.onClick()
+                    },
+                    icon = if (item.selected) item.selectedIcon else item.icon,
+                    label = item.label,
+                )
+            }
+        }
+        return
+    }
+    NavigationBar(
+        containerColor = ChargeTheme.colors.surface,
+        contentColor = ChargeTheme.colors.ink,
+    ) {
+        items.forEach { item ->
+            ChargeNavItem(
+                selected = item.selected,
+                icon = item.icon,
+                selectedIcon = item.selectedIcon,
+                label = item.label,
+                onClick = item.onClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChargeFloatingBottomBar(
+    items: List<ChargeNavTabItem>,
+    uiStyle: UiStyle,
+) {
+    val haptics = rememberChargeHaptics()
+    if (uiStyle == UiStyle.Miuix) {
+        FloatingNavigationBar(
+            color = MiuixTheme.colorScheme.surfaceContainer,
+            showDivider = true,
+        ) {
+            items.forEach { item ->
+                FloatingNavigationBarItem(
+                    selected = item.selected,
+                    onClick = {
+                        if (!item.selected) haptics.tick()
+                        item.onClick()
+                    },
+                    icon = if (item.selected) item.selectedIcon else item.icon,
+                    label = item.label,
+                )
+            }
+        }
+        return
+    }
+    Surface(
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = ChargeTheme.colors.surfaceHigh,
+        contentColor = ChargeTheme.colors.ink,
+        tonalElevation = 3.dp,
+        shadowElevation = 8.dp,
+        border = BorderStroke(0.5.dp, ChargeTheme.colors.stroke.copy(alpha = 0.45f)),
+    ) {
+        Row(
+            modifier = Modifier
+                .selectableGroup()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { item ->
+                ChargeFloatingPillItem(
+                    selected = item.selected,
+                    icon = if (item.selected) item.selectedIcon else item.icon,
+                    label = item.label,
+                    onClick = {
+                        if (!item.selected) haptics.tick()
+                        item.onClick()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 四个主 Tab（以及不折叠顶栏的控制台页）统一使用的页面骨架：
+ * 保持一致的 64dp 顶栏高度与标题基线，彻底消除切换 Tab 时的顶栏跳高。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChargeTabScaffold(
+    title: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    titleTrailing: (@Composable RowScope.() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val colors = ChargeTheme.colors
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        MiuixScaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = colors.background,
+            contentWindowInsets = WindowInsets.statusBars,
+            topBar = {
+                SmallTopAppBar(
+                    title = title,
+                    color = colors.background,
+                    navigationIcon = {
+                        if (onBack != null) {
+                            ChargeIconButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = t("android.common.back"),
+                                onClick = onBack,
+                            )
+                        }
+                    },
+                    actions = {
+                        titleTrailing?.invoke(this)
+                        actions()
+                    },
+                )
+            },
+            content = content,
+        )
+        return
+    }
+
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            style = ChargeTheme.typography.title,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        titleTrailing?.invoke(this)
+                    }
+                },
+                navigationIcon = {
+                    if (onBack != null) {
+                        ChargeIconButton(
+                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = t("android.common.back"),
+                            onClick = onBack,
+                        )
+                    }
+                },
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.background,
+                    scrolledContainerColor = colors.surface,
+                    navigationIconContentColor = colors.ink,
+                    titleContentColor = colors.ink,
+                    actionIconContentColor = colors.ink,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        content = content,
+    )
+}
+
+/**
+ * 二级页统一骨架：
+ * - Material 3：LargeFlexibleTopAppBar + exitUntilCollapsedScrollBehavior。
+ * - HyperOS：miuix TopAppBar 大标题折叠 + MiuixScrollBehavior + 纵向回弹。
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ChargePageScaffold(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val colors = ChargeTheme.colors
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        val scrollBehavior = MiuixScrollBehavior()
+        MiuixScaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = colors.background,
+            contentWindowInsets = WindowInsets.systemBars,
+            topBar = {
+                MiuixLargeTopAppBar(
+                    title = title,
+                    largeTitle = title,
+                    subtitle = subtitle.orEmpty(),
+                    color = colors.background,
+                    navigationIcon = {
+                        ChargeIconButton(
+                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = t("android.common.back"),
+                            onClick = onBack,
+                        )
+                    },
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .overScrollVertical(),
+            ) {
+                content(innerPadding)
+            }
+        }
+        return
+    }
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets.navigationBars,
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                subtitle = subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                    {
+                        Text(
+                            text = sub,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    ChargeIconButton(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = t("android.common.back"),
+                        onClick = onBack,
+                    )
+                },
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.background,
+                    scrolledContainerColor = colors.surface,
+                    navigationIconContentColor = colors.ink,
+                    titleContentColor = colors.ink,
+                    subtitleContentColor = colors.muted,
+                    actionIconContentColor = colors.ink,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        content = content,
+    )
+}
+
+/** 带标准纵向滚动与页面边距的二级页面容器。 */
+@Composable
+fun ChargeScrollSubpage(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ChargePageScaffold(
+        title = title,
+        onBack = onBack,
+        modifier = modifier,
+        subtitle = subtitle,
+        actions = actions,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
+                .padding(
+                    start = ChargeTheme.dimens.pageHorizontal,
+                    end = ChargeTheme.dimens.pageHorizontal,
+                    top = ChargeTheme.dimens.pageContentTop,
+                    bottom = 28.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+            content = content,
+        )
     }
 }
 
@@ -116,6 +488,7 @@ fun ChargePage(
         if (includeStatusSpacer) {
             Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         }
+        Spacer(modifier = Modifier.height(0.dp))
         content()
     }
 }

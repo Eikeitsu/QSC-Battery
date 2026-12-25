@@ -12,8 +12,6 @@
     <string name="settings_theme">Color mode</string>
     <string name="settings_color_palette">Color palette</string>
     <string name="settings_miuix_monet">Use dynamic colors in MIUIX</string>
-    <string name="icon_switch_title">Alternative launcher icon</string>
-    <string name="icon_switch_summary">Change the icon shown for the app on the launcher</string>
     <string name="tile_label">Charge Control</string>
     <string name="tile_description">View or toggle the module soft switch</string>
     <string name="tile_charge_full_label">Stop when full</string>

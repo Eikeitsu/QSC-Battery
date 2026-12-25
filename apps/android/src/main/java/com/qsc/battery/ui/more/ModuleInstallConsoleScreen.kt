@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,8 +39,8 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
+import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeTopBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -137,7 +140,6 @@ fun ModuleInstallConsoleScreen(
                     if (r.err.isNotBlank()) r.err.lineSequence().forEach { log("! $it") }
                     log("# exit=${r.code}")
                     val out = (r.out + "\n" + r.err)
-                    // 中英安装文案都认；品牌行稳定含 QSC-Battery
                     val customizeStarted =
                         out.contains("QSC-Battery") &&
                             (out.contains("充电控制") || out.contains("Charge control"))
@@ -152,7 +154,6 @@ fun ModuleInstallConsoleScreen(
                         log("# ok: installer accepted module")
                         break
                     }
-                    // 已进入本模块 customize：勿再换安装器重跑
                     if (customizeStarted) {
                         log("# customize already ran — stop trying other installers")
                         break
@@ -169,7 +170,6 @@ fun ModuleInstallConsoleScreen(
                     success = true
                 }
             } finally {
-                // CLI 成功 / 彻底失败：清 flag。打开管理器时保留，供稍后 customize 使用。
                 if (installed || !success) {
                     root.exec(
                         "([ -f '${ModulePaths.INSTALL_AUTO}' ] && rm -f -- '${ModulePaths.INSTALL_AUTO}'); true " +
@@ -214,107 +214,116 @@ fun ModuleInstallConsoleScreen(
         scroll.animateScrollTo(scroll.maxValue)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ChargeTopBar(title = t("android.module_install.title"), onBack = onBack)
-        if (running) {
-            if (progress > 0f && progress < 1f) {
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = ChargeTheme.colors.accent,
-                    trackColor = ChargeTheme.colors.stroke,
-                )
-            } else {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = ChargeTheme.colors.accent,
-                    trackColor = ChargeTheme.colors.stroke,
-                )
-            }
-        }
+    ChargeTabScaffold(
+        title = t("android.module_install.title"),
+        onBack = onBack,
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-                .padding(top = 8.dp, bottom = ChargeTheme.dimens.sectionGap),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(innerPadding),
         ) {
-            Text(
-                text = t("android.module_install.description"),
-                style = ChargeTheme.typography.caption,
-                color = ChargeTheme.colors.muted,
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ConsoleBg)
-                    .padding(12.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    if (lines.isEmpty()) {
-                        Text(
-                            text = t("android.module_install.waiting"),
-                            color = ConsoleFg.copy(alpha = 0.5f),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                        )
-                    }
-                    lines.forEach { line ->
-                        val color = when {
-                            line.startsWith("!") -> ConsoleErr
-                            line.startsWith("# ok") || line.startsWith("# saved") -> ConsoleAccent
-                            line.startsWith("#") -> ConsoleWarn
-                            line.startsWith("$") -> ConsoleAccent
-                            else -> ConsoleFg
-                        }
-                        Text(
-                            text = line,
-                            color = color,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            fontWeight = if (line.startsWith("$")) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (done) {
-                    ChargeSecondaryButton(
-                        text = t("android.module_install.retry"),
-                        modifier = Modifier.weight(1f),
-                        enabled = !running,
-                        onClick = {
-                            scope.launch { runInstall() }
-                        },
-                    )
-                    ChargePrimaryButton(
-                        text = t(
-                            if (success) "android.common.done" else "android.common.back",
-                        ),
-                        compact = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = onFinished,
+            if (running) {
+                if (progress > 0f && progress < 1f) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                        color = ChargeTheme.colors.accent,
+                        trackColor = ChargeTheme.colors.stroke,
                     )
                 } else {
-                    ChargeSecondaryButton(
-                        text = t("android.module_install.cancel"),
-                        enabled = !running,
-                        onClick = onBack,
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                        color = ChargeTheme.colors.accent,
+                        trackColor = ChargeTheme.colors.stroke,
                     )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
+                    .padding(top = 8.dp, bottom = ChargeTheme.dimens.sectionGap)
+                    .windowInsetsPadding(WindowInsets.navigationBars),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = t("android.module_install.description"),
+                    style = ChargeTheme.typography.caption,
+                    color = ChargeTheme.colors.muted,
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ConsoleBg)
+                        .padding(12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (lines.isEmpty()) {
+                            Text(
+                                text = t("android.module_install.waiting"),
+                                color = ConsoleFg.copy(alpha = 0.5f),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        lines.forEach { line ->
+                            val color = when {
+                                line.startsWith("!") -> ConsoleErr
+                                line.startsWith("# ok") || line.startsWith("# saved") -> ConsoleAccent
+                                line.startsWith("#") -> ConsoleWarn
+                                line.startsWith("$") -> ConsoleAccent
+                                else -> ConsoleFg
+                            }
+                            Text(
+                                text = line,
+                                color = color,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                fontWeight = if (line.startsWith("$")) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (done) {
+                        ChargeSecondaryButton(
+                            text = t("android.module_install.retry"),
+                            modifier = Modifier.weight(1f),
+                            enabled = !running,
+                            onClick = {
+                                scope.launch { runInstall() }
+                            },
+                        )
+                        ChargePrimaryButton(
+                            text = t(
+                                if (success) "android.common.done" else "android.common.back",
+                            ),
+                            compact = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = onFinished,
+                        )
+                    } else {
+                        ChargeSecondaryButton(
+                            text = t("android.module_install.cancel"),
+                            enabled = !running,
+                            onClick = onBack,
+                        )
+                    }
                 }
             }
         }

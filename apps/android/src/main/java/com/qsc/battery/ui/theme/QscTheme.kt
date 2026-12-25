@@ -2,19 +2,31 @@ package com.qsc.battery.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import com.qsc.battery.ui.design.charge.ChargeThemeProvider
+import com.qsc.battery.ui.design.charge.chargeColorsFromMiuix
 import com.qsc.battery.ui.design.charge.chargeColorsFromScheme
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 val LocalColorMode = staticCompositionLocalOf { ColorMode.SYSTEM }
 
@@ -22,6 +34,12 @@ val LocalColorMode = staticCompositionLocalOf { ColorMode.SYSTEM }
 val wallpaperColorSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+fun supportsSpec2025(style: PaletteStyle): Boolean = when (style) {
+    PaletteStyle.TonalSpot, PaletteStyle.Neutral, PaletteStyle.Vibrant, PaletteStyle.Expressive -> true
+    else -> false
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun QscTheme(
     settings: ThemeSettings,
@@ -34,9 +52,15 @@ fun QscTheme(
         mode.isDark -> true
         else -> false
     }
-    val amoled = mode.isAmoled && dark
+    val amoled = dark && settings.pureBlack
 
-    LaunchedEffect(settings.colorMode, settings.dynamicColor, settings.keyColor) {
+    LaunchedEffect(
+        settings.uiStyle,
+        settings.colorMode,
+        settings.pureBlack,
+        settings.dynamicColor,
+        settings.keyColor,
+    ) {
         ThemeBootGuard.markThemeReady(context)
     }
 
@@ -44,28 +68,110 @@ fun QscTheme(
     val style = runCatching {
         PaletteStyle.valueOf(settings.paletteStyle.wire)
     }.getOrDefault(PaletteStyle.TonalSpot)
+    val specVersion = if (settings.colorSpec == "SPEC_2025" && supportsSpec2025(style)) {
+        ColorSpec.SpecVersion.SPEC_2025
+    } else {
+        ColorSpec.SpecVersion.SPEC_2021
+    }
     val seedScheme = rememberDynamicColorScheme(
         seedColor = seed,
         isDark = dark,
         isAmoled = amoled,
         style = style,
+        specVersion = specVersion,
     )
-    // 任何模式都用完整的 MD3 色调方案：壁纸取色开启且系统支持时取自壁纸，否则由种子色生成
     val baseScheme = if (settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         seedScheme
     }
     val scheme = if (amoled) {
-        baseScheme.copy(background = Color.Black, surface = Color.Black)
+        baseScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLowest = Color.Black,
+        )
     } else {
         baseScheme
     }
-    val colors = chargeColorsFromScheme(scheme, dark = dark, amoled = amoled)
 
-    CompositionLocalProvider(LocalColorMode provides mode) {
-        MaterialTheme(colorScheme = scheme) {
-            ChargeThemeProvider(colors = colors, content = content)
+    val systemDensity = LocalDensity.current
+    val scaledDensity = remember(systemDensity, settings.uiScale) {
+        Density(systemDensity.density * settings.uiScale, systemDensity.fontScale)
+    }
+
+    CompositionLocalProvider(
+        LocalDensity provides scaledDensity,
+        LocalColorMode provides mode,
+        LocalUiStyle provides settings.uiStyle,
+        LocalBottomBarStyle provides settings.bottomBarStyle,
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+        ) {
+            when (settings.uiStyle) {
+                UiStyle.Material -> {
+                    val colors = chargeColorsFromScheme(scheme, dark = dark, amoled = amoled)
+                    ChargeThemeProvider(colors = colors, content = content)
+                }
+
+                UiStyle.Miuix -> {
+                    MiuixThemeBranch(
+                        settings = settings,
+                        seed = seed,
+                        dark = dark,
+                        amoled = amoled,
+                        content = content,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixThemeBranch(
+    settings: ThemeSettings,
+    seed: Color,
+    dark: Boolean,
+    amoled: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val miuixMode = when {
+        settings.colorMode.isSystem -> ColorSchemeMode.MonetSystem
+        settings.colorMode.isDark -> ColorSchemeMode.MonetDark
+        else -> ColorSchemeMode.MonetLight
+    }
+    val miuixKey = if (settings.dynamicColor && wallpaperColorSupported) null else seed
+    val miuixSpec = if (settings.colorSpec == "SPEC_2025") {
+        ThemeColorSpec.Spec2025
+    } else {
+        ThemeColorSpec.Spec2021
+    }
+    val miuixPalette = runCatching {
+        ThemePaletteStyle.valueOf(settings.paletteStyle.wire)
+    }.getOrDefault(ThemePaletteStyle.TonalSpot)
+    val controller = remember(miuixMode, miuixKey, miuixSpec, miuixPalette, dark) {
+        ThemeController(
+            colorSchemeMode = miuixMode,
+            keyColor = miuixKey,
+            colorSpec = miuixSpec,
+            paletteStyle = miuixPalette,
+            isDark = dark,
+        )
+    }
+    MiuixTheme(controller = controller) {
+        val raw = MiuixTheme.colorScheme
+        if (amoled) {
+            val pureBlackColors = raw.copy(background = Color.Black, surface = Color.Black)
+            val chargeColors = chargeColorsFromMiuix(pureBlackColors, dark = dark, amoled = true)
+            MiuixTheme(colors = pureBlackColors) {
+                ChargeThemeProvider(colors = chargeColors, content = content)
+            }
+        } else {
+            val chargeColors = chargeColorsFromMiuix(raw, dark = dark, amoled = false)
+            ChargeThemeProvider(colors = chargeColors, content = content)
         }
     }
 }
