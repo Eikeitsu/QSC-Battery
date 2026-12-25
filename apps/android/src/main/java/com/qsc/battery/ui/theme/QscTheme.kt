@@ -40,7 +40,7 @@ fun QscTheme(
     }
     val amoled = mode.isAmoled && dark
 
-    LaunchedEffect(settings.colorMode, settings.keyColor) {
+    LaunchedEffect(settings.colorMode, settings.dynamicColor, settings.keyColor) {
         ThemeBootGuard.markThemeReady(context)
     }
 
@@ -54,21 +54,22 @@ fun QscTheme(
         isAmoled = amoled,
         style = style,
     )
-    val scheme = if (mode.isMonet && settings.wallpaperColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val dynamic = settings.dynamicColor
+    val scheme = if (dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         seedScheme
     }
 
-    // 动态取色：整套 MD3 色调层级；其余模式保持中性底色 + 种子色强调
+    // 动态取色：整套 MD3 色调层级；关闭时保持中性底色 + 种子色强调
     val colors = when {
-        mode.isMonet -> chargeColorsFromScheme(scheme, dark = dark, amoled = amoled)
+        dynamic -> chargeColorsFromScheme(scheme, dark = dark, amoled = amoled)
         dark -> chargeDarkColors(accent = seed, amoled = mode.isAmoled)
         else -> chargeLightColors(accent = seed)
     }
 
     val m3 = when {
-        mode.isMonet -> scheme.copy(
+        dynamic -> scheme.copy(
             background = colors.background,
             surface = if (amoled) colors.background else scheme.surface,
         )

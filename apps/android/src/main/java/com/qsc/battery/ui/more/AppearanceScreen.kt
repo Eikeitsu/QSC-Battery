@@ -38,6 +38,7 @@ import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.theme.ColorMode
 import com.qsc.battery.ui.theme.ThemeSettings
+import com.qsc.battery.ui.theme.wallpaperColorSupported
 import kotlinx.coroutines.launch
 
 @Composable
@@ -82,9 +83,6 @@ fun AppearanceScreen(
                 ColorMode.LIGHT to t("android.appearance.mode.light"),
                 ColorMode.DARK to t("android.appearance.mode.dark"),
                 ColorMode.DARK_AMOLED to t("android.appearance.mode.amoled"),
-                ColorMode.MONET_SYSTEM to t("android.appearance.mode.monet_system"),
-                ColorMode.MONET_LIGHT to t("android.appearance.mode.monet_light"),
-                ColorMode.MONET_DARK to t("android.appearance.mode.monet_dark"),
             )
             modes.chunked(2).forEach { row ->
                 Row(
@@ -130,6 +128,21 @@ fun AppearanceScreen(
                     }
                     if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
+            }
+
+            ChargeSection {
+                ChargeToggleRow(
+                    title = t("android.appearance.dynamic_color"),
+                    checked = settings.dynamicColor,
+                    summary = if (wallpaperColorSupported) {
+                        t("android.appearance.dynamic_color_summary")
+                    } else {
+                        t("android.appearance.dynamic_color_summary_seed")
+                    },
+                    onCheckedChange = {
+                        scope.launch { container.settingsRepository.setDynamicColor(it) }
+                    },
+                )
             }
 
             Text(

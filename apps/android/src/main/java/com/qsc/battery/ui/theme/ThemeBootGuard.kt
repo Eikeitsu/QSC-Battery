@@ -35,5 +35,6 @@ object ThemeBootGuard {
 
     fun safeSettings(base: ThemeSettings): ThemeSettings = base.copy(
         colorMode = ColorMode.SYSTEM,
+        dynamicColor = false,
     )
 }

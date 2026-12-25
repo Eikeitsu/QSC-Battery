@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,7 +32,6 @@ import com.qsc.battery.ui.design.charge.ChargeLargeTopBarPage
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.theme.PaletteStyleName
 import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.wallpaperColorSupported
@@ -77,19 +77,11 @@ fun ColorPaletteScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
-            ChargeSection {
-                ChargeToggleRow(
-                    title = t("android.appearance.palette.wallpaper"),
-                    checked = settings.wallpaperColor && wallpaperColorSupported,
-                    summary = if (wallpaperColorSupported) {
-                        t("android.appearance.palette.wallpaper_summary")
-                    } else {
-                        t("android.appearance.palette.wallpaper_unsupported")
-                    },
-                    enabled = wallpaperColorSupported,
-                    onCheckedChange = {
-                        scope.launch { container.settingsRepository.setWallpaperColor(it) }
-                    },
+            if (settings.dynamicColor && wallpaperColorSupported) {
+                Text(
+                    text = t("android.appearance.palette.dynamic_hint"),
+                    style = ChargeTheme.typography.caption,
+                    color = ChargeTheme.colors.muted,
                 )
             }
 

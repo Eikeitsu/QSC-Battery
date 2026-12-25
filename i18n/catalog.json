@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "version": 1,
-  "updated_at": "2026-12-24T08:49:43.403Z",
+  "updated_at": "2026-12-25T03:26:57.908Z",
   "fallback_locale": "zh-CN",
   "locales": {
     "zh-CN": {
       "revision": 1,
-      "content_fnv": "281c9a43",
+      "content_fnv": "74250f92",
       "file": "locales/zh-CN.json"
     },
     "en-US": {
       "revision": 1,
-      "content_fnv": "07534e8c",
+      "content_fnv": "7942c12b",
       "file": "locales/en-US.json"
     }
   }

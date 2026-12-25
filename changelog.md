@@ -16,7 +16,7 @@
 - **优化（充电动画）**：全部 9 套动画改为逐帧累加的相位时钟，电流变化时只改变速度、画面不再跳帧，长时间运行也不会在整点突跳；电流值平滑过渡后再驱动动画强度；未充电时停帧（液体待机降到 30 帧），遵循系统「动画时长缩放」（关闭动画时静止）；动画状态只在绘制阶段读取、路径与采样缓冲复用，减少重组与内存分配；重力传感器降到界面刷新频率，并随页面前后台自动注册 / 注销
 - **优化（充电动画视觉）**：脉冲波纹加柔光晕；轨道拖尾渐隐渐细；电量块呼吸更柔和、充电波带缓动；普通填充低电量红→橙→主题色平滑过渡；霓虹沿进度增加流光；液体上升模式水下气泡可见；同心环各环错相闪烁；等离子粒子数随电流变化
 - **修复（充电动画）**：液体动画运行越久波浪越快；电量块、普通填充的高光渐变锚点错位导致高光偏移
-- **优化（Material 3）**：新增「跟随系统壁纸取色」（Android 12+），莫奈模式下背景、卡片、文字、描边改用完整的 Material 3 色调层级；底部 Tab 切换、二级页面推入、列表展开改用弹性动效；「我的」及外观、配色、配置档案、XP、更新、排障等页面改为可折叠大标题顶栏，上滑时收起为常规标题栏
+- **优化（Material 3）**：颜色模式精简为「跟随系统 / 浅色 / 深色 / 纯黑」四项，原三个「动态 ·」模式合并为外观页的「动态取色」开关，可与任意深浅色搭配（此前选择「动态 ·」模式的用户升级后回到「跟随系统」）；开启后背景、卡片、文字、描边改用完整的 Material 3 色调层级，Android 12+ 取自系统壁纸，更低版本取自种子色；底部 Tab 切换、二级页面推入、列表展开改用弹性动效；「我的」及外观、配色、配置档案、XP、更新、排障等页面改为可折叠大标题顶栏，上滑时收起为常规标题栏
 
 ### English
 
@@ -31,7 +31,7 @@
 - **Charging animations (performance)**: All 9 animations now run on a per-frame accumulated phase clock, so a change in charge current only changes the speed without the picture jumping, and long sessions no longer jump on the hour. The charge current is smoothed before it drives animation intensity. Animations stop when not charging (the liquid idle state drops to 30 fps) and follow the system "Animator duration scale" (static when animations are off). Animation state is read only in the draw phase and paths and sample buffers are reused, reducing recomposition and allocations. The gravity sensor now runs at UI rate and registers / unregisters with the screen lifecycle.
 - **Charging animations (visuals)**: Pulse waves gain a soft halo; orbit trails fade and thin out; the block battery breathes more gently and its charge wave eases; the solid fill blends smoothly from red to orange to the theme color at low levels; neon adds a light streak along the progress; submerged bubbles are visible in the rising-liquid mode; concentric rings shimmer out of phase; plasma particle count follows the charge current.
 - **Charging animations (fixes)**: The liquid waves sped up the longer the animation ran; the highlight gradients on the block and solid batteries were anchored to the wrong origin, shifting the highlight.
-- **Material 3**: Added "Use wallpaper colors" (Android 12+); Monet modes now use the full Material 3 tonal palette for backgrounds, cards, text, and outlines. Bottom tab switches, secondary screen transitions, and list expansion now use spring motion. The More tab and the Appearance, Palette, Profiles, XP, Updates, and Diagnostics screens use a collapsing large title bar that shrinks to a regular bar as you scroll.
+- **Material 3**: Color modes are trimmed to System / Light / Dark / Black AMOLED; the three "Dynamic ·" modes are merged into a single "Dynamic color" switch on the Appearance screen that pairs with any light or dark mode (users who had a "Dynamic ·" mode selected fall back to System after updating). When on, backgrounds, cards, text, and outlines use the full Material 3 tonal palette, taken from the wallpaper on Android 12+ and from the seed color on older versions. Bottom tab switches, secondary screen transitions, and list expansion now use spring motion. The More tab and the Appearance, Palette, Profiles, XP, Updates, and Diagnostics screens use a collapsing large title bar that shrinks to a regular bar as you scroll.
 
 ## 2026.12.09
 

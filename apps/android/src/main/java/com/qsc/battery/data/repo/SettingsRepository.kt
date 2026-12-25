@@ -30,7 +30,7 @@ class SettingsRepository(private val context: Context) {
         val keyColor = intPreferencesKey("key_color")
         val colorStyle = stringPreferencesKey("color_style")
         val colorSpec = stringPreferencesKey("color_spec")
-        val wallpaperColor = booleanPreferencesKey("wallpaper_color")
+        val dynamicColor = booleanPreferencesKey("dynamic_color")
         val alternativeIcon = booleanPreferencesKey("alternative_icon")
         val dynamicBatteryIcon = booleanPreferencesKey("dynamic_battery_icon")
         val homeProfileSwitcher = booleanPreferencesKey("home_profile_switcher")
@@ -55,7 +55,7 @@ class SettingsRepository(private val context: Context) {
             keyColor = prefs[Keys.keyColor] ?: 0xFF0B6E4F.toInt(),
             paletteStyle = PaletteStyleName.fromWire(prefs[Keys.colorStyle]),
             colorSpec = prefs[Keys.colorSpec] ?: "SPEC_2021",
-            wallpaperColor = prefs[Keys.wallpaperColor] ?: false,
+            dynamicColor = prefs[Keys.dynamicColor] ?: false,
             alternativeIcon = prefs[Keys.alternativeIcon] ?: false,
             // 默认关：避免安装后立即切换 alias 导致部分桌面「无图标」
             dynamicBatteryIcon = prefs[Keys.dynamicBatteryIcon] ?: false,
@@ -126,8 +126,8 @@ class SettingsRepository(private val context: Context) {
         context.settingsStore.edit { it[Keys.colorSpec] = spec }
     }
 
-    suspend fun setWallpaperColor(enabled: Boolean) {
-        context.settingsStore.edit { it[Keys.wallpaperColor] = enabled }
+    suspend fun setDynamicColor(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.dynamicColor] = enabled }
     }
 
     suspend fun setAlternativeIcon(enabled: Boolean) {

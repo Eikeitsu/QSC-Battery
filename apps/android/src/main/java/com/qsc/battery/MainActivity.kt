@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(forceSafe) {
                     if (forceSafe) {
                         container.settingsRepository.setColorMode(ColorMode.SYSTEM)
+                        container.settingsRepository.setDynamicColor(false)
                     }
                 }
                 LaunchedEffect(container) {

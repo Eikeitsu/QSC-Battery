@@ -2,25 +2,22 @@ package com.qsc.battery.ui.theme
 
 import com.qsc.battery.data.i18n.I18nMessages
 
-/** 颜色模式（含动态取色 / 纯黑）。 */
+/** 深浅色模式；是否动态取色由 [ThemeSettings.dynamicColor] 单独控制。 */
 enum class ColorMode(val value: Int) {
     SYSTEM(0),
     LIGHT(1),
     DARK(2),
-    MONET_SYSTEM(3),
-    MONET_LIGHT(4),
-    MONET_DARK(5),
     DARK_AMOLED(6),
     ;
 
     companion object {
+        /** 无法识别的值（含已移除的模式）一律回落到跟随系统 */
         fun fromValue(value: Int) = entries.find { it.value == value } ?: SYSTEM
     }
 
-    val isSystem: Boolean get() = value == 0 || value == 3
-    val isDark: Boolean get() = value == 2 || value == 5 || value == 6
-    val isAmoled: Boolean get() = value == 6
-    val isMonet: Boolean get() = value >= 3
+    val isSystem: Boolean get() = this == SYSTEM
+    val isDark: Boolean get() = this == DARK || this == DARK_AMOLED
+    val isAmoled: Boolean get() = this == DARK_AMOLED
 }
 
 enum class PaletteStyleName(val wire: String) {
@@ -156,8 +153,8 @@ data class ThemeSettings(
     val keyColor: Int = 0xFF0B6E4F.toInt(),
     val paletteStyle: PaletteStyleName = PaletteStyleName.TonalSpot,
     val colorSpec: String = "SPEC_2021",
-    /** 动态取色时改用系统壁纸色（Android 12+），忽略种子色 */
-    val wallpaperColor: Boolean = false,
+    /** 动态取色：整套界面按 MD3 色调层级着色，Android 12+ 取自系统壁纸，更低版本取自种子色 */
+    val dynamicColor: Boolean = false,
     val alternativeIcon: Boolean = false,
     val dynamicBatteryIcon: Boolean = false,
     /** 首页是否展示配置档快捷切换（默认关） */
