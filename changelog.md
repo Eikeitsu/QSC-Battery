@@ -23,6 +23,7 @@
 - **优化（App 动态页）**：充电事件改为按日期分组（今天 / 昨天）的时间线，带事件类型图标，可按插拔 / 充电 / 告警筛选；顶栏提供刷新、分享与清空
 - **优化（App「我的」页）**：顶部新增信息卡，集中展示 App 版本以及 Root、模块、XP 三项状态，点 XP 状态可直接进入 XP 页
 - **优化（App 安装包体积）**：网络请求改用系统自带组件，移除 OkHttp 与未使用的 libsu io 依赖，并收紧混淆保留规则，release 包更小
+- **优化（App 策略页自动保存）**：去掉底部的大「保存」按钮，开关、选项和数值修改后自动保存并提示「已保存，下一轮循环生效」，可点「撤销」还原；连续修改会合并为一次写入，只写有变化的项，写入失败时界面回到原值；离开页面或退到后台前会先把未保存的改动写入，不再出现改完忘记保存的情况
 
 ### English
 
@@ -44,6 +45,7 @@
 - **UI (Android App activity)**: Charge events are shown as a timeline grouped by date (Today / Yesterday), with an icon per event type and filters for plug / charge / alert events. The top bar offers refresh, share, and clear.
 - **UI (Android App More tab)**: A new info card at the top shows the app version plus root, module, and XP status; tapping the XP status opens the XP screen.
 - **Android App size**: Network requests now use the platform's built-in HTTP client, OkHttp and the unused libsu io dependency are removed, and the shrinker keep rules are tightened for a smaller release APK.
+- **UI (Android App config auto-save)**: Removed the large bottom Save button. Changes to switches, options, and values are now saved automatically, with a "Saved, takes effect next cycle" message and an Undo action. Rapid edits are merged into a single write, only changed items are written, and a failed write puts the UI back to the previous value. Pending changes are written before you leave the screen or send the app to the background, so nothing is lost by forgetting to save.
 
 ## 2026.12.09
 

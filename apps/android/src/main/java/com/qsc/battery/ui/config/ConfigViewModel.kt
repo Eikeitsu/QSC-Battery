@@ -5,13 +5,19 @@ import androidx.lifecycle.viewModelScope
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.model.ConfigKeys
 import com.qsc.battery.data.model.CurrentConfig
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class ConfigUiState(
     val conf: Map<String, String> = emptyMap(),
@@ -24,17 +30,48 @@ data class ConfigUiState(
     val quietSchedules: List<String> = emptyList(),
     val nightSchedules: List<String> = emptyList(),
     val lastSaveMessage: String? = null,
+    /** 本次提示是否可撤销（撤销自身产生的保存不再提供撤销） */
+    val saveUndoable: Boolean = false,
     val lastDaemonMessage: String? = null,
+)
+
+/** 一次自动保存前的旧值，供「撤销」恢复。 */
+private class UndoSnapshot(
+    val conf: Map<String, String>,
+    val current: CurrentConfig?,
 )
 
 /**
  * 策略页：读写 Magisk config/current；不经 XP 写充电节点。
+ *
+ * 改动自动保存：
+ * - 防抖：编辑停顿 [SAVE_DEBOUNCE_MS] 后再写，连续改动合并成一次；
+ * - 节流：写入串行（单飞），只写与已落盘值不同的键，写入期间的新改动并入下一轮；
+ * - 离开页面 / 退到后台时立即收尾，不丢待写改动。
  */
 class ConfigViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(ConfigUiState())
     val ui: StateFlow<ConfigUiState> = _ui.asStateFlow()
+
+    private val writeLock = Mutex()
+    private var persistedConf: Map<String, String> = emptyMap()
+    private var persistedCurrent = CurrentConfig()
+    private var undoSnapshot: UndoSnapshot? = null
+    private var applyingUndo = false
+
+    init {
+        viewModelScope.launch { observeEdits() }
+    }
+
+    @OptIn(FlowPreview::class)
+    private suspend fun observeEdits() {
+        _ui.map { it.conf to it.current }
+            .distinctUntilChanged()
+            .debounce(SAVE_DEBOUNCE_MS)
+            .collect { persistPending(announce = true) }
+    }
 
     private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = container.localeRepository.messages.value.t(key, replacements)
 
@@ -99,6 +136,14 @@ class ConfigViewModel(
     }
 
     suspend fun reload() {
+        writeLock.withLock {
+            // 重新读盘会覆盖本地状态：先把尚未落盘的改动写掉
+            persistLocked(announce = false)
+            loadFromDisk()
+        }
+    }
+
+    private suspend fun loadFromDisk() {
         // 并行拉 root/状态/配置，缩短策略页「等待渲染」空窗（#3）
         coroutineScope {
             val rootOkDef = async { container.root.isRootAvailable() }
@@ -115,6 +160,10 @@ class ConfigViewModel(
                 val current = currentDef.await()
                 val daemonStatus = daemonDef.await()
                 val (stop, quiet, night) = schedulesDef.await()
+                // 先记下落盘基线再换状态，避免把刚读到的值当成「待保存改动」
+                persistedConf = conf
+                persistedCurrent = current
+                undoSnapshot = null
                 _ui.update {
                     it.copy(
                         rootOk = rootOk,
@@ -136,29 +185,80 @@ class ConfigViewModel(
         }
     }
 
-    fun save(advancedOnly: Boolean) {
-        viewModelScope.launch {
-            val st = _ui.value
-            val okConf = container.configRepository.setConfValues(st.conf)
-            val okCur = container.configRepository.saveCurrent(st.current)
-            val okNight = if (advancedOnly) {
-                container.configRepository.replaceMultilineKey("night_schedule", st.nightSchedules)
-            } else {
-                true
-            }
-            val msg = if (okConf && okCur && okNight) {
-                t(
-                    if (advancedOnly) {
-                        "android.config.save_ok"
-                    } else {
-                        "android.config.save_ok_next_cycle"
-                    },
+    /** 离开页面 / 退到后台：立即写出待保存改动（页面销毁后仍由进程级作用域完成）。 */
+    fun flushNow() {
+        container.appScope.launch { persistPending(announce = false) }
+    }
+
+    override fun onCleared() {
+        flushNow()
+    }
+
+    private suspend fun persistPending(announce: Boolean) {
+        writeLock.withLock { persistLocked(announce) }
+    }
+
+    /** 只写与落盘基线不同的键；失败则把这些键回退到基线并提示。需持有 [writeLock]。 */
+    private suspend fun persistLocked(announce: Boolean) {
+        val st = _ui.value
+        if (!st.ready || !st.rootOk || !st.moduleOk) return
+        val confDiff = st.conf.filter { (k, v) -> persistedConf[k] != v }
+        val currentChanged = st.current != persistedCurrent
+        if (confDiff.isEmpty() && !currentChanged) {
+            applyingUndo = false
+            return
+        }
+        val repo = container.configRepository
+        val okConf = confDiff.isEmpty() || repo.setConfValues(confDiff)
+        val okCur = !currentChanged || repo.saveCurrent(st.current)
+        val undoable = !applyingUndo
+        applyingUndo = false
+        val oldConf = persistedConf
+        val oldCurrent = persistedCurrent
+        if (okConf && okCur) {
+            persistedConf = oldConf + confDiff
+            if (currentChanged) persistedCurrent = st.current
+            if (!announce) return
+            undoSnapshot = if (undoable) {
+                UndoSnapshot(
+                    conf = confDiff.keys.mapNotNull { k -> oldConf[k]?.let { k to it } }.toMap(),
+                    current = oldCurrent.takeIf { currentChanged },
                 )
             } else {
-                t("android.common.save_failed")
+                null
             }
-            _ui.update { it.copy(lastSaveMessage = msg) }
+            _ui.update {
+                it.copy(lastSaveMessage = t("android.config.save_ok_next_cycle"), saveUndoable = undoable)
+            }
+        } else {
+            // 写入失败：界面回到磁盘上的旧值，避免显示与实际不一致
+            _ui.update { cur ->
+                val revertedConf = confDiff.keys
+                    .filter { k -> cur.conf[k] == confDiff[k] }
+                    .mapNotNull { k -> oldConf[k]?.let { k to it } }
+                cur.copy(
+                    conf = cur.conf + revertedConf,
+                    current = if (currentChanged && cur.current == st.current) oldCurrent else cur.current,
+                    lastSaveMessage = t("android.common.save_failed"),
+                    saveUndoable = false,
+                )
+            }
         }
+    }
+
+    /** 撤销上一次自动保存：恢复旧值并立即写回（不走防抖，也不再提供二次撤销）。 */
+    fun undoLastSave() {
+        val snap = undoSnapshot ?: return
+        undoSnapshot = null
+        applyingUndo = true
+        _ui.update { st ->
+            st.copy(
+                conf = st.conf + snap.conf,
+                current = snap.current ?: st.current,
+                saveUndoable = false,
+            )
+        }
+        viewModelScope.launch { persistPending(announce = true) }
     }
 
     fun setNightSchedules(lines: List<String>) {
@@ -195,7 +295,7 @@ class ConfigViewModel(
     }
 
     fun consumeSaveMessage() {
-        _ui.update { it.copy(lastSaveMessage = null) }
+        _ui.update { it.copy(lastSaveMessage = null, saveUndoable = false) }
     }
 
     fun checkDaemon() {
@@ -216,5 +316,10 @@ class ConfigViewModel(
 
     fun consumeDaemonMessage() {
         _ui.update { it.copy(lastDaemonMessage = null) }
+    }
+
+    private companion object {
+        /** 编辑停顿多久后落盘：足够合并连点开关，又不至于让「已保存」滞后太久 */
+        const val SAVE_DEBOUNCE_MS = 600L
     }
 }

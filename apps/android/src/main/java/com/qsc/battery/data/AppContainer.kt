@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class AppContainer(context: Context) {
     val appContext = context.applicationContext
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** 与进程同寿命：页面销毁后仍需完成的收尾写入（如策略页离开前的待保存改动）走这里 */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val root = RootBridge()
     val localeRepository = LocaleRepository(appContext, root)
     val settingsRepository = SettingsRepository(appContext)

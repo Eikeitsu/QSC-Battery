@@ -14,20 +14,26 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qsc.battery.data.AppContainer
@@ -51,11 +59,9 @@ import com.qsc.battery.ui.design.charge.ChargeConfigSkeleton
 import com.qsc.battery.ui.design.charge.ChargeEditSheet
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeMotion
-import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSearchBar
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
-import com.qsc.battery.ui.design.charge.ChargeStickyActionBar
 import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeTopBar
@@ -85,9 +91,20 @@ fun ConfigScreen(
     val conf = ui.conf
 
     LaunchedEffect(Unit) { vm.reload() }
+    // 改动自动保存：离开页面或退到后台时不等防抖，立即收尾
+    DisposableEffect(vm) { onDispose { vm.flushNow() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushNow() }
+    val undoLabel = t("android.common.undo")
     LaunchedEffect(ui.lastSaveMessage) {
-        ui.lastSaveMessage?.let {
-            snackbar.showSnackbar(it)
+        ui.lastSaveMessage?.let { message ->
+            val undoable = ui.saveUndoable
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message = message,
+                actionLabel = if (undoable) undoLabel else null,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.undoLastSave()
             vm.consumeSaveMessage()
         }
     }
@@ -101,13 +118,18 @@ fun ConfigScreen(
     val ready = ui.ready
     val rootOk = ui.rootOk
     val moduleOk = ui.moduleOk
-    val showSave = ready && rootOk && moduleOk
+    val canEdit = ready && rootOk && moduleOk
     val phase = when {
         !ready -> ConfigPhase.Loading
         !rootOk -> ConfigPhase.RootMissing
         !moduleOk -> ConfigPhase.ModuleMissing
         advancedOnly -> ConfigPhase.Advanced
         else -> ConfigPhase.Basic
+    }
+    val navBarBottom = if (advancedOnly) {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
     }
     val phaseEnterOffset = with(LocalDensity.current) { 16.dp.roundToPx() }
     val modifiedAny = remember(conf) {
@@ -125,7 +147,7 @@ fun ConfigScreen(
             subtitle = if (advancedOnly) null else t("android.config.subtitle"),
             onBack = onBack,
             actions = {
-                if (showSave && modifiedAny) {
+                if (canEdit && modifiedAny) {
                     ChargeTextAction(
                         text = t("android.config.reset_all"),
                         onClick = { resetAllDialog = true },
@@ -141,7 +163,8 @@ fun ConfigScreen(
                 .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
                 .padding(
                     top = ChargeTheme.dimens.pageContentTop,
-                    bottom = ChargeTheme.dimens.bottomBarContentGap,
+                    // 进阶页无底部 Tab，原先由底部操作条避让手势条；现在由内容底部留白承担
+                    bottom = ChargeTheme.dimens.bottomBarContentGap + navBarBottom,
                 ),
             verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
         ) {
@@ -269,17 +292,6 @@ fun ConfigScreen(
                         }
                     }
                 }
-            }
-        }
-
-        if (showSave) {
-            ChargeStickyActionBar(clearSystemNav = advancedOnly) {
-                ChargePrimaryButton(
-                    text = t(
-                        if (advancedOnly) "android.config.save_advanced" else "android.common.save",
-                    ),
-                    onClick = { vm.save(advancedOnly || query.isNotBlank()) },
-                )
             }
         }
     }

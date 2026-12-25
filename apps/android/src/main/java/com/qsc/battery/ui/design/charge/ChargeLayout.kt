@@ -69,34 +69,6 @@ fun ImmersiveBottomBar(
     )
 }
 
-/**
- * 策略/进阶页底部操作条：参与布局占位（勿叠在列表上）。
- * @param clearSystemNav 无底部 Tab 时（进阶页）需避开系统手势条
- */
-@Composable
-fun ChargeStickyActionBar(
-    modifier: Modifier = Modifier,
-    clearSystemNav: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(ChargeTheme.colors.surface)
-            .then(
-                if (clearSystemNav) {
-                    Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-            .padding(top = 12.dp, bottom = 12.dp),
-    ) {
-        content()
-    }
-}
-
 @Composable
 fun ChargeScaffold(
     modifier: Modifier = Modifier,
