@@ -150,7 +150,7 @@ internal fun UpdateProductRow(
             }
             if (hasAction && progressLabel == null) {
                 ChargeTonalButton(
-                    text = actionLabel!!,
+                    text = actionLabel,
                     primary = chip.tone == ChargeChipTone.Update || chip.tone == ChargeChipTone.Caution,
                     enabled = actionsEnabled && !active,
                     onClick = onAction,

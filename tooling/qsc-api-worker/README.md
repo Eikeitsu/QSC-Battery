@@ -20,8 +20,8 @@
 
 ## 批量草稿 PR 规则
 
-- **数量**：队列 ≥ `BATCH_THRESHOLD`（默认 **25**）时，入队后异步冲刷
-- **时间**：Cron **每周一 00:00 UTC** 强制冲刷（有积压就开/更新 PR）
+- **数量**：队列 ≥ `BATCH_THRESHOLD`（默认 **10**）时，入队后异步冲刷
+- **时间**：Cron **每天 00:00 UTC**（北京时间 08:00）强制冲刷（有积压就开/更新 PR）
 - **手动**：`POST /v1/flush` + `Authorization: Bearer <FLUSH_SECRET>`
 - **分支**：固定 `bot/device-db-inbox`（有则追加 commit，无则新建 **draft** PR）
 - **去重**：
@@ -67,12 +67,13 @@ curl -sS "https://qsc.angelxyj.dpdns.org/v1/queue" \
 
 ## Cloudflare 控制台关联本仓库
 
-| 项                  | 值                                           |
-| ------------------- | -------------------------------------------- |
-| Root directory      | `tooling/qsc-api-worker`                     |
-| Deploy command      | `npx wrangler deploy`                        |
-| 非生产分支构建      | 关闭（仅 `main` 触发 `npx wrangler deploy`） |
-| Build watch paths   | `tooling/qsc-api-worker/*`                   |
-| Variables / Secrets | `GITHUB_TOKEN`、`FLUSH_SECRET`               |
-| KV                  | 显示名 `qsc-api-store`；绑定名 `STORE`       |
-| Triggers → Cron     | `0 0 * * 1`（与 wrangler.toml 一致）         |
+| 项                  | 值                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| Root directory      | `tooling/qsc-api-worker`                                                                     |
+| Deploy command      | `npx wrangler deploy`                                                                        |
+| 非生产分支构建      | 关闭（仅 `main` 触发 `npx wrangler deploy`）                                                 |
+| 预览环境            | 关闭：Branch control 取消 Enable Preview Builds；`wrangler.toml` 已设 `preview_urls = false` |
+| Build watch paths   | `tooling/qsc-api-worker/*`                                                                   |
+| Variables / Secrets | `GITHUB_TOKEN`、`FLUSH_SECRET`                                                               |
+| KV                  | 显示名 `qsc-api-store`；绑定名 `STORE`                                                       |
+| Triggers → Cron     | `0 0 * * *`（与 wrangler.toml 一致）                                                         |

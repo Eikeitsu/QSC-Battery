@@ -79,7 +79,7 @@ fun ChargeListRow(
                 onClick = onClick,
                 enabled = onClick != null,
                 endActions = {
-                    if (showReset && onReset != null) {
+                    if (showReset) {
                         ChargeResetIconButton(onReset)
                     }
                     if (!value.isNullOrBlank()) {
@@ -107,7 +107,7 @@ fun ChargeListRow(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            if (showReset && onReset != null) {
+                            if (showReset) {
                                 ChargeResetIconButton(onReset)
                             }
                             if (!value.isNullOrBlank()) {
@@ -132,9 +132,6 @@ fun ChargeListRow(
 
     val hasEnd = !value.isNullOrBlank() || trailing != null || showChevron || showReset
     ListItem(
-        headlineContent = {
-            ChargeModifiedTitle(title = title, modified = modified)
-        },
         modifier = Modifier
             .chargeSectionItem()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
@@ -165,7 +162,7 @@ fun ChargeListRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (showReset && onReset != null) {
+                    if (showReset) {
                         ChargeResetIconButton(onReset)
                     }
                     if (!value.isNullOrBlank()) {
@@ -198,7 +195,9 @@ fun ChargeListRow(
             leadingIconColor = resolvedIconTint,
             trailingIconColor = ChargeTheme.colors.muted,
         ),
-    )
+    ) {
+        ChargeModifiedTitle(title = title, modified = modified)
+    }
 }
 
 @Composable
@@ -238,7 +237,7 @@ fun ChargeToggleRow(
                 }
             },
             endActions = {
-                if (showReset && onReset != null) {
+                if (showReset) {
                     ChargeResetIconButton(onReset)
                 }
             },
@@ -297,9 +296,6 @@ fun ChargeRadioRow(
         return
     }
     ListItem(
-        headlineContent = {
-            Text(text = title, style = ChargeTheme.typography.body, color = ChargeTheme.colors.ink)
-        },
         supportingContent = summary?.takeIf { it.isNotBlank() }?.let {
             { Text(text = it, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted) }
         },
@@ -316,7 +312,9 @@ fun ChargeRadioRow(
         colors = ListItemDefaults.colors(
             containerColor = if (selected) ChargeTheme.colors.secondaryContainer.copy(alpha = 0.45f) else Color.Transparent,
         ),
-    )
+    ) {
+        Text(text = title, style = ChargeTheme.typography.body, color = ChargeTheme.colors.ink)
+    }
 }
 
 /** 分段列表与 HyperOS 卡片均不需要组内横线分割，保留空实现以兼容调用点且不产生任何布局节点。 */

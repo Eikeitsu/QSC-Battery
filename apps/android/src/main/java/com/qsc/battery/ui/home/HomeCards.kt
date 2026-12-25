@@ -212,12 +212,6 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                     }.filter { it.isNotBlank() }.joinToString(" · ")
                     ListItem(
                         modifier = Modifier.chargeSectionItem(),
-                        headlineContent = {
-                            Text(
-                                text = chargeEventTypeLabel(event.type, messages),
-                                style = ChargeTheme.typography.body,
-                            )
-                        },
                         supportingContent = {
                             Text(
                                 text = meta,
@@ -237,7 +231,12 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                             headlineColor = ChargeTheme.colors.ink,
                             supportingColor = ChargeTheme.colors.muted,
                         ),
-                    )
+                    ) {
+                        Text(
+                            text = chargeEventTypeLabel(event.type, messages),
+                            style = ChargeTheme.typography.body,
+                        )
+                    }
                 }
             }
         }

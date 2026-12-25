@@ -112,9 +112,9 @@ fun XpPanelScreen(
                 title = t("android.xp.service"),
                 summary = if (serviceOk) {
                     listOfNotNull(
-                        status?.frameworkName,
-                        status?.frameworkVersion,
-                        status?.apiVersion?.let { "API $it" },
+                        status.frameworkName,
+                        status.frameworkVersion,
+                        status.apiVersion?.let { "API $it" },
                     ).joinToString(" · ").ifBlank { t("android.xp.connected") }
                 } else {
                     t("android.xp.disconnected")
@@ -328,7 +328,7 @@ fun XpPanelScreen(
 
         if (!status?.detail.isNullOrBlank()) {
             Text(
-                text = status?.detail.orEmpty(),
+                text = status.detail,
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
                 modifier = Modifier.padding(horizontal = 4.dp),

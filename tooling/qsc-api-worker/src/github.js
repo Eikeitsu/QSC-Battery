@@ -206,7 +206,7 @@ export function buildMeta(body, prevMeta) {
   };
 }
 
-export async function ensureDraftPr(repo, token, base, branch) {
+async function findOpenPr(repo, token, base, branch) {
   const q = encodeURIComponent(
     `repo:${repo} is:pr is:open head:${repo.split("/")[0]}:${branch}`,
   );
@@ -233,6 +233,12 @@ export async function ensureDraftPr(repo, token, base, branch) {
   if (res.ok && Array.isArray(data) && data.length > 0) {
     return { number: data[0].number, html_url: data[0].html_url, created: false };
   }
+  return null;
+}
+
+export async function ensureDraftPr(repo, token, base, branch) {
+  const open = await findOpenPr(repo, token, base, branch);
+  if (open) return open;
   const created = await ghJson(`https://api.github.com/repos/${repo}/pulls`, token, {
     method: "POST",
     body: JSON.stringify({
@@ -294,12 +300,16 @@ export async function commitReportsAsDraftPr(env, reports) {
   let parentSha = baseSha;
   let baseTree = baseCommit.data.tree.sha;
 
-  // 若 bot 分支已存在，以该分支为父提交（在未合并草稿上追加）
+  // bot 分支已存在：有未合并的草稿 PR 才在其上追加；
+  // PR 已合并/关闭而分支未删时，分支停在旧提交（squash 合并后更与 main 分叉），需从 main 重新开始
   const branchRef = await ghJson(
     `https://api.github.com/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`,
     token,
   );
-  if (branchRef.res.ok) {
+  const branchExists = branchRef.res.ok;
+  const appendToBranch =
+    branchExists && Boolean(await findOpenPr(repo, token, base, branch));
+  if (appendToBranch) {
     parentSha = branchRef.data.object.sha;
     const brCommit = await ghJson(
       `https://api.github.com/repos/${repo}/git/commits/${parentSha}`,
@@ -310,7 +320,7 @@ export async function commitReportsAsDraftPr(env, reports) {
 
   // 排重：main index ∪ bot 分支 index
   const mainIndex = await loadIndexFromRepo(repo, token, base);
-  const branchIndex = branchRef.res.ok
+  const branchIndex = appendToBranch
     ? await loadIndexFromRepo(repo, token, branch)
     : { entries: [] };
   const known = new Set([
@@ -347,7 +357,7 @@ export async function commitReportsAsDraftPr(env, reports) {
 
     let prevMeta = metaCache.get(metaRel);
     if (prevMeta === undefined) {
-      const fromBranch = branchRef.res.ok
+      const fromBranch = appendToBranch
         ? await getFileText(repo, token, metaRel, branch)
         : null;
       const fromMain = fromBranch ? null : await getFileText(repo, token, metaRel, base);
@@ -432,13 +442,13 @@ export async function commitReportsAsDraftPr(env, reports) {
     throw new Error(commitRes.data.message || `commit ${commitRes.res.status}`);
   }
 
-  if (branchRef.res.ok) {
+  if (branchExists) {
     const upd = await ghJson(
       `https://api.github.com/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`,
       token,
       {
         method: "PATCH",
-        body: JSON.stringify({ sha: commitRes.data.sha, force: false }),
+        body: JSON.stringify({ sha: commitRes.data.sha, force: !appendToBranch }),
       },
     );
     if (!upd.res.ok) throw new Error(upd.data.message || `update ref ${upd.res.status}`);

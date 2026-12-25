@@ -3,11 +3,13 @@
 name = "qsc-api"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
+# 只保留生产环境：不生成 Version URL / workers.dev Preview URL
+preview_urls = false
 
 [vars]
 GITHUB_REPO = "Eikeitsu/QSC-Battery"
 # 积满多少条 device-report 即尝试开草稿 PR（Cron 也会冲刷）
-BATCH_THRESHOLD = "25"
+BATCH_THRESHOLD = "10"
 # 草稿 PR 固定分支（有则追加提交，无则新建 draft PR）
 DEVICE_DB_BRANCH = "bot/device-db-inbox"
 GITHUB_BASE = "main"
@@ -26,5 +28,5 @@ binding = "STORE"
 id = "73b4e8eef568491d9c199d218ab05020"
 
 [triggers]
-# 每周一 00:00 UTC 冲刷队列 → 草稿 PR
-crons = ["0 0 * * 1"]
+# 每天 00:00 UTC（北京时间 08:00）冲刷队列 → 草稿 PR
+crons = ["0 0 * * *"]

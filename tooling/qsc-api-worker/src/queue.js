@@ -1,43 +1,39 @@
-export async function loadMeta(kv) {
-  const raw = await kv.get("meta");
-  if (!raw) return { keys: [], updated_at: null };
-  try {
-    const m = JSON.parse(raw);
-    return {
-      keys: Array.isArray(m.keys) ? m.keys : [],
-      updated_at: m.updated_at || null,
-    };
-  } catch {
-    return { keys: [], updated_at: null };
-  }
+// 队列以 `r:<dedupe_key>` 键本身为准，用 list 枚举，不再维护单个 meta 索引键：
+// KV 最终一致，多地并发上报对同一个 meta 读改写会互相覆盖，导致报告已写入却永远不被冲刷。
+const PREFIX = "r:";
+
+export async function listQueueKeys(kv) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await kv.list({ prefix: PREFIX, cursor });
+    for (const k of page.keys) keys.push(k.name.slice(PREFIX.length));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return keys;
 }
 
-export async function saveMeta(kv, meta) {
-  await kv.put(
-    "meta",
-    JSON.stringify({
-      keys: meta.keys,
-      updated_at: new Date().toISOString(),
-      count: meta.keys.length,
-    }),
-  );
+export async function loadMeta(kv) {
+  const keys = await listQueueKeys(kv);
+  const updatedAt = await kv.get("meta:updated_at");
+  return { keys, updated_at: updatedAt || null };
 }
 
 export async function enqueueReport(kv, body) {
   const key = String(body.dedupe_key);
-  const meta = await loadMeta(kv);
-  const existed = meta.keys.includes(key);
-  await kv.put(`r:${key}`, JSON.stringify(body));
-  if (!existed) meta.keys.push(key);
-  await saveMeta(kv, meta);
-  return { queue_size: meta.keys.length, updated: existed };
+  const existed = (await kv.get(`${PREFIX}${key}`)) !== null;
+  await kv.put(`${PREFIX}${key}`, JSON.stringify(body));
+  await kv.put("meta:updated_at", new Date().toISOString());
+  const keys = await listQueueKeys(kv);
+  const queueSize = keys.includes(key) ? keys.length : keys.length + 1;
+  return { queue_size: queueSize, updated: existed };
 }
 
 export async function loadQueuedReports(kv) {
-  const meta = await loadMeta(kv);
+  const keys = await listQueueKeys(kv);
   const reports = [];
-  for (const k of meta.keys) {
-    const raw = await kv.get(`r:${k}`);
+  for (const k of keys) {
+    const raw = await kv.get(`${PREFIX}${k}`);
     if (!raw) continue;
     try {
       reports.push(JSON.parse(raw));
@@ -45,16 +41,11 @@ export async function loadQueuedReports(kv) {
       /* skip corrupt */
     }
   }
-  return { meta, reports };
+  return { keys, reports };
 }
 
 export async function removeKeys(kv, keysToRemove) {
-  const set = new Set(keysToRemove);
-  const meta = await loadMeta(kv);
-  for (const k of set) {
-    await kv.delete(`r:${k}`);
+  for (const k of new Set(keysToRemove)) {
+    await kv.delete(`${PREFIX}${k}`);
   }
-  meta.keys = meta.keys.filter((k) => !set.has(k));
-  await saveMeta(kv, meta);
-  return meta.keys.length;
 }
