@@ -27,7 +27,11 @@ _qsc_status_print_snapshot() {
 		qsc_battery_snapshot_print
 	else
 		echo "level=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)"
-		echo "temp=$(cat /sys/class/power_supply/battery/temp 2>/dev/null)"
+		if type qsc_normalize_temperature >/dev/null 2>&1; then
+			echo "temp=$(qsc_normalize_temperature "$(cat /sys/class/power_supply/battery/temp 2>/dev/null)" battery/temp)"
+		else
+			echo "temp=$(cat /sys/class/power_supply/battery/temp 2>/dev/null)"
+		fi
 		echo "status=$(cat /sys/class/power_supply/battery/status 2>/dev/null)"
 		# battery/online 在 MCA 停充时常空；粗判 usb/ucsi + VBUS
 		_pl=0

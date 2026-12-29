@@ -12,6 +12,8 @@
  *   sysfs   假 /sys/class/power_supply 下的文件，键是相对路径
  *   config  追加到 config.conf 末尾的覆盖项（后出现的键生效）
  *   data    预置的 data/ 标记文件，值为文件内容
+ *   dumpsys 可选：假 `dumpsys battery` 的输出；省略时不注入该命令
+ *   script  可选：改跑本目录下的检查脚本（默认跑 bin/qsc_switch.sh）
  *   node    注入的停充开关节点：initial=初值，stop/start=写入值，
  *           missing=不创建该文件（用来构造写入失败）
  *   expect  断言；node 省略时不检查节点值；dataEquals 比对 data/ 文件内容
@@ -234,7 +236,112 @@ export const cases = [
       node: "1",
       files: { power_switch: true, temp_switch: true },
       descIncludes: "已停充",
+      logIncludes: "raw=620 div=10 src=battery/temp",
     },
+  },
+
+  ...[
+    {
+      // #59：0.1°C 节点低于 10°C，旧逻辑把 97 当成 97°C
+      name: "温度单位：0.1°C 节点 raw=97 → 9°C 不停充",
+      node: "battery/temp",
+      raw: "97",
+      ref: "97",
+      data: { temp_div_battery: "10" },
+      snap: "50|9|2|battery",
+    },
+    {
+      name: "温度单位：与 dumpsys 有偏差也能校准",
+      node: "battery/temp",
+      raw: "254",
+      ref: "286",
+      data: { temp_div_battery: "10" },
+      snap: "50|25|2|battery",
+    },
+    {
+      name: "温度单位：整数摄氏度节点 raw=30 → 30°C",
+      node: "battery/temp",
+      raw: "30",
+      ref: "300",
+      data: { temp_div_battery: "1" },
+      snap: "50|30|2|battery",
+    },
+    {
+      name: "温度单位：bms 节点单独校准",
+      node: "bms/temp",
+      raw: "800",
+      ref: "80",
+      data: { temp_div_bms: "100" },
+      snap: "50|8|2|battery",
+    },
+    {
+      name: "温度单位：未校准时 raw=97 按 0.1°C",
+      node: "battery/temp",
+      raw: "97",
+      snap: "50|9|2|battery",
+    },
+  ].map((c) => ({
+    name: c.name,
+    sysfs: {
+      "battery/capacity": "50",
+      "battery/status": "Charging",
+      [c.node]: c.raw,
+      "battery/current_now": "0",
+      "usb/online": "1",
+    },
+    config: {
+      ...FAST,
+      power_stop: "110",
+      power_start: "105",
+      temperature_switch: "1",
+      temperature_switch_stop: "60",
+      temperature_switch_start: "50",
+    },
+    node: { initial: "0", stop: "1", start: "0" },
+    ...(c.ref && {
+      dumpsys: `Current Battery Service state:\n  temperature: ${c.ref}\n`,
+    }),
+    expect: {
+      node: "0",
+      files: { power_switch: false, temp_switch: false },
+      dataEquals: { ...c.data, battery_snapshot: c.snap },
+    },
+  })),
+
+  {
+    // 已存的除数不再询问参照；整数摄氏度设备的真实高温照常停充
+    name: "温度单位：沿用已记住的整数摄氏度除数",
+    sysfs: {
+      "battery/capacity": "50",
+      "battery/status": "Charging",
+      "battery/temp": "62",
+      "battery/current_now": "0",
+      "usb/online": "1",
+    },
+    config: {
+      ...FAST,
+      power_stop: "110",
+      power_start: "105",
+      temperature_switch: "1",
+      temperature_switch_stop: "60",
+      temperature_switch_start: "50",
+    },
+    node: { initial: "0", stop: "1", start: "0" },
+    data: { temp_div_battery: "1\n" },
+    expect: {
+      node: "1",
+      files: { power_switch: true, temp_switch: true },
+      logIncludes: "raw=62 div=1 src=battery/temp",
+    },
+  },
+
+  {
+    name: "温度单位校准与过温复检",
+    script: "temp-guard.sh",
+    sysfs: { "battery/temp": COOL },
+    node: { initial: "0", stop: "1", start: "0" },
+    dumpsys: "",
+    expect: { files: { temp_guard_ok: true } },
   },
 
   {

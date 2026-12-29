@@ -67,7 +67,7 @@ if [ -f "$DATADIR/power_switch" ] && [ "$module_off" != "1" ]; then
 		fi
 		if [ "$log_log2" = "1" ]; then
 			if [ "$cpu_log2" = "1" ]; then
-				qsc_log_event info resume_temp "$(qsc_t log.resume_temp "battery_level=$battery_level" "temperature=$temperature" "node=$start_node" "value=$start_val")"
+				qsc_log_event info resume_temp "$(qsc_t log.resume_temp "battery_level=$battery_level" "temperature=$temperature" "node=$start_node" "value=$start_val")${QSC_BATTERY_TEMP_INFO:+ $QSC_BATTERY_TEMP_INFO}"
 				qsc_notify qsc_resume "$(qsc_t notify.title)" \
 					"$(qsc_t notify.resume_temp "temperature=$temperature" "battery_level=$battery_level")"
 				type qsc_event_start >/dev/null 2>&1 &&

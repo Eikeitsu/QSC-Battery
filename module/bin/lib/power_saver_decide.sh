@@ -60,7 +60,7 @@ QSC_PS_DESC_FORCE=0
 # 参数: 当前单调秒（service.sh 已经读过 /proc/uptime，不再重复读）
 qsc_ps_refresh_desc() {
 	local now="${1:-0}"
-	local lv temp digits off plugged stopped sig state_sig p viewer=0 gap
+	local lv temp off plugged stopped sig state_sig p viewer=0 gap
 	# 无 modules_update/payload 时清误报；仍有待应用包则保住「请重启」文案
 	if [ -f "$DATADIR/hot_update_fallback_reboot" ]; then
 		if type qsc_hot_clear_false_fallback >/dev/null 2>&1; then
@@ -155,29 +155,11 @@ qsc_ps_refresh_desc() {
 		for p in "$PSDIR/battery/temp" \
 			"$PSDIR/bms/temp" \
 			"$PSDIR/battery/batt_temp"; do
-			qsc_ps_read "$p" && { temp="$QSC_PS_VAL"; break; }
+			qsc_ps_read "$p" || continue
+			qsc_temp_convert "$QSC_PS_VAL" "$p" 2>/dev/null || continue
+			temp="$QSC_TEMP_C"
+			break
 		done
-		if [ -n "$temp" ]; then
-			digits="${temp#-}"
-			case "$temp" in
-				""|"-"|*[!0-9-]*) temp="" ;;
-				*)
-					case "$digits" in
-						""|*[!0-9]*) temp="" ;;
-						*)
-							if [ "$digits" -ge 10000 ]; then
-								temp=$((temp / 1000))
-							elif [ "$digits" -ge 1000 ]; then
-								temp=$((temp / 100))
-							elif [ "$digits" -ge 100 ]; then
-								temp=$((temp / 10))
-							fi
-							[ "$temp" -ge -20 ] && [ "$temp" -le 100 ] || temp=""
-							;;
-					esac
-					;;
-			esac
-		fi
 		qsc_ps_plugged && plugged=1
 	fi
 

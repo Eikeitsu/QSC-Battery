@@ -8,6 +8,8 @@
 qsc_battery_snapshot_read() {
 	QSC_BATTERY_LEVEL=""
 	QSC_BATTERY_TEMP=""
+	QSC_BATTERY_TEMP_INFO=""
+	_QSC_SNAP_TEMP_INFO=""
 	QSC_BATTERY_STATUS=""
 	QSC_BATTERY_POWERED=""
 	QSC_BATTERY_SOURCE=""
@@ -42,8 +44,9 @@ qsc_battery_snapshot_read() {
 	for _QSC_SNAP_TEMP_PATH in "$PSDIR/battery/temp" \
 		"$PSDIR/bms/temp" "$PSDIR/battery/batt_temp"; do
 		qsc_read_node "$_QSC_SNAP_TEMP_PATH" || continue
-		_QSC_SNAP_TEMP="$(qsc_normalize_temperature "$QSC_NODE_VAL")"
-		[ -n "$_QSC_SNAP_TEMP" ] || continue
+		qsc_temp_convert "$QSC_NODE_VAL" "$_QSC_SNAP_TEMP_PATH" 2>/dev/null || continue
+		_QSC_SNAP_TEMP="$QSC_TEMP_C"
+		_QSC_SNAP_TEMP_INFO="raw=$QSC_TEMP_RAW div=$QSC_TEMP_DIV src=$QSC_TEMP_SRC"
 		break
 	done
 
@@ -140,6 +143,7 @@ qsc_battery_snapshot_read() {
 		fi
 		QSC_BATTERY_LEVEL="$_QSC_SNAP_CAP"
 		QSC_BATTERY_TEMP="$_QSC_SNAP_TEMP"
+		QSC_BATTERY_TEMP_INFO="$_QSC_SNAP_TEMP_INFO"
 		QSC_BATTERY_READ_AT="$(date +%s 2>/dev/null)"
 		[ -n "$QSC_BATTERY_SOURCE" ] || QSC_BATTERY_SOURCE="sysfs"
 		return 0
@@ -157,15 +161,24 @@ qsc_battery_snapshot_read() {
 		fi
 		QSC_BATTERY_STATUS="$(printf '%s\n' "$_QSC_SNAP_DUMPSYS" |
 			egrep 'status: ' | sed -n 's/.*status: //g;$p')"
-		_QSC_SNAP_TEMP_RAW="$(printf '%s\n' "$_QSC_SNAP_DUMPSYS" |
-			egrep 'temperature: ' | sed -n 's/.*temperature: //g;$p')"
-		QSC_BATTERY_TEMP="$(qsc_normalize_temperature "$_QSC_SNAP_TEMP_RAW")"
+		# dumpsys 温度恒为 0.1°C；标准行缺失时沿用旧的宽松取法
+		_QSC_SNAP_TEMP_RAW="$(qsc_dumpsys_temp "$_QSC_SNAP_DUMPSYS")"
+		[ -n "$_QSC_SNAP_TEMP_RAW" ] ||
+			_QSC_SNAP_TEMP_RAW="$(printf '%s\n' "$_QSC_SNAP_DUMPSYS" |
+				egrep 'temperature: ' | sed -n 's/.*temperature: //g;$p')"
+		if qsc_temp_convert "$_QSC_SNAP_TEMP_RAW" dumpsys; then
+			QSC_BATTERY_TEMP="$QSC_TEMP_C"
+			QSC_BATTERY_TEMP_INFO="raw=$QSC_TEMP_RAW div=$QSC_TEMP_DIV src=$QSC_TEMP_SRC"
+		fi
 		[ -n "$QSC_BATTERY_SOURCE" ] || QSC_BATTERY_SOURCE="dumpsys"
 	fi
 
 	# dumpsys 的字段可能不完整，仍按同一优先级补齐 sysfs。
 	[ -n "$QSC_BATTERY_LEVEL" ] && : || QSC_BATTERY_LEVEL="$_QSC_SNAP_CAP"
-	[ -n "$QSC_BATTERY_TEMP" ] && : || QSC_BATTERY_TEMP="$_QSC_SNAP_TEMP"
+	if [ -z "$QSC_BATTERY_TEMP" ]; then
+		QSC_BATTERY_TEMP="$_QSC_SNAP_TEMP"
+		QSC_BATTERY_TEMP_INFO="$_QSC_SNAP_TEMP_INFO"
+	fi
 	if [ -z "$QSC_BATTERY_STATUS" ]; then
 		case "$_QSC_SNAP_STATUS" in
 			Charging) QSC_BATTERY_STATUS=2 ;;

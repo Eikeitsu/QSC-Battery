@@ -129,7 +129,13 @@ qsc_action_refresh() {
 		_batt_st=$(cat /sys/class/power_supply/battery/status 2>/dev/null | tr -d ' \r\n')
 		case "$_temp_raw" in
 			""|*[!0-9-]*) _temp_c="" ;;
-			*) _temp_c=$((_temp_raw / 10)) ;;
+			*)
+				if type qsc_normalize_temperature >/dev/null 2>&1; then
+					_temp_c="$(qsc_normalize_temperature "$_temp_raw" battery/temp 2>/dev/null)" || _temp_c=""
+				else
+					_temp_c=$((_temp_raw / 10))
+				fi
+				;;
 		esac
 	fi
 	_curr=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null | tr -d ' \r\n')

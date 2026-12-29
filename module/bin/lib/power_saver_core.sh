@@ -381,19 +381,21 @@ qsc_ps_resume_points() {
 # 满轮（switch_apply）此刻是否会恢复充电。与 switch_apply 的 temp_ready / battery_ready 同口径。
 # 返回 0 = 应退出 lean 跑满轮；1 = 继续维持 lean
 qsc_ps_resume_ready() {
-	local lvl temp
+	local lvl temp tnode
 	[ -f "$DATADIR/app_stop_flag" ] && return 1
 	lvl="$(cat "${PSDIR:-/sys/class/power_supply}/battery/capacity" 2>/dev/null | tr -d ' \r\n')"
 	case "$lvl" in ""|*[!0-9]*) return 1 ;; esac
 	qsc_ps_resume_thresholds
 	if [ -f "$DATADIR/temp_switch" ] && [ "$lvl" -gt "${QSC_EMERGENCY_LEVEL:-20}" ]; then
 		temp=""
-		qsc_read_node "${PSDIR:-/sys/class/power_supply}/battery/temp" && temp="$QSC_NODE_VAL"
+		tnode="${PSDIR:-/sys/class/power_supply}/battery/temp"
+		qsc_read_node "$tnode" && temp="$QSC_NODE_VAL"
 		if [ -z "$temp" ]; then
-			qsc_read_node "${PSDIR:-/sys/class/power_supply}/bms/temp" && temp="$QSC_NODE_VAL"
+			tnode="${PSDIR:-/sys/class/power_supply}/bms/temp"
+			qsc_read_node "$tnode" && temp="$QSC_NODE_VAL"
 		fi
 		if [ -n "$temp" ]; then
-			temp="$(qsc_normalize_temperature "$temp" 2>/dev/null)" || temp=""
+			temp="$(qsc_normalize_temperature "$temp" "$tnode" 2>/dev/null)" || temp=""
 		fi
 		case "$temp" in ""|*[!0-9]*) return 1 ;; esac
 		[ "$temp" -le "$QSC_PS_TEMP_START" ] 2>/dev/null || return 1

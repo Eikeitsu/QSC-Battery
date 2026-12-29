@@ -36,7 +36,7 @@ fun ChargeSlider(
         )
     } else {
         val state = remember(steps, valueRange) {
-            SliderState(value = value, steps = steps, valueRange = valueRange)
+            SliderState(value = value, steps = steps, trackRange = valueRange)
         }
         SideEffect { if (state.value != value) state.value = value }
         Slider(

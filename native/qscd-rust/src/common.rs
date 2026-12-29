@@ -1,3 +1,5 @@
+use std::path::Path;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 pub(crate) const NETLINK_KOBJECT_UEVENT: libc::c_int = 15;
@@ -234,18 +236,67 @@ pub(crate) fn read_int(path: &str) -> Option<i64> {
     read_text(path)?.parse::<i64>().ok()
 }
 
-/// 温度归一化：与 shell 侧 qsc_normalize_temperature 同一套换算
-pub(crate) fn normalize_temp(raw: i64) -> Option<i64> {
-    let abs = raw.abs();
-    let v = if abs >= 10_000 {
-        raw / 1000
+/// 温度节点（相对 power_supply）与 shell 侧记录除数用的键，顺序即读取优先级
+pub(crate) const TEMP_NODES: [(&str, &str); 3] = [
+    ("battery/temp", "battery"),
+    ("bms/temp", "bms"),
+    ("battery/batt_temp", "batt_temp"),
+];
+
+/// 各温度节点的换算除数，由 shell 对照 dumpsys battery 校准后写入
+/// `<data>/temp_div_<键>`。None = 尚未校准
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TempDivisors {
+    pub(crate) values: [Option<i64>; 3],
+}
+
+impl TempDivisors {
+    pub(crate) fn load(datadir: &Path) -> Self {
+        let mut values = [None; 3];
+        for (slot, (_, key)) in values.iter_mut().zip(TEMP_NODES) {
+            *slot = std::fs::read_to_string(datadir.join(format!("temp_div_{key}")))
+                .ok()
+                .and_then(|v| v.trim().parse::<i64>().ok())
+                .filter(|d| matches!(d, 1 | 10 | 100 | 1000));
+        }
+        Self { values }
+    }
+
+    /// 守护装在 `<模块>/bin/qscd`，数据在同级的 `<模块>/data`。
+    /// 假 sysfs 不读宿主机上的校准结果。
+    pub(crate) fn installed(root: &str) -> Self {
+        static CACHE: OnceLock<TempDivisors> = OnceLock::new();
+        if !root.is_empty() {
+            return Self::default();
+        }
+        *CACHE.get_or_init(|| {
+            let Ok(exe) = std::env::current_exe() else {
+                return Self::default();
+            };
+            match exe.parent().and_then(Path::parent) {
+                Some(module) => Self::load(&module.join("data")),
+                None => Self::default(),
+            }
+        })
+    }
+}
+
+/// 温度归一化：与 shell 侧 qsc_temp_convert 同一套换算。
+/// 有校准除数就固定用它；否则 <1000 按内核标准 0.1°C，
+/// 不能把 raw<100 当成整数摄氏度（#59：9.7°C 被读成 97°C）。
+pub(crate) fn normalize_temp(raw: i64, divisor: Option<i64>) -> Option<i64> {
+    let abs = raw.unsigned_abs();
+    if abs > 9_999_999 {
+        return None;
+    }
+    let div = divisor.unwrap_or(if abs >= 10_000 {
+        1000
     } else if abs >= 1000 {
-        raw / 100
-    } else if abs >= 100 {
-        raw / 10
+        100
     } else {
-        raw
-    };
+        10
+    });
+    let v = raw / div;
     if (-20..=100).contains(&v) {
         Some(v)
     } else {
@@ -281,6 +332,10 @@ pub(crate) struct BatterySnapshot {
 
 impl BatterySnapshot {
     pub(crate) fn read(root: &str) -> Self {
+        Self::read_with(root, TempDivisors::installed(root))
+    }
+
+    pub(crate) fn read_with(root: &str, divisors: TempDivisors) -> Self {
         let base = format!("{root}/sys/class/power_supply");
         let mut level = None;
         let mut source = SnapshotSource::Missing;
@@ -295,13 +350,12 @@ impl BatterySnapshot {
                 break;
             }
         }
-        let temp = [
-            format!("{base}/battery/temp"),
-            format!("{base}/bms/temp"),
-            format!("{base}/battery/batt_temp"),
-        ]
-        .into_iter()
-        .find_map(|path| read_int(&path).and_then(normalize_temp));
+        let temp = TEMP_NODES
+            .into_iter()
+            .zip(divisors.values)
+            .find_map(|((node, _), div)| {
+                read_int(&format!("{base}/{node}")).and_then(|raw| normalize_temp(raw, div))
+            });
         let status = read_text(&format!("{base}/battery/status"))
             .or_else(|| read_text(&format!("{base}/bms/status")));
         let failure = if level.is_none() {

@@ -59,7 +59,7 @@ qsc_event_log() {
 	raw_temp="$(qsc_cat_node "$PSDIR/battery/temp" 2>/dev/null)"
 	temp=""
 	if [ -n "$raw_temp" ] && type qsc_normalize_temperature >/dev/null 2>&1; then
-		temp="$(qsc_normalize_temperature "$raw_temp" 2>/dev/null)" || temp=""
+		temp="$(qsc_normalize_temperature "$raw_temp" "$PSDIR/battery/temp" 2>/dev/null)" || temp=""
 	fi
 	[ -z "$temp" ] && temp="--"
 	detail="$(printf '%s' "$detail" | tr -d '\r\n')"

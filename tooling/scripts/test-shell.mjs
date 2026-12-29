@@ -24,7 +24,7 @@ import {
 import { existsSync } from "node:fs";
 import { appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cases } from "../test/shell/cases.mjs";
@@ -110,7 +110,22 @@ function setupCase(tc) {
   for (const [name, content] of Object.entries(tc.data ?? {})) {
     writeFileSync(join(data, name), content);
   }
-  return { dir, mod, nodePath };
+
+  const extraEnv = {};
+  if (tc.dumpsys !== undefined) {
+    const fakeBin = join(dir, "fakebin");
+    const out = join(dir, "dumpsys.out");
+    mkdirSync(fakeBin);
+    writeFileSync(out, tc.dumpsys);
+    writeFileSync(join(fakeBin, "dumpsys"), `#!/bin/sh\ncat "${posix(out)}"\n`, {
+      mode: 0o755,
+    });
+    // Windows 上环境变量名可能是 Path，沿用原名避免出现两份
+    const pathKey =
+      Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+    extraEnv[pathKey] = `${fakeBin}${delimiter}${process.env[pathKey] ?? ""}`;
+  }
+  return { dir, mod, nodePath, extraEnv };
 }
 
 function readTrimmed(p) {
@@ -196,23 +211,23 @@ function main() {
   const summary = [];
   for (const tc of selected) {
     const ctx = setupCase(tc);
-    const run = spawnSync(
-      shell.cmd,
-      [...shell.args, posix(join(ctx.mod, "bin/qsc_switch.sh"))],
-      {
-        encoding: "utf8",
-        timeout: 120_000,
-        env: {
-          ...process.env,
-          MODDIR: posix(ctx.mod),
-          QSC_SYSFS_ROOT: posix(ctx.dir),
-          // 简介 i18n：显式指到假模块根，避免 getprop/路径漂移回落成 key
-          QSC_I18N_MODULE_ROOT: posix(ctx.mod),
-          QSC_I18N_PREFERRED_CACHE: "zh-CN",
-          // 判定层不该依赖 PATH 之外的东西；保持继承以便用到 sed/awk/find
-        },
+    const entry = tc.script
+      ? join(ROOT, "tooling/test/shell", tc.script)
+      : join(ctx.mod, "bin/qsc_switch.sh");
+    const run = spawnSync(shell.cmd, [...shell.args, posix(entry)], {
+      encoding: "utf8",
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        MODDIR: posix(ctx.mod),
+        QSC_SYSFS_ROOT: posix(ctx.dir),
+        // 简介 i18n：显式指到假模块根，避免 getprop/路径漂移回落成 key
+        QSC_I18N_MODULE_ROOT: posix(ctx.mod),
+        QSC_I18N_PREFERRED_CACHE: "zh-CN",
+        ...ctx.extraEnv,
+        // 判定层不该依赖 PATH 之外的东西；保持继承以便用到 sed/awk/find
       },
-    );
+    });
     const errors = run.error ? [`执行失败: ${run.error.message}`] : checkCase(tc, ctx);
     if (errors.length === 0) {
       console.log(`  ✓ ${tc.name}`);

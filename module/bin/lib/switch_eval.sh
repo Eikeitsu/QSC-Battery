@@ -177,7 +177,7 @@ if [ "$charge_eval" = "1" ]; then
 			fi
 			if [ "$first_stop" = "1" -a "$log_log" = "1" ]; then
 				if [ "$cpu_log" = "1" ]; then
-					qsc_log_event info stop_temp "$(qsc_t log.stop_temp "battery_level=$battery_level" "temperature=$temperature" "nodes=$stop_nodes")"
+					qsc_log_event info stop_temp "$(qsc_t log.stop_temp "battery_level=$battery_level" "temperature=$temperature" "nodes=$stop_nodes")${QSC_BATTERY_TEMP_INFO:+ $QSC_BATTERY_TEMP_INFO}"
 					qsc_notify qsc_stop "$(qsc_t notify.title)" \
 						"$(qsc_t notify.stop_temp "temperature=$temperature" "battery_level=$battery_level")"
 					type qsc_event_thermal >/dev/null 2>&1 &&

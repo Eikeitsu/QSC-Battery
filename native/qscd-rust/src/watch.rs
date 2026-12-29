@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use crate::alarm::{hold_wakelock, AlarmWait, HOLD_MS_CAP, TOKEN_FILE, TOKEN_SOCK};
 use crate::common::{
-    parse_secs, read_int, read_text, BatterySnapshot, UeventSocket, EXIT_OK, EXIT_UNUSABLE,
-    RECV_BUF, RECV_MIN_TIMEOUT, WAIT_FLOOR_DEFAULT, WAIT_MAX_CAP, WAIT_MAX_DEFAULT,
+    parse_secs, read_int, read_text, BatterySnapshot, TempDivisors, UeventSocket, EXIT_OK,
+    EXIT_UNUSABLE, RECV_BUF, RECV_MIN_TIMEOUT, WAIT_FLOOR_DEFAULT, WAIT_MAX_CAP, WAIT_MAX_DEFAULT,
 };
 use crate::wake::{alarm_uevent_or_wake, poll_uevent_or_wake, WakeSource, WakeWatch};
 
@@ -37,12 +37,18 @@ pub(crate) struct Thresholds {
     pub(crate) alarm: bool,
     /// alarm 模式退出前挂的内核短锁时长（毫秒），0 = 不挂
     pub(crate) hold_ms: u64,
+    /// 温度节点换算除数（启动时载入）
+    pub(crate) temp_divisors: TempDivisors,
 }
 
 impl Thresholds {
     /// 没有任何阈值时退化成 wait-event：任何 power_supply 事件都叫醒 shell
     pub(crate) fn is_empty(&self) -> bool {
         !self.maintain && self.stop.is_none() && self.temp_stop.is_none()
+    }
+
+    fn snapshot(&self) -> BatterySnapshot {
+        BatterySnapshot::read_with(&self.root, self.temp_divisors)
     }
 
     fn sys_path(&self, abs: &str) -> PathBuf {
@@ -132,7 +138,7 @@ impl Thresholds {
         if !Path::new(&self.marker).is_file() {
             return false;
         }
-        let snap = BatterySnapshot::read(&self.root);
+        let snap = self.snapshot();
         if !snap.plugged {
             return false;
         }
@@ -201,7 +207,7 @@ impl Thresholds {
             if self.marker.is_empty() || !Path::new(&self.marker).is_file() {
                 return Some("no_marker");
             }
-            let snapshot = BatterySnapshot::read(&self.root);
+            let snapshot = self.snapshot();
             if snapshot.plugged != plugged_at_start {
                 return Some("plug_changed");
             }
@@ -220,7 +226,7 @@ impl Thresholds {
         if self.is_empty() {
             return Some("event");
         }
-        let snapshot = BatterySnapshot::read(&self.root);
+        let snapshot = self.snapshot();
         if snapshot.plugged != plugged_at_start {
             return Some("plug_changed");
         }
@@ -378,7 +384,7 @@ fn watch_inner(max_secs: u64, floor_secs: u64, th: &Thresholds) -> u8 {
             alarm = None;
         }
     }
-    let start = BatterySnapshot::read(&th.root);
+    let start = th.snapshot();
     let deadline = Instant::now() + Duration::from_secs(remaining);
     let mut buf = [0u8; RECV_BUF];
     loop {

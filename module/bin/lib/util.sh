@@ -80,7 +80,10 @@ qsc_boot_cleanup_logs() {
 	rm -f "$DATADIR/startup.log" \
 		"$DATADIR/service_diag" \
 		"$DATADIR"/qscd_wait_error.* \
+		"$DATADIR"/temp_div_*.tmp.* \
 		"$DATADIR/qscd_unusable.tmp" 2>/dev/null
+	# 温度除数跨重启保留，只清校准状态，让本次开机复核一次
+	rm -f "$DATADIR"/.temp_calib_* 2>/dev/null
 	# 开关测试日志偶发残留，开机清掉即可（不是充放电历史）
 	rm -f "$DATADIR/switch_test.log" \
 		"$DATADIR/switch_test_bg.log" \
@@ -192,24 +195,193 @@ qsc_safe_cat() {
 	rm -f "$_tmp" 2>/dev/null
 }
 
-# dumpsys/sysfs 温度统一到摄氏度整数
-qsc_normalize_temperature() {
-	local raw digits normalized
-	raw="$(echo "$1" | tr -d ' \r\n')"
-	case "$raw" in ""|"-"|*[!0-9-]*) return 1 ;; esac
-	digits="${raw#-}"
-	case "$digits" in ""|*[!0-9]*) return 1 ;; esac
-	if [ "$digits" -ge 10000 ]; then
-		normalized=$((raw / 1000))
-	elif [ "$digits" -ge 1000 ]; then
-		normalized=$((raw / 100))
-	elif [ "$digits" -ge 100 ]; then
-		normalized=$((raw / 10))
+# ---- 电池温度换算 ----
+# 每个 sysfs 温度节点有自己固定的单位（1 / 0.1 / 0.01 / 0.001°C），不能按单次
+# 读数大小去猜：0.1°C 节点低于 10°C 时读数 < 100，会被当成整数摄氏度（#59）。
+# 首次读数与 dumpsys battery（恒为 0.1°C）对照，定出除数存入 data/temp_div_<节点>，
+# shell 与 Rust qscd 共用；每次服务启动复核一次，复核失败沿用旧值。
+# 尚未定出除数时按内核 power_supply 标准 0.1°C 处理。
+
+# 规整整数读数 → _QSC_TEMP_INT（去空白、前导零；过长拒绝，防 32 位算术溢出）
+_qsc_temp_int() {
+	local v="$1" d sign=""
+	case "$v" in
+		*[!0-9-]*) v="$(printf '%s' "$v" | tr -d ' \t\r\n')" ;;
+	esac
+	d="$v"
+	case "$v" in -*) sign="-"; d="${v#-}" ;; esac
+	case "$d" in ""|*[!0-9]*) return 1 ;; esac
+	while :; do
+		case "$d" in 0?*) d="${d#0}" ;; *) break ;; esac
+	done
+	[ "${#d}" -le 7 ] || return 1
+	[ "$d" = "0" ] && sign=""
+	_QSC_TEMP_INT="$sign$d"
+	return 0
+}
+
+# 取 dumpsys battery 原文（限时，调用方输出被占用时只在 $(...) 内使用）
+_qsc_temp_dumpsys() {
+	if command -v timeout >/dev/null 2>&1; then
+		timeout 5 dumpsys battery 2>/dev/null
 	else
-		normalized="$raw"
+		dumpsys battery 2>/dev/null
 	fi
-	[ "$normalized" -ge -20 -a "$normalized" -le 100 ] || return 1
-	echo "$normalized"
+}
+
+# dumpsys battery 取温度原值（0.1°C）：仅匹配行首 temperature:，取首条
+qsc_dumpsys_temp() {
+	printf '%s\n' "$1" | awk '/^[[:space:]]*temperature:[[:space:]]+/ { sub(/\r$/, ""); print $2; exit }'
+}
+
+# 对照 dumpsys 原值 $2 选出节点原值 $1 的除数 → _QSC_TEMP_MATCH
+# 量程相差 10 倍，按比例落在 [0.5, 2] 倍内判定，容得下几度的传感器偏差与缓存滞后。
+# 接近 0°C 时各档分不清，放弃本次，稍后重试。
+_qsc_temp_match() {
+	local raw="$1" ref="$2" b cand s a
+	_QSC_TEMP_MATCH=""
+	[ "$ref" -ge -200 ] && [ "$ref" -le 900 ] || return 1
+	b="${ref#-}"
+	[ "$b" -ge 50 ] || return 1
+	case "$raw" in
+		-*) case "$ref" in -*) ;; *) return 1 ;; esac ;;
+		*) case "$ref" in -*) return 1 ;; esac ;;
+	esac
+	for cand in 1 10 100 1000; do
+		s=$((raw * 10 / cand))
+		a="${s#-}"
+		if [ "$((a * 2))" -ge "$b" ] && [ "$a" -le "$((b * 2))" ]; then
+			_QSC_TEMP_MATCH="$cand"
+			return 0
+		fi
+	done
+	return 1
+}
+
+_qsc_temp_log() {
+	_qsc_log_write "$@" >>"${LOG_FILE:-$DATADIR/log.log}" 2>/dev/null || true
+}
+
+# 到期则与 dumpsys 对照一次。$1=节点键 $2=原值 $3=已存除数（可空）
+# 成功写 _QSC_TEMP_MATCH
+_qsc_temp_calibrate() {
+	local key="$1" raw="$2" old="$3" state tries="0" now="" rest dump ref delay
+	local mark="$DATADIR/.temp_calib_$1"
+	_QSC_TEMP_MATCH=""
+	state=""
+	if [ -r "$mark" ]; then
+		IFS=' ' read -r state tries <"$mark" 2>/dev/null
+		[ "$state" = "done" ] && return 1
+	fi
+	command -v dumpsys >/dev/null 2>&1 || return 1
+	case "$tries" in ""|*[!0-9]*) tries=0 ;; esac
+	IFS=' ' read -r now rest </proc/uptime 2>/dev/null
+	now="${now%%.*}"
+	case "$now" in ""|*[!0-9]*) now="$(date +%s 2>/dev/null)" ;; esac
+	case "$now" in ""|*[!0-9]*) return 1 ;; esac
+	case "$state" in
+		""|*[!0-9]*) ;;
+		*)
+			# 超过最大退避说明是重启前的残留，忽略
+			if [ "$now" -lt "$state" ] && [ "$((state - now))" -le 1800 ]; then
+				return 1
+			fi
+			;;
+	esac
+	tries=$((tries + 1))
+	# 开机早期系统服务未就绪：先每分钟重试，之后放慢到半小时
+	delay=1800
+	[ "$tries" -lt 6 ] && delay=60
+	# 先记退避，并发的其它进程不会同时去问 dumpsys
+	{ printf '%s %s\n' "$((now + delay))" "$tries" >"$mark"; } 2>/dev/null || return 1
+
+	dump="$(_qsc_temp_dumpsys)"
+	case "$dump" in
+		"") return 1 ;;
+		# dumpsys battery set 冻结的假数据不能当参照
+		*"UPDATES STOPPED"*) return 1 ;;
+	esac
+	ref="$(qsc_dumpsys_temp "$dump")"
+	_qsc_temp_int "$ref" || return 1
+	ref="$_QSC_TEMP_INT"
+	if ! _qsc_temp_match "$raw" "$ref"; then
+		[ "$tries" -eq 6 ] &&
+			_qsc_temp_log warn "温度单位未能确认 node=$key raw=$raw dumpsys=$ref，沿用除数 ${old:-auto}，稍后重试"
+		return 1
+	fi
+	if [ "$_QSC_TEMP_MATCH" != "$old" ]; then
+		if ! { printf '%s\n' "$_QSC_TEMP_MATCH" >"$DATADIR/temp_div_$key.tmp.$$" &&
+			mv -f "$DATADIR/temp_div_$key.tmp.$$" "$DATADIR/temp_div_$key"; } 2>/dev/null; then
+			rm -f "$DATADIR/temp_div_$key.tmp.$$" 2>/dev/null
+		fi
+		_qsc_temp_log info "温度单位已确认 node=$key raw=$raw dumpsys=$ref div=$_QSC_TEMP_MATCH"
+	fi
+	{ printf 'done\n' >"$mark"; } 2>/dev/null
+	return 0
+}
+
+# 无 fork 换算。$1=原值 $2=来源（节点路径或 dumpsys，缺省 battery/temp）
+# 结果：QSC_TEMP_C（整数°C，无效为空）QSC_TEMP_RAW QSC_TEMP_DIV QSC_TEMP_SRC
+qsc_temp_convert() {
+	local raw src div="" key abs done_mark
+	QSC_TEMP_C=""
+	QSC_TEMP_RAW=""
+	QSC_TEMP_DIV=""
+	QSC_TEMP_SRC=""
+	_qsc_temp_int "$1" || return 1
+	raw="$_QSC_TEMP_INT"
+	case "${2:-battery/temp}" in
+		dumpsys) src=dumpsys; key=""; div=10 ;;
+		*bms/temp) src=bms/temp; key=bms ;;
+		*batt_temp) src=battery/batt_temp; key=batt_temp ;;
+		*battery/temp) src=battery/temp; key=battery ;;
+		*) src="$2"; key="" ;;
+	esac
+	QSC_TEMP_RAW="$raw"
+	QSC_TEMP_SRC="$src"
+	if [ -n "$key" ] && [ -n "${DATADIR:-}" ]; then
+		if [ -r "$DATADIR/temp_div_$key" ]; then
+			IFS= read -r div <"$DATADIR/temp_div_$key" 2>/dev/null
+			case "$div" in 1|10|100|1000) ;; *) div="" ;; esac
+		fi
+		done_mark=""
+		if [ -n "$div" ] && [ -r "$DATADIR/.temp_calib_$key" ]; then
+			IFS=' ' read -r done_mark abs <"$DATADIR/.temp_calib_$key" 2>/dev/null
+		fi
+		if [ "$done_mark" != "done" ] && _qsc_temp_calibrate "$key" "$raw" "$div"; then
+			div="$_QSC_TEMP_MATCH"
+		fi
+		# 已存除数算出范围外的值：可能当初定错了，按退避节奏重新对照
+		if [ -n "$div" ] &&
+			[ "$done_mark" = "done" ] &&
+			{ [ "$((raw / div))" -gt 100 ] || [ "$((raw / div))" -lt -20 ]; }; then
+			rm -f "$DATADIR/.temp_calib_$key" 2>/dev/null
+			if _qsc_temp_calibrate "$key" "$raw" "$div"; then
+				div="$_QSC_TEMP_MATCH"
+			fi
+		fi
+	fi
+	if [ -z "$div" ]; then
+		abs="${raw#-}"
+		if [ "$abs" -ge 10000 ]; then
+			div=1000
+		elif [ "$abs" -ge 1000 ]; then
+			div=100
+		else
+			div=10
+		fi
+	fi
+	QSC_TEMP_DIV="$div"
+	abs=$((raw / div))
+	[ "$abs" -ge -20 ] && [ "$abs" -le 100 ] || return 1
+	QSC_TEMP_C="$abs"
+	return 0
+}
+
+# dumpsys/sysfs 温度统一到摄氏度整数。$1=原值 [$2=来源]
+qsc_normalize_temperature() {
+	qsc_temp_convert "$1" "${2:-}" || return 1
+	echo "$QSC_TEMP_C"
 }
 
 # dumpsys battery 取电量：仅匹配行首 level:，取首条（适配 Android 16 多字段）
@@ -523,7 +695,7 @@ qsc_notify_power_status() {
 	[ -z "$level" ] && level="--"
 	temp="$(qsc_cat_node "$PSDIR/battery/temp" 2>/dev/null)"
 	if [ -n "$temp" ] && type qsc_normalize_temperature >/dev/null 2>&1; then
-		temp="$(qsc_normalize_temperature "$temp" 2>/dev/null)" || temp=""
+		temp="$(qsc_normalize_temperature "$temp" "$PSDIR/battery/temp" 2>/dev/null)" || temp=""
 	fi
 	[ -z "$temp" ] && temp="--"
 	ua="$(qsc_cat_node "$PSDIR/battery/current_now" 2>/dev/null)"

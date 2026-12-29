@@ -176,7 +176,7 @@ qsc_cli_status_human() {
 	else
 		snap="$(
 			echo "level=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)"
-			echo "temp=$(cat /sys/class/power_supply/battery/temp 2>/dev/null)"
+			echo "temp=$(qsc_normalize_temperature "$(cat /sys/class/power_supply/battery/temp 2>/dev/null)" battery/temp)"
 			echo "status=$(cat /sys/class/power_supply/battery/status 2>/dev/null)"
 			echo "powered=$(cat /sys/class/power_supply/battery/online 2>/dev/null)"
 		)"

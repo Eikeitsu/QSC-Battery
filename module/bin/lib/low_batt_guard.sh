@@ -84,30 +84,36 @@ qsc_low_batt_level() {
 	return 0
 }
 
+# 优先现读传感器：常驻服务里的 $temperature 是简介刷新留下的旧值，
+# 倒计时期间也不更新。$1=fresh 时（倒计时复检）不接受旧值。
+# 零下温度也返回成功，供复检取消关机。
 qsc_low_batt_temp() {
-	local raw t
+	local fresh="$1" t node ps="${PSDIR:-/sys/class/power_supply}"
+	type qsc_temp_convert >/dev/null 2>&1 || return 1
+	for node in battery/temp bms/temp battery/batt_temp; do
+		qsc_read_node "$ps/$node" || continue
+		if qsc_temp_convert "$QSC_NODE_VAL" "$node" 2>/dev/null; then
+			QSC_LOW_BATT_TEMP="$QSC_TEMP_C"
+			QSC_LOW_BATT_TEMP_INFO="raw=$QSC_TEMP_RAW div=$QSC_TEMP_DIV src=$QSC_TEMP_SRC"
+			return 0
+		fi
+	done
 	t="${temperature:-}"
-	case "$t" in
-		""|*[!0-9]*)
-			raw=
-			if type qsc_ps_read >/dev/null 2>&1; then
-				if qsc_ps_read "${PSDIR:-/sys/class/power_supply}/battery/temp"; then
-					raw="$QSC_PS_VAL"
-				fi
-			fi
-			[ -n "$raw" ] ||
-				raw="$(cat "${PSDIR:-/sys/class/power_supply}/battery/temp" 2>/dev/null | tr -d ' \r\n')"
-			if [ -n "$raw" ] && type qsc_normalize_temperature >/dev/null 2>&1; then
-				t="$(qsc_normalize_temperature "$raw" 2>/dev/null)" || t=""
-			else
-				t="$raw"
-			fi
-			;;
-	esac
-	case "$t" in
-		""|*[!0-9]*) return 1 ;;
-	esac
-	QSC_LOW_BATT_TEMP="$t"
+	if [ "$fresh" != "fresh" ]; then
+		# 没有可用节点：沿用快照里的 dumpsys 读数，避免待机每轮调 dumpsys
+		case "$t" in
+			""|*[!0-9]*) return 1 ;;
+		esac
+		QSC_LOW_BATT_TEMP="$t"
+		QSC_LOW_BATT_TEMP_INFO=""
+		[ "$t" = "${QSC_BATTERY_TEMP:-}" ] && QSC_LOW_BATT_TEMP_INFO="${QSC_BATTERY_TEMP_INFO:-}"
+		return 0
+	fi
+	command -v dumpsys >/dev/null 2>&1 || return 1
+	t="$(qsc_dumpsys_temp "$(_qsc_temp_dumpsys)")"
+	qsc_temp_convert "$t" dumpsys || return 1
+	QSC_LOW_BATT_TEMP="$QSC_TEMP_C"
+	QSC_LOW_BATT_TEMP_INFO="raw=$QSC_TEMP_RAW div=$QSC_TEMP_DIV src=$QSC_TEMP_SRC"
 	return 0
 }
 
@@ -119,7 +125,7 @@ qsc_low_batt_clear_marks() {
 
 qsc_low_batt_do_shutdown() {
 	local why="${1:-防护}"
-	qsc_log warn "低电防护：${why} 触发关机（电量${QSC_LOW_BATT_LEVEL:-?} 温度${QSC_LOW_BATT_TEMP:-?}）"
+	qsc_log warn "低电防护：${why} 触发关机（电量${QSC_LOW_BATT_LEVEL:-?} 温度${QSC_LOW_BATT_TEMP:-?}${QSC_LOW_BATT_TEMP_INFO:+ $QSC_LOW_BATT_TEMP_INFO}）"
 	svc power shutdown >/dev/null 2>&1 && return 0
 	reboot -p >/dev/null 2>&1 && return 0
 	qsc_log error "低电防护：关机命令失败"
@@ -155,7 +161,7 @@ qsc_low_batt_shutdown_countdown() {
 		sleep "$chunk"
 		left=$((left - chunk))
 		if [ "$reason" = "temp" ]; then
-			qsc_low_batt_temp || true
+			qsc_low_batt_temp fresh || true
 			if [ -n "${QSC_LOW_BATT_TEMP:-}" ] &&
 				[ "${QSC_LOW_BATT_TEMP_SHUT:-0}" -gt 0 ] 2>/dev/null &&
 				[ "$QSC_LOW_BATT_TEMP" -lt "$QSC_LOW_BATT_TEMP_SHUT" ] 2>/dev/null; then

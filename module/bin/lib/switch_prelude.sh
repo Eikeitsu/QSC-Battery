@@ -146,7 +146,11 @@ if [ ! -n "$temperature" ]; then
 	for sysfs_temp in "$PSDIR/battery/temp" "$PSDIR/bms/temp" "$PSDIR/battery/batt_temp"; do
 		if [ -f "$sysfs_temp" ] && [ -r "$sysfs_temp" ]; then
 			temperature_raw="$(qsc_safe_cat "$sysfs_temp")"
-			temperature="$(qsc_normalize_temperature "$temperature_raw")"
+			QSC_BATTERY_TEMP_INFO=""
+			if qsc_temp_convert "$temperature_raw" "$sysfs_temp"; then
+				temperature="$QSC_TEMP_C"
+				QSC_BATTERY_TEMP_INFO="raw=$QSC_TEMP_RAW div=$QSC_TEMP_DIV src=$QSC_TEMP_SRC"
+			fi
 			if [ -n "$temperature" ]; then
 				qsc_log_once temp_src debug "温度来自 sysfs $sysfs_temp=${temperature}°C"
 				break

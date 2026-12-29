@@ -15,6 +15,7 @@
 //!       计时（休眠中也会到点叫醒），退出前挂一把 N 毫秒自动失效的内核短锁交给 shell。
 //!       `--resume N`（非 maintain）：未插电时电量由高于 N 跌到 ≤ N 叫醒一次，
 //!       供拔线保留停充时提前解除停充。
+//!       温度换算沿用 shell 校准的 `<模块>/data/temp_div_*`（自动定位，无需参数）。
 //!       退出 0 = 该跑一轮；退出 2 = 不可用（调用方应退回 sleep）
 //!   qscd pkgs <包名列表文件> [--proc-root DIR]
 //!       遍历 /proc/<pid>/cmdline 判断列表里的包有没有在跑主进程。
@@ -203,7 +204,8 @@ fn main() -> ExitCode {
             ExitCode::from(wait_event_with_wake(max, floor, &wake_files))
         }
         Some("watch") => {
-            let (max, floor, th) = parse_watch_args(&args[2..]);
+            let (max, floor, mut th) = parse_watch_args(&args[2..]);
+            th.temp_divisors = common::TempDivisors::installed(&th.root);
             ExitCode::from(watch(max, floor, &th))
         }
         Some("pkgs") => {
@@ -274,7 +276,8 @@ fn main() -> ExitCode {
 mod tests {
     use crate::common::{
         contains, is_power_supply_event, normalize_temp, parse_secs, wait_event, BatterySnapshot,
-        PowerState, SnapshotFailure, SnapshotSource, EXIT_NO_HIT, EXIT_OK, EXIT_UNUSABLE,
+        PowerState, SnapshotFailure, SnapshotSource, TempDivisors, EXIT_NO_HIT, EXIT_OK,
+        EXIT_UNUSABLE,
     };
     use crate::pkgs_running;
     use crate::watch::{parse_watch_args, Thresholds};
@@ -344,11 +347,38 @@ mod tests {
 
     #[test]
     fn normalize_temp_matches_shell_rules() {
-        assert_eq!(normalize_temp(300), Some(30));
-        assert_eq!(normalize_temp(3000), Some(30));
-        assert_eq!(normalize_temp(30000), Some(30));
-        assert_eq!(normalize_temp(30), Some(30));
-        assert_eq!(normalize_temp(9999999), None);
+        // 未校准：默认 0.1°C
+        assert_eq!(normalize_temp(300, None), Some(30));
+        assert_eq!(normalize_temp(3000, None), Some(30));
+        assert_eq!(normalize_temp(30000, None), Some(30));
+        assert_eq!(normalize_temp(97, None), Some(9));
+        assert_eq!(normalize_temp(-50, None), Some(-5));
+        assert_eq!(normalize_temp(9999999, None), None);
+        assert_eq!(normalize_temp(i64::MIN, None), None);
+    }
+
+    #[test]
+    fn normalize_temp_keeps_calibrated_divisor() {
+        // #59：0.1°C 节点低于 10°C 时不能当成整数摄氏度
+        assert_eq!(normalize_temp(97, Some(10)), Some(9));
+        assert_eq!(normalize_temp(254, Some(10)), Some(25));
+        assert_eq!(normalize_temp(-50, Some(10)), Some(-5));
+        assert_eq!(normalize_temp(30, Some(1)), Some(30));
+        assert_eq!(normalize_temp(800, Some(100)), Some(8));
+        assert_eq!(normalize_temp(9000, Some(1000)), Some(9));
+        assert_eq!(normalize_temp(300, Some(1)), None);
+    }
+
+    #[test]
+    fn snapshot_uses_per_node_temp_divisors() {
+        let root = fake_sysfs(&[("bms/temp", "35")]);
+        std::fs::write(root.join("temp_div_battery"), "7\n").unwrap();
+        std::fs::write(root.join("temp_div_bms"), "1\n").unwrap();
+        let divisors = TempDivisors::load(&root);
+        assert_eq!(divisors.values, [None, Some(1), None]);
+        let snapshot = BatterySnapshot::read_with(root.to_str().unwrap(), divisors);
+        assert_eq!(snapshot.temp, Some(35));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
@@ -894,6 +924,22 @@ mod tests {
             th_for(&root, None, Some(60)).wake_reason(true),
             Some("near_temp")
         );
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn cold_decicelsius_reading_does_not_wake_near_temp() {
+        let root = fake_sysfs(&[
+            ("battery/capacity", "40"),
+            ("battery/temp", "97"),
+            ("usb/online", "1"),
+        ]);
+        let mut th = th_for(&root, None, Some(60));
+        th.temp_divisors.values[0] = Some(10);
+        assert!(th.wake_reason(true).is_none());
+        // 同一读数若该节点校准为整数摄氏度，则应叫醒
+        th.temp_divisors.values[0] = Some(1);
+        assert_eq!(th.wake_reason(true), Some("near_temp"));
         std::fs::remove_dir_all(&root).ok();
     }
 
