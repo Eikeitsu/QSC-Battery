@@ -22,7 +22,10 @@ import androidx.compose.material.icons.outlined.ElectricMeter
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -61,7 +64,9 @@ import com.qsc.battery.ui.design.charge.cardContainerColor
 import com.qsc.battery.ui.design.charge.isActivelyCharging
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
+import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.ThemeSettings
+import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumePollEffect
 import com.qsc.battery.xposed.XpRuntime
 
@@ -148,8 +153,6 @@ fun HomeScreen(
                     state = pullState,
                     isRefreshing = ui.pullRefreshing,
                     modifier = Modifier.align(Alignment.TopCenter),
-                    containerColor = ChargeTheme.colors.overlay,
-                    color = ChargeTheme.colors.accent,
                 )
             },
         ) {
@@ -329,12 +332,7 @@ private fun HomeReadyContent(
         )
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = cardContainerColor(),
-        contentColor = ChargeTheme.colors.ink,
-    ) {
+    val heroContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -357,6 +355,26 @@ private fun HomeReadyContent(
                 powered = snapshot.powered,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
+        }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            heroContent()
+        }
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
+            color = cardContainerColor(),
+            contentColor = ChargeTheme.colors.ink,
+        ) {
+            heroContent()
         }
     }
 

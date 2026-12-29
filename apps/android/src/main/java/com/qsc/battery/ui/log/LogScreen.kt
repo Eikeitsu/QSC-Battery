@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qsc.battery.ui.log
 
 import androidx.compose.foundation.background
@@ -20,6 +22,9 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +64,7 @@ import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
+import com.qsc.battery.ui.design.charge.chargeSegmentedColors
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
@@ -244,7 +250,9 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                     top = 4.dp,
                     bottom = bottomBarPad,
                 ),
-                verticalArrangement = Arrangement.spacedBy(if (isMiuix) 0.dp else 2.dp),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (isMiuix) 0.dp else ListItemDefaults.SegmentedGap,
+                ),
             ) {
                 if (loading && (tab != LogTab.Lsp || ui.xpLines.isEmpty())) {
                     item {
@@ -280,7 +288,8 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                                 itemsIndexed(dayEntries) { index, entry ->
                                     LogRuntimeRow(
                                         entry = entry,
-                                        shape = groupShape(index, dayEntries.size, isMiuix),
+                                        index = index,
+                                        count = dayEntries.size,
                                         proportional = tab == LogTab.Runtime,
                                     )
                                 }
@@ -304,7 +313,8 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                                 itemsIndexed(dayEvents, key = { i, e -> "$date-$i-" + e.raw.hashCode() }) { index, event ->
                                     EventTimelineRow(
                                         event = event,
-                                        shape = groupShape(index, dayEvents.size, isMiuix),
+                                        index = index,
+                                        count = dayEvents.size,
                                     )
                                 }
                             }
@@ -381,16 +391,25 @@ private fun LogDateHeader(date: String, first: Boolean) {
     }
     Text(
         text = label,
-        style = ChargeTheme.typography.label,
-        color = ChargeTheme.colors.ink.copy(alpha = 0.85f),
+        style = if (LocalUiStyle.current == UiStyle.Material) {
+            MaterialTheme.typography.titleSmall
+        } else {
+            ChargeTheme.typography.label
+        },
+        color = if (LocalUiStyle.current == UiStyle.Material) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            ChargeTheme.colors.ink.copy(alpha = 0.85f)
+        },
         modifier = Modifier.padding(start = 12.dp, top = if (first) 6.dp else 18.dp, bottom = 8.dp),
     )
 }
 
 @Composable
-private fun LogRuntimeRow(entry: LogEntry, shape: Shape, proportional: Boolean) {
+private fun LogRuntimeRow(entry: LogEntry, index: Int, count: Int, proportional: Boolean) {
     val line = entry.line
     val colors = ChargeTheme.colors
+    val isMiuix = LocalUiStyle.current == UiStyle.Miuix
     val color = when (line.level) {
         "error" -> colors.danger
         "warn" -> colors.warn
@@ -404,11 +423,35 @@ private fun LogRuntimeRow(entry: LogEntry, shape: Shape, proportional: Boolean) 
         "info" -> t("android.log.level.info")
         else -> line.level.ifBlank { t("android.log.level.generic") }
     }
+    val bodyStyle = if (proportional) {
+        ChargeTheme.typography.label.copy(fontWeight = FontWeight.Normal)
+    } else {
+        ChargeTheme.typography.mono
+    }
+
+    if (!isMiuix) {
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+            colors = chargeSegmentedColors(),
+            overlineContent = {
+                Text(text = levelLabel, color = color)
+            },
+            trailingContent = if (entry.time.isNotBlank()) {
+                { Text(text = entry.time) }
+            } else {
+                null
+            },
+            content = {
+                Text(text = entry.body, style = bodyStyle)
+            },
+        )
+        return
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .clip(groupShape(index, count, true))
             .background(colors.surface)
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -440,24 +483,45 @@ private fun LogRuntimeRow(entry: LogEntry, shape: Shape, proportional: Boolean) 
         }
         Text(
             text = entry.body,
-            style = if (proportional) ChargeTheme.typography.label.copy(fontWeight = FontWeight.Normal) else ChargeTheme.typography.mono,
+            style = bodyStyle,
             color = colors.ink,
         )
     }
 }
 
 @Composable
-private fun EventTimelineRow(event: ChargeEvent, shape: Shape) {
+private fun EventTimelineRow(event: ChargeEvent, index: Int, count: Int) {
     val colors = ChargeTheme.colors
     val messages = LocalI18nMessages.current
     val meta = buildList {
         event.level?.let { add("$it%") }
         event.temp?.let { add("$it°C") }
     }.joinToString(" · ")
+    val sub = listOf(meta, chargeEventDetail(event, messages)).filter { it.isNotBlank() }.joinToString(" · ")
+    if (LocalUiStyle.current == UiStyle.Material) {
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+            colors = chargeSegmentedColors(),
+            leadingContent = {
+                ChargeIconTile(
+                    icon = chargeEventIcon(event.type),
+                    tint = chargeEventTint(event.type),
+                )
+            },
+            trailingContent = { Text(text = event.timeText) },
+            supportingContent = if (sub.isNotBlank()) {
+                { Text(text = sub) }
+            } else {
+                null
+            },
+            content = { Text(text = chargeEventTypeLabel(event.type, messages)) },
+        )
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .clip(groupShape(index, count, true))
             .background(colors.surface)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),

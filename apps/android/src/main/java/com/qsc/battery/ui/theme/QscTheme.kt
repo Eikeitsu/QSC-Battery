@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -22,6 +23,7 @@ import com.materialkolor.rememberDynamicColorScheme
 import com.qsc.battery.ui.design.charge.ChargeThemeProvider
 import com.qsc.battery.ui.design.charge.chargeColorsFromMiuix
 import com.qsc.battery.ui.design.charge.chargeColorsFromScheme
+import com.qsc.battery.ui.design.charge.chargeTypographyFromMaterial
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -113,7 +115,11 @@ fun QscTheme(
             when (settings.uiStyle) {
                 UiStyle.Material -> {
                     val colors = chargeColorsFromScheme(scheme, dark = dark, amoled = amoled)
-                    ChargeThemeProvider(colors = colors, content = content)
+                    ChargeThemeProvider(
+                        colors = colors,
+                        typography = chargeTypographyFromMaterial(MaterialTheme.typography),
+                        content = content,
+                    )
                 }
 
                 UiStyle.Miuix -> {

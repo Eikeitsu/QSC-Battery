@@ -17,7 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.theme.BottomBarStyle
+import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.UiStyle
 
@@ -231,55 +235,82 @@ internal fun UiStyleOptionCard(
     onClick: () -> Unit,
 ) {
     val colors = ChargeTheme.colors
+    val optionBody: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) colors.onAccentContainer else colors.ink.copy(alpha = 0.85f),
+                    modifier = Modifier.size(22.dp),
+                )
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(colors.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = colors.onAccent,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+            }
+            Text(
+                text = title,
+                style = ChargeTheme.typography.headline,
+                color = if (selected) colors.onAccentContainer else colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = ChargeTheme.typography.caption,
+                color = if (selected) colors.onAccentContainer.copy(alpha = 0.8f) else colors.muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            onClick = onClick,
+            modifier = modifier,
+            colors = CardDefaults.cardColors(
+                containerColor = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceBright
+                },
+                contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            ),
+        ) {
+            optionBody()
+        }
+        return
+    }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
             .background(if (selected) colors.accentContainer else colors.surface)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) colors.onAccentContainer else colors.ink.copy(alpha = 0.85f),
-                modifier = Modifier.size(22.dp),
-            )
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = colors.onAccent,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-            }
-        }
-        Text(
-            text = title,
-            style = ChargeTheme.typography.headline,
-            color = if (selected) colors.onAccentContainer else colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = subtitle,
-            style = ChargeTheme.typography.caption,
-            color = if (selected) colors.onAccentContainer.copy(alpha = 0.8f) else colors.muted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        optionBody()
     }
 }

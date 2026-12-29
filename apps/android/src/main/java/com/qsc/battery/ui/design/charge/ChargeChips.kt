@@ -16,8 +16,13 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -45,6 +50,44 @@ fun ChargeStatusChip(
     modifier: Modifier = Modifier,
     showDot: Boolean = false,
 ) {
+    if (LocalUiStyle.current == UiStyle.Material) {
+        val scheme = MaterialTheme.colorScheme
+        val (container, content) = when (tone) {
+            ChargeChipTone.Neutral -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+            ChargeChipTone.Ok -> scheme.secondaryContainer to scheme.onSecondaryContainer
+            ChargeChipTone.Update -> scheme.primaryContainer to scheme.onPrimaryContainer
+            ChargeChipTone.Caution -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+            ChargeChipTone.Warn -> scheme.errorContainer to scheme.onErrorContainer
+        }
+        AssistChip(
+            onClick = {},
+            modifier = modifier,
+            enabled = false,
+            label = { Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = if (showDot) {
+                {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(content),
+                    )
+                }
+            } else {
+                null
+            },
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = container,
+                labelColor = content,
+                leadingIconContentColor = content,
+                disabledContainerColor = container,
+                disabledLabelColor = content,
+                disabledLeadingIconContentColor = content,
+            ),
+            border = null,
+        )
+        return
+    }
     val colors = ChargeTheme.colors
     val targetBg = when (tone) {
         ChargeChipTone.Neutral -> if (LocalUiStyle.current == UiStyle.Material) {
@@ -128,6 +171,29 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
     }
     val bg by animateColorAsState(targetBg, tween(260), label = "bannerBg")
     val fg by animateColorAsState(targetFg, tween(260), label = "bannerFg")
+    if (LocalUiStyle.current == UiStyle.Material) {
+        val scheme = MaterialTheme.colorScheme
+        val (container, content) = when (tone) {
+            BannerTone.Info -> scheme.surfaceBright to scheme.onSurface
+            BannerTone.Warn -> scheme.errorContainer to scheme.onErrorContainer
+            BannerTone.Caution -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+            BannerTone.Ok -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(text = text, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        return
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),

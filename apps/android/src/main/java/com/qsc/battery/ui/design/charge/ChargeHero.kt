@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +40,9 @@ import com.qsc.battery.ui.theme.BatteryFillStyle
 import com.qsc.battery.ui.theme.BatteryOrientation
 import com.qsc.battery.ui.theme.ChargeAnimConfig
 import com.qsc.battery.ui.theme.ChargeAnimShape
+import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.RingEffect
+import com.qsc.battery.ui.theme.UiStyle
 import kotlin.math.abs
 
 /**
@@ -224,12 +229,7 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
     }
     val container by animateColorAsState(targetContainer, tween(280), label = "metricBg")
     val valueColor by animateColorAsState(targetValue, tween(280), label = "metricVal")
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
-        color = container,
-        contentColor = colors.ink,
-    ) {
+    val tileContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.Top,
@@ -274,6 +274,26 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            modifier = modifier,
+            colors = CardDefaults.cardColors(
+                containerColor = container,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            tileContent()
+        }
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
+            color = container,
+            contentColor = colors.ink,
+        ) {
+            tileContent()
         }
     }
 }

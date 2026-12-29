@@ -78,12 +78,10 @@ fun ChargePrimaryButton(
     Button(
         onClick = click,
         shapes = ButtonDefaults.shapes(),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(h),
+        modifier = modifier.fillMaxWidth(),
         enabled = enabled,
     ) {
-        Text(text = text, style = ChargeTheme.typography.label)
+        Text(text = text)
     }
 }
 
@@ -115,7 +113,7 @@ fun ChargeTextAction(
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        Text(text = text, style = ChargeTheme.typography.label)
+        Text(text = text)
     }
 }
 
@@ -155,21 +153,19 @@ fun ChargeTonalButton(
         Button(
             onClick = click,
             shapes = ButtonDefaults.shapes(),
-            modifier = modifier.height(36.dp),
+            modifier = modifier,
             enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
         ) {
-            Text(text = text, style = ChargeTheme.typography.label)
+            Text(text = text)
         }
     } else {
         FilledTonalButton(
             onClick = click,
             shapes = ButtonDefaults.shapes(),
-            modifier = modifier.height(36.dp),
+            modifier = modifier,
             enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
         ) {
-            Text(text = text, style = ChargeTheme.typography.label)
+            Text(text = text)
         }
     }
 }
@@ -200,22 +196,13 @@ fun ChargeSecondaryButton(
         }
         return
     }
-    val colors = ChargeTheme.colors
     FilledTonalButton(
         onClick = onClick,
         shapes = ButtonDefaults.shapes(),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(h),
+        modifier = modifier.fillMaxWidth(),
         enabled = enabled,
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = colors.secondaryContainer,
-            contentColor = colors.onSecondaryContainer,
-            disabledContainerColor = colors.surfaceStrong,
-            disabledContentColor = colors.muted.copy(alpha = 0.65f),
-        ),
     ) {
-        Text(text = text, style = ChargeTheme.typography.label)
+        Text(text = text)
     }
 }
 

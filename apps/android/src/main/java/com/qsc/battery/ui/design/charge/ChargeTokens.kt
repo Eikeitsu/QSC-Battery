@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -90,13 +89,11 @@ data class ChargeDimens(
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
         dark && amoled -> Color.Black
-        !dark -> scheme.surfaceContainer
-        else -> scheme.surfaceContainerLowest
+        else -> scheme.surfaceContainer
     }
     val surface = when {
         dark && amoled -> scheme.surfaceContainerLow
-        !dark -> lerp(scheme.surfaceBright, scheme.surfaceContainerLowest, 0.5f)
-        else -> scheme.surfaceContainer
+        else -> scheme.surfaceBright
     }
     val surfaceHigh = when {
         dark && amoled -> scheme.surfaceContainer
@@ -165,6 +162,13 @@ fun chargeColorsFromMiuix(miuix: Colors, dark: Boolean, amoled: Boolean): Charge
 
 private val BaseTypography = Typography()
 
+private val MonoTypography = TextStyle(
+    fontFamily = FontFamily.Monospace,
+    fontWeight = FontWeight.Normal,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
+)
+
 fun chargeTypography(base: Typography = BaseTypography) = ChargeTypography(
     display = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -180,12 +184,19 @@ fun chargeTypography(base: Typography = BaseTypography) = ChargeTypography(
     body = base.bodyLarge.copy(letterSpacing = 0.2.sp),
     label = base.labelLarge.copy(fontFeatureSettings = "tnum"),
     caption = base.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.2.sp),
-    mono = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-    ),
+    mono = MonoTypography,
+)
+
+/** Material 3：直接映射 [Typography] 角色，避免再手写字号。 */
+fun chargeTypographyFromMaterial(base: Typography) = ChargeTypography(
+    display = base.displayMedium.copy(fontFeatureSettings = "tnum"),
+    largeTitle = base.headlineMedium,
+    title = base.titleLarge,
+    headline = base.titleMedium,
+    body = base.bodyLarge,
+    label = base.labelLarge,
+    caption = base.bodyMedium,
+    mono = MonoTypography,
 )
 
 val LocalChargeColors = staticCompositionLocalOf {

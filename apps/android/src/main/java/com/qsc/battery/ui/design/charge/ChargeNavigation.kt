@@ -1,27 +1,27 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qsc.battery.ui.design.charge
 
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 
-/** 底部常规导航项：MD3 NavigationBarItem。 */
+/** 底部导航项：MD3 ShortNavigationBarItem。 */
 @Composable
-fun RowScope.ChargeNavItem(
+fun ChargeNavItem(
     selected: Boolean,
     icon: ImageVector,
     label: String,
     selectedIcon: ImageVector = icon,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val haptics = rememberChargeHaptics()
-    val colors = ChargeTheme.colors
-    NavigationBarItem(
+    ShortNavigationBarItem(
         selected = selected,
         onClick = {
             if (!selected) haptics.tick()
@@ -31,14 +31,8 @@ fun RowScope.ChargeNavItem(
             Icon(imageVector = if (selected) selectedIcon else icon, contentDescription = null)
         },
         label = {
-            Text(text = label, style = ChargeTheme.typography.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = colors.onSecondaryContainer,
-            selectedTextColor = colors.ink,
-            indicatorColor = colors.secondaryContainer,
-            unselectedIconColor = colors.muted,
-            unselectedTextColor = colors.muted,
-        ),
+        modifier = modifier,
     )
 }

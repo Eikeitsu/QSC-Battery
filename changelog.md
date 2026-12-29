@@ -6,7 +6,7 @@
 
 - **修复**：电池低于 10°C 时可能被误判为高温，引发过温关机或温度停充（[#59](https://github.com/Eikeitsu/QSC-Battery/issues/59)）。模块现在会自动识别温度单位，过温关机倒计时内降温可以取消关机
 - **修复**：息屏充电时可能冲过停充阈值（如设 85% 实际停在 87%），现在靠近阈值时由模块自动加快检查，「近阈值间隔」「近窗口」设置已移除；另修复关闭「拔线恢复充电」后，电量降到恢复阈值以下再插电，可能要等几分钟才开始充电的问题（[#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)）
-- **App 界面**：全面重做界面，可选 Material 3 或 HyperOS 风格、常规或悬浮底栏，并支持 80%～120% 缩放。新增页面过渡动画、预测性返回和触感反馈，改进充电动画效果并降低空闲开销。打开应用时会先显示启动贴纸。
+- **App 界面**：全面重做界面，可选 Material 3 或 HyperOS 风格、常规或悬浮底栏，并支持 80%～120% 缩放。新增页面过渡动画、预测性返回和触感反馈，改进充电动画效果并降低空闲开销。打开应用时会先显示启动贴纸。Material 3 风格改用组件库的分段列表、搜索栏和短导航栏。
 - **App 主题**：调色板并入主题设置页并支持实时预览，配色风格和底栏样式改在底部弹层中选择。原动态取色模式和「纯黑 AMOLED」改为可自由搭配的「壁纸取色」与「纯黑背景」，升级前选过它们的需要重新设置。移除「动态电量图标」等冗余资源与依赖
 - **App 首页**：新增停充区间条、预计充电完成时间、实时功率、充放电方向和最近充电事件。异常时会给出提醒，可直接跳转处理或打开 Root 管理器；改为下拉刷新
 - **App 其他页面**：策略页改为自动保存并可撤销，支持搜索、折叠进阶分组和恢复默认，自定义数值直接显示；动态页的日志与事件都按日期分组、最新在前，可按类型筛选，清空前需确认；「我的」页集中显示运行状态；关于里改为使用文档和本仓库链接，点使用文档打开手册
@@ -19,7 +19,7 @@
 
 - **Fix**: A battery below 10°C could be mistaken for overheating and trigger an over-temperature shutdown or a temperature stop ([#59](https://github.com/Eikeitsu/QSC-Battery/issues/59)). The module now detects the temperature unit automatically, and cooling down during the shutdown countdown cancels the shutdown.
 - **Fix**: Charging could overshoot the stop threshold with the screen off (for example, stopping at 87% when set to 85%); the module now speeds up checks automatically near a threshold, and the "Near-threshold interval" and "Near window" settings are removed. Also fixed charging taking minutes to start after plugging back in below the resume level with "Resume charging on unplug" off ([#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)).
-- **App UI**: Fully redesigned interface with a choice of Material 3 or HyperOS style, a docked or floating bottom bar, and 80%–120% scaling. Adds screen transitions, predictive back, and haptic feedback. Charging animations look better and use fewer resources when idle. Opening the app shows a launch sticker first.
+- **App UI**: Fully redesigned interface with a choice of Material 3 or HyperOS style, a docked or floating bottom bar, and 80%–120% scaling. Adds screen transitions, predictive back, and haptic feedback. Charging animations look better and use fewer resources when idle. Opening the app shows a launch sticker first. The Material 3 style now uses the library segmented lists, search bar, and short navigation bar.
 - **App themes**: The palette is merged into the Appearance screen with a live preview, and palette and bottom bar styles are picked from a bottom sheet. The dynamic color modes and "Black AMOLED" become the independent "Wallpaper" and "Pure black background" options; if you used one before updating, set it again. "Dynamic battery icon" and other redundant resources and dependencies are removed.
 - **App home**: Adds a charge window bar, estimated charging time, live power, charge or discharge direction, and recent charge events. Problems now show alerts that take you straight to a fix or open your root manager. Pull down to refresh.
 - **Other app screens**: Policies save automatically with undo and support search, collapsible advanced sections, and resetting to defaults, and custom values are shown directly. Activity groups logs and events by date, newest first, with type filters and a confirmation before clearing. The Me tab shows status in one place. About now links to the documentation and this repository; Documentation opens the user manual.

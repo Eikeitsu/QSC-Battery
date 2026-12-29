@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -64,8 +64,6 @@ fun ChargeBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = ChargeTheme.colors.overlay,
-        shape = RoundedCornerShape(topStart = ChargeTheme.dimens.radiusXl, topEnd = ChargeTheme.dimens.radiusXl),
     ) {
         Column(
             modifier = Modifier
@@ -75,7 +73,7 @@ fun ChargeBottomSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!title.isNullOrBlank()) {
-                Text(text = title, style = ChargeTheme.typography.title, color = ChargeTheme.colors.ink)
+                Text(text = title, style = MaterialTheme.typography.titleLarge)
             }
             content()
         }
@@ -149,9 +147,8 @@ fun ChargeDialog(
     }
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        containerColor = ChargeTheme.colors.overlay,
         title = {
-            Text(text = title, style = ChargeTheme.typography.title, color = ChargeTheme.colors.ink)
+            Text(text = title)
         },
         text = if (!summary.isNullOrBlank() || content != null) {
             {
@@ -160,7 +157,7 @@ fun ChargeDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (!summary.isNullOrBlank()) {
-                        Text(text = summary, style = ChargeTheme.typography.body, color = ChargeTheme.colors.muted)
+                        Text(text = summary)
                     }
                     content?.invoke(this)
                 }

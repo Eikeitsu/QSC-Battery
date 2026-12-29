@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qsc.battery.ui.design.charge
 
 import androidx.compose.animation.AnimatedVisibility
@@ -26,7 +28,11 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +59,11 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
  */
 @Composable
 fun Modifier.chargeSectionItem(): Modifier = if (LocalUiStyle.current == UiStyle.Material) {
+    val shapes = rememberChargeSegmentShapes()
     this
         .fillMaxWidth()
-        .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
-        .background(ChargeTheme.colors.surface)
+        .clip(shapes.shape)
+        .background(chargeSegmentedColors().containerColor)
 } else {
     this.fillMaxWidth()
 }
@@ -76,6 +83,12 @@ fun ChargeHeaderAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.Material) {
+        TextButton(onClick = onClick, enabled = enabled) {
+            Text(text = text, maxLines = 1)
+        }
+        return
+    }
     Box(
         modifier = Modifier
             .heightIn(min = 28.dp)
@@ -122,8 +135,8 @@ fun ChargeSectionHeader(
         } else {
             Text(
                 text = title,
-                style = ChargeTheme.typography.label,
-                color = ChargeTheme.colors.ink.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -143,7 +156,7 @@ fun ChargeSectionHeader(
 
 /**
  * 分组容器：
- * - Material 3：每项独立圆角 surface 容器，行间距 8dp，无分割线。
+ * - Material 3：SegmentedListItem 分段列表。
  * - HyperOS：SmallTitle + 圆角 Card。
  */
 @Composable
@@ -192,11 +205,7 @@ fun ChargeSection(
                 content = content,
             )
         } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = content,
-            )
+            ChargeSegmentGroup(content = content)
         }
     }
 }
@@ -249,28 +258,18 @@ private fun ChargeCollapsibleSection(
         return
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
-                .background(ChargeTheme.colors.surface),
-        ) {
-            CollapsibleHeaderRow(
-                title = title,
-                expanded = expanded,
-                chevronDeg = chevronDeg,
-                badgeText = badgeText,
-                onResetSection = onResetSection,
-                onToggle = {
-                    haptics.tick()
-                    expandedState = !expandedState
-                },
-            )
-        }
+    ChargeSegmentGroup(modifier = modifier) {
+        CollapsibleHeaderRow(
+            title = title,
+            expanded = expanded,
+            chevronDeg = chevronDeg,
+            badgeText = badgeText,
+            onResetSection = onResetSection,
+            onToggle = {
+                haptics.tick()
+                expandedState = !expandedState
+            },
+        )
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(ChargeMotion.expressiveSpatial()) + fadeIn(ChargeMotion.effects()),
@@ -278,7 +277,7 @@ private fun ChargeCollapsibleSection(
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 content = content,
             )
         }
@@ -294,6 +293,37 @@ private fun CollapsibleHeaderRow(
     onResetSection: (() -> Unit)?,
     onToggle: () -> Unit,
 ) {
+    val trailing: @Composable () -> Unit = {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!badgeText.isNullOrBlank() && !(expanded && onResetSection != null)) {
+                ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Neutral)
+            }
+            if (expanded && onResetSection != null) {
+                ChargeHeaderAction(text = t("android.common.reset"), onClick = onResetSection)
+            }
+            Icon(
+                imageVector = Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = ChargeTheme.colors.muted,
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = chevronDeg },
+            )
+        }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        SegmentedListItem(
+            onClick = onToggle,
+            shapes = rememberChargeSegmentShapes(),
+            colors = chargeSegmentedColors(),
+            trailingContent = trailing,
+            content = { Text(text = title) },
+        )
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -309,20 +339,7 @@ private fun CollapsibleHeaderRow(
             color = ChargeTheme.colors.ink,
             modifier = Modifier.weight(1f),
         )
-        if (!badgeText.isNullOrBlank() && !(expanded && onResetSection != null)) {
-            ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Neutral)
-        }
-        if (expanded && onResetSection != null) {
-            ChargeHeaderAction(text = t("android.common.reset"), onClick = onResetSection)
-        }
-        Icon(
-            imageVector = Icons.Outlined.ExpandMore,
-            contentDescription = null,
-            tint = ChargeTheme.colors.muted,
-            modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer { rotationZ = chevronDeg },
-        )
+        trailing()
     }
 }
 
@@ -363,6 +380,15 @@ fun ChargeIconTile(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified,
 ) {
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else tint,
+            modifier = modifier.size(24.dp),
+        )
+        return
+    }
     val container = if (tint == Color.Unspecified) ChargeTheme.colors.surfaceHigh else tint.copy(alpha = 0.14f)
     val iconColor = if (tint == Color.Unspecified) ChargeTheme.colors.ink else tint
     Box(

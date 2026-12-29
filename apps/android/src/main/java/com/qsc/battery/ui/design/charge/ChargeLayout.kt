@@ -1,3 +1,8 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package com.qsc.battery.ui.design.charge
 
 import androidx.compose.foundation.background
@@ -21,19 +26,16 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Card
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -74,8 +76,8 @@ data class ChargeNavTabItem(
 fun ChargeThemeProvider(
     colors: ChargeColors,
     content: @Composable () -> Unit,
+    typography: ChargeTypography = chargeTypography(MaterialTheme.typography),
 ) {
-    val typography = chargeTypography(MaterialTheme.typography)
     CompositionLocalProvider(
         LocalChargeColors provides colors,
         LocalChargeTypography provides typography,
@@ -112,7 +114,13 @@ fun ChargeScaffold(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(ChargeTheme.colors.background),
+                .background(
+                    if (uiStyle == UiStyle.Material) {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    } else {
+                        ChargeTheme.colors.background
+                    },
+                ),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -170,10 +178,7 @@ private fun ChargeDockedBottomBar(
         }
         return
     }
-    NavigationBar(
-        containerColor = ChargeTheme.colors.surface,
-        contentColor = ChargeTheme.colors.ink,
-    ) {
+    ShortNavigationBar {
         items.forEach { item ->
             ChargeNavItem(
                 selected = item.selected,
@@ -211,17 +216,13 @@ private fun ChargeFloatingBottomBar(
         }
         return
     }
-    Surface(
+    Card(
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
-        shadowElevation = 6.dp,
     ) {
-        NavigationBar(
-            containerColor = ChargeTheme.colors.floatingBar,
-            contentColor = ChargeTheme.colors.ink,
+        ShortNavigationBar(
             windowInsets = WindowInsets(0, 0, 0, 0),
         ) {
             items.forEach { item ->
@@ -241,7 +242,6 @@ private fun ChargeFloatingBottomBar(
  * 四个主 Tab（以及不折叠顶栏的控制台页）统一使用的页面骨架：
  * 保持一致的 64dp 顶栏高度与标题基线，彻底消除切换 Tab 时的顶栏跳高。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeTabScaffold(
     title: String,
@@ -286,7 +286,7 @@ fun ChargeTabScaffold(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = colors.background,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
@@ -297,8 +297,8 @@ fun ChargeTabScaffold(
                     ) {
                         Text(
                             text = title,
-                            style = ChargeTheme.typography.title,
-                            color = colors.ink,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -316,11 +316,8 @@ fun ChargeTabScaffold(
                 },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
-                    scrolledContainerColor = colors.surface,
-                    navigationIconContentColor = colors.ink,
-                    titleContentColor = colors.ink,
-                    actionIconContentColor = colors.ink,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
                 scrollBehavior = scrollBehavior,
             )
@@ -334,7 +331,6 @@ fun ChargeTabScaffold(
  * - Material 3：LargeFlexibleTopAppBar + exitUntilCollapsedScrollBehavior。
  * - HyperOS：miuix TopAppBar 大标题折叠 + MiuixScrollBehavior + 纵向回弹。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChargePageScaffold(
     title: String,
@@ -386,7 +382,7 @@ fun ChargePageScaffold(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = colors.background,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
             LargeFlexibleTopAppBar(
@@ -415,12 +411,8 @@ fun ChargePageScaffold(
                 },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
-                    scrolledContainerColor = colors.surface,
-                    navigationIconContentColor = colors.ink,
-                    titleContentColor = colors.ink,
-                    subtitleContentColor = colors.muted,
-                    actionIconContentColor = colors.ink,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
                 scrollBehavior = scrollBehavior,
             )

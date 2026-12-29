@@ -18,7 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,8 @@ import com.qsc.battery.BuildConfig
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
 
 internal data class MoreInfoCell(
     val label: String,
@@ -83,12 +88,7 @@ internal fun MoreInfoCard(
     onOpenUpdates: () -> Unit,
 ) {
     val colors = ChargeTheme.colors
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = colors.surface,
-        contentColor = colors.ink,
-    ) {
+    val infoBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -133,6 +133,26 @@ internal fun MoreInfoCard(
             }
         }
     }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            infoBody()
+        }
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
+            color = colors.surface,
+            contentColor = colors.ink,
+        ) {
+            infoBody()
+        }
+    }
 }
 
 @Composable
@@ -145,49 +165,71 @@ private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null)
         ChargeChipTone.Update -> colors.accent
         ChargeChipTone.Neutral -> colors.muted
     }
-    Column(
-        modifier = Modifier
+    val cellBody: @Composable () -> Unit = {
+        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dot),
+                )
+                Text(
+                    text = cell.label,
+                    style = ChargeTheme.typography.caption,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = cell.value,
+                style = ChargeTheme.typography.label,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!cell.detail.isNullOrBlank()) {
+                Text(
+                    text = cell.detail,
+                    style = ChargeTheme.typography.caption,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        val cardModifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.surfaceHigh)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 11.dp, vertical = 12.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(dot),
-            )
-            Text(
-                text = cell.label,
-                style = ChargeTheme.typography.caption,
-                color = colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = cell.value,
-            style = ChargeTheme.typography.label,
-            color = colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        val cardColors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         )
-        if (!cell.detail.isNullOrBlank()) {
-            Text(
-                text = cell.detail,
-                style = ChargeTheme.typography.caption,
-                color = colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (onClick != null) {
+            Card(onClick = onClick, modifier = cardModifier, colors = cardColors) {
+                cellBody()
+            }
+        } else {
+            Card(modifier = cardModifier, colors = cardColors) {
+                cellBody()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.surfaceHigh)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        ) {
+            cellBody()
         }
     }
 }

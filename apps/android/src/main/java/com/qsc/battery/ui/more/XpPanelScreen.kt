@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.background
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +46,10 @@ import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.design.charge.chargeSectionItem
+import com.qsc.battery.ui.design.charge.chargeSegmentedColors
+import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpPrefs
 
@@ -355,6 +362,23 @@ private fun XpStepRow(
         XpStepState.Pending -> Triple(Icons.Outlined.Schedule, colors.warn, ChargeChipTone.Caution)
         XpStepState.Warn -> Triple(Icons.Outlined.ErrorOutline, colors.danger, ChargeChipTone.Warn)
         XpStepState.Off -> Triple(Icons.Outlined.RadioButtonUnchecked, colors.muted, ChargeChipTone.Neutral)
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        SegmentedListItem(
+            shapes = rememberChargeSegmentShapes(),
+            colors = chargeSegmentedColors(),
+            leadingContent = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                )
+            },
+            trailingContent = { ChargeStatusChip(text = badgeText, tone = tone) },
+            supportingContent = { Text(text = summary) },
+            content = { Text(text = title) },
+        )
+        return
     }
     Row(
         modifier = Modifier

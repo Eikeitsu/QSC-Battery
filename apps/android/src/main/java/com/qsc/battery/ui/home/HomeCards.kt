@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qsc.battery.ui.home
 
 import androidx.compose.animation.animateColorAsState
@@ -16,9 +18,13 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -47,8 +53,9 @@ import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
 import com.qsc.battery.ui.design.charge.chargeSectionItem
-import com.qsc.battery.ui.design.charge.chargeSwitchColors
+import com.qsc.battery.ui.design.charge.chargeSegmentedColors
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
+import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
@@ -59,13 +66,7 @@ internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
     val container = if (danger) colors.dangerContainer else colors.warn.copy(alpha = 0.16f)
     val content = if (danger) colors.onDangerContainer else colors.ink
     val iconTint = if (danger) colors.onDangerContainer else colors.warn
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
-        color = container,
-        contentColor = content,
-    ) {
+    val alertBody: @Composable () -> Unit = {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -91,6 +92,25 @@ internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
             )
         }
     }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        ) {
+            alertBody()
+        }
+        return
+    }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
+        color = container,
+        contentColor = content,
+    ) {
+        alertBody()
+    }
 }
 
 @Composable
@@ -115,13 +135,7 @@ internal fun HomeMasterSwitch(
         haptics.toggle(on)
         onToggle(on)
     }
-    Surface(
-        onClick = { toggle(!enabled) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = container,
-        contentColor = content,
-    ) {
+    val masterBody: @Composable () -> Unit = {
         Row(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -152,7 +166,6 @@ internal fun HomeMasterSwitch(
                 Switch(
                     checked = enabled,
                     onCheckedChange = toggle,
-                    colors = chargeSwitchColors(),
                     thumbContent = if (enabled) {
                         {
                             Icon(
@@ -167,6 +180,25 @@ internal fun HomeMasterSwitch(
                 )
             }
         }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            onClick = { toggle(!enabled) },
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        ) {
+            masterBody()
+        }
+        return
+    }
+    Surface(
+        onClick = { toggle(!enabled) },
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
+        color = container,
+        contentColor = content,
+    ) {
+        masterBody()
     }
 }
 
@@ -202,44 +234,72 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                     event.temp?.let { add("$it°C") }
                     chargeEventDetail(event, messages).let { add(it) }
                 }.filter { it.isNotBlank() }.joinToString(" · ")
-                ListItem(
-                    modifier = Modifier.chargeSectionItem(),
-                    supportingContent = if (meta.isNotBlank()) {
-                        {
-                            Text(
-                                text = meta,
-                                style = ChargeTheme.typography.caption,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                if (LocalUiStyle.current == UiStyle.Material) {
+                    SegmentedListItem(
+                        shapes = rememberChargeSegmentShapes(),
+                        colors = chargeSegmentedColors(),
+                        supportingContent = if (meta.isNotBlank()) {
+                            {
+                                Text(
+                                    text = meta,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        leadingContent = {
+                            ChargeIconTile(
+                                icon = chargeEventIcon(event.type),
+                                tint = chargeEventTint(event.type),
                             )
-                        }
-                    } else {
-                        null
-                    },
-                    leadingContent = {
-                        ChargeIconTile(
-                            icon = chargeEventIcon(event.type),
-                            tint = chargeEventTint(event.type),
-                        )
-                    },
-                    trailingContent = {
-                        Text(
-                            text = shortWhen,
-                            style = ChargeTheme.typography.caption,
-                            color = ChargeTheme.colors.muted,
-                            maxLines = 1,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        headlineColor = ChargeTheme.colors.ink,
-                        supportingColor = ChargeTheme.colors.muted,
-                    ),
-                ) {
-                    Text(
-                        text = chargeEventTypeLabel(event.type, messages),
-                        style = ChargeTheme.typography.body,
+                        },
+                        trailingContent = {
+                            Text(text = shortWhen, maxLines = 1)
+                        },
+                        content = { Text(text = chargeEventTypeLabel(event.type, messages)) },
                     )
+                } else {
+                    ListItem(
+                        modifier = Modifier.chargeSectionItem(),
+                        supportingContent = if (meta.isNotBlank()) {
+                            {
+                                Text(
+                                    text = meta,
+                                    style = ChargeTheme.typography.caption,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        leadingContent = {
+                            ChargeIconTile(
+                                icon = chargeEventIcon(event.type),
+                                tint = chargeEventTint(event.type),
+                            )
+                        },
+                        trailingContent = {
+                            Text(
+                                text = shortWhen,
+                                style = ChargeTheme.typography.caption,
+                                color = ChargeTheme.colors.muted,
+                                maxLines = 1,
+                            )
+                        },
+                        colors = ListItemDefaults.colors(
+                            containerColor = Color.Transparent,
+                            headlineColor = ChargeTheme.colors.ink,
+                            supportingColor = ChargeTheme.colors.muted,
+                        ),
+                    ) {
+                        Text(
+                            text = chargeEventTypeLabel(event.type, messages),
+                            style = ChargeTheme.typography.body,
+                        )
+                    }
                 }
             }
         }
@@ -259,12 +319,7 @@ internal fun HomeActionStatusCard(
     onSecondary: (() -> Unit)? = null,
 ) {
     val colors = ChargeTheme.colors
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = if (warn) colors.dangerContainer else colors.surface,
-        contentColor = if (warn) colors.onDangerContainer else colors.ink,
-    ) {
+    val statusBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -315,6 +370,34 @@ internal fun HomeActionStatusCard(
                     onClick = onPrimary,
                 )
             }
+        }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = if (warn) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceBright
+                },
+                contentColor = if (warn) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            ),
+        ) {
+            statusBody()
+        }
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
+            color = if (warn) colors.dangerContainer else colors.surface,
+            contentColor = if (warn) colors.onDangerContainer else colors.ink,
+        ) {
+            statusBody()
         }
     }
 }

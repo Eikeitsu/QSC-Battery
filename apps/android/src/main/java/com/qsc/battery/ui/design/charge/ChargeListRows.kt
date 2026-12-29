@@ -1,6 +1,7 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qsc.battery.ui.design.charge
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,15 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -32,8 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -149,71 +147,79 @@ fun ChargeListRow(
     }
 
     val hasEnd = !value.isNullOrBlank() || trailing != null || showChevron || showReset
-    ListItem(
-        modifier = Modifier
-            .chargeSectionItem()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        supportingContent = if (!summary.isNullOrBlank()) {
-            {
-                Text(
-                    text = summary,
-                    style = if (monoSummary) ChargeTheme.typography.mono else ChargeTheme.typography.caption,
-                    color = if (dimmed) ChargeTheme.colors.muted.copy(alpha = 0.7f) else ChargeTheme.colors.muted,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        } else {
-            null
-        },
-        leadingContent = leadingIcon?.let { icon ->
-            {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = resolvedIconTint,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        },
-        trailingContent = if (hasEnd) {
-            {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (showReset) {
-                        ChargeResetIconButton(onReset)
-                    }
-                    if (!value.isNullOrBlank()) {
-                        Text(
-                            text = value,
-                            style = ChargeTheme.typography.label.copy(fontWeight = FontWeight.Normal),
-                            color = ChargeTheme.colors.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 200.dp),
-                        )
-                    }
-                    trailing?.invoke(this)
-                    if (showChevron) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = ChargeTheme.colors.ink.copy(alpha = 0.7f),
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+    val shapes = rememberChargeSegmentShapes()
+    val colors = chargeSegmentedColors()
+    val supporting: (@Composable () -> Unit)? = if (!summary.isNullOrBlank()) {
+        {
+            Text(
+                text = summary,
+                style = if (monoSummary) ChargeTheme.typography.mono else MaterialTheme.typography.bodyMedium,
+            )
+        }
+    } else {
+        null
+    }
+    val leading: (@Composable () -> Unit)? = leadingIcon?.let { icon ->
+        {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+    val trailingContent: (@Composable () -> Unit)? = if (hasEnd) {
+        {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (showReset) {
+                    ChargeResetIconButton(onReset)
+                }
+                if (!value.isNullOrBlank()) {
+                    Text(
+                        text = value,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 200.dp),
+                    )
+                }
+                trailing?.invoke(this)
+                if (showChevron) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                    )
                 }
             }
-        } else {
-            null
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) {
-        ChargeModifiedTitle(
-            title = title,
-            modified = modified,
-            color = if (dimmed) ChargeTheme.colors.ink.copy(alpha = 0.45f) else ChargeTheme.colors.ink,
+        }
+    } else {
+        null
+    }
+    val headline: @Composable () -> Unit = {
+        ChargeModifiedTitle(title = title, modified = modified)
+    }
+    if (onClick != null) {
+        SegmentedListItem(
+            onClick = onClick,
+            shapes = shapes,
+            enabled = !dimmed,
+            colors = colors,
+            supportingContent = supporting,
+            leadingContent = leading,
+            trailingContent = trailingContent,
+            content = headline,
+        )
+    } else {
+        SegmentedListItem(
+            shapes = shapes,
+            enabled = !dimmed,
+            colors = colors,
+            supportingContent = supporting,
+            leadingContent = leading,
+            trailingContent = trailingContent,
+            content = headline,
         )
     }
 }
@@ -266,34 +272,52 @@ fun ChargeToggleRow(
         )
         return
     }
-    ChargeListRow(
-        title = title,
-        summary = summary,
-        modified = modified,
-        onReset = onReset,
-        leadingIcon = leadingIcon,
-        showChevron = false,
-        dimmed = !enabled,
-        onClick = if (enabled) ({ change(!checked) }) else null,
-        trailing = {
-            Switch(
-                checked = checked,
-                onCheckedChange = if (enabled) change else null,
-                enabled = enabled,
-                colors = chargeSwitchColors(),
-                thumbContent = if (checked) {
-                    {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
+    val showReset = modified && onReset != null
+    SegmentedListItem(
+        checked = checked,
+        onCheckedChange = { on -> if (enabled) change(on) },
+        shapes = rememberChargeSegmentShapes(),
+        enabled = enabled,
+        colors = chargeSegmentedColors(),
+        supportingContent = summary?.takeIf { it.isNotBlank() }?.let { text ->
+            @Composable { Text(text = text) }
         },
+        leadingContent = leadingIcon?.let { icon ->
+            @Composable {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        trailingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (showReset) {
+                    ChargeResetIconButton(onReset)
+                }
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = enabled,
+                    thumbContent = if (checked) {
+                        {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
+        },
+        content = { ChargeModifiedTitle(title = title, modified = modified) },
     )
 }
 
@@ -319,30 +343,19 @@ fun ChargeRadioRow(
         )
         return
     }
-    ListItem(
-        supportingContent = summary?.takeIf { it.isNotBlank() }?.let {
-            { Text(text = it, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted) }
+    SegmentedListItem(
+        selected = selected,
+        onClick = click,
+        shapes = rememberChargeSegmentShapes(),
+        colors = chargeSegmentedColors(),
+        supportingContent = summary?.takeIf { it.isNotBlank() }?.let { text ->
+            @Composable { Text(text = text) }
         },
         leadingContent = {
             RadioButton(selected = selected, onClick = null)
         },
-        modifier = Modifier
-            .chargeSectionItem()
-            .selectable(
-                selected = selected,
-                onClick = click,
-                role = Role.RadioButton,
-            ),
-        colors = ListItemDefaults.colors(
-            containerColor = if (selected) {
-                ChargeTheme.colors.secondaryContainer
-            } else {
-                Color.Transparent
-            },
-        ),
-    ) {
-        Text(text = title, style = ChargeTheme.typography.body, color = ChargeTheme.colors.ink)
-    }
+        content = { Text(text = title) },
+    )
 }
 
 /** 单选设置行：右侧显示当前选项，点按后在底部抽屉里选择。 */
