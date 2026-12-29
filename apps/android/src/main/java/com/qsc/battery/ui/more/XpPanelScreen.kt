@@ -100,7 +100,7 @@ fun XpPanelScreen(
     }
 
     ChargeScrollSubpage(
-        title = "LSPosed / XP",
+        title = t("android.xp.title"),
         subtitle = t("android.xp.subtitle"),
         onBack = onBack,
     ) {

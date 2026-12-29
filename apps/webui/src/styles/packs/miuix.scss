@@ -6,7 +6,7 @@ html.pack-miuix {
   --qsc-cell-pad-y: 12px;
   --qsc-chip-radius: 10px;
   --qsc-dock-h: 56px;
-  --qsc-page-pad: 12px;
+  --qsc-page-pad: 16px;
 
   .page {
     padding-left: var(--qsc-page-pad);
@@ -29,12 +29,12 @@ html.pack-miuix {
   .section-head .title {
     font-size: 13px;
     font-weight: 600;
-    color: var(--qsc-text-2);
+    color: var(--qsc-text);
   }
 
   .section-head .hint {
-    font-size: 11px;
-    color: var(--qsc-text-3);
+    font-size: 12px;
+    color: var(--qsc-text-2);
   }
 
   .van-cell {

@@ -144,7 +144,7 @@ fun MoreScreen(
                     onClick = onOpenProfiles,
                 )
                 ChargeListRow(
-                    title = "LSPosed / XP",
+                    title = t("android.xp.title"),
                     summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
                     leadingIcon = Icons.Outlined.Extension,
                     showChevron = true,

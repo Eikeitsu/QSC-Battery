@@ -62,7 +62,7 @@ const copy = computed(() => HOME_CONTENT[props.lang] ?? HOME_CONTENT.zh);
               <span>{{ copy.hero.titleSuffix }}</span>
             </h1>
 
-            <p class="text-base sm:text-lg text-muted leading-relaxed max-w-xl">
+            <p class="text-base sm:text-lg leading-relaxed max-w-xl">
               {{ copy.hero.description }}
             </p>
 
@@ -128,7 +128,7 @@ const copy = computed(() => HOME_CONTENT[props.lang] ?? HOME_CONTENT.zh);
 
     <!-- Main Content Flow -->
     <div class="relative py-12 sm:py-16 lg:py-20 space-y-16 sm:space-y-24">
-      <div class="qsc-home-pattern pointer-events-none absolute inset-0 opacity-50"></div>
+      <div class="qsc-home-pattern pointer-events-none absolute inset-0"></div>
 
       <div class="relative">
         <HomeTrustStrip :items="copy.trust" :theme="theme" />
@@ -155,7 +155,7 @@ const copy = computed(() => HOME_CONTENT[props.lang] ?? HOME_CONTENT.zh);
           <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-highlighted">
             {{ copy.webui.title }}
           </h2>
-          <p class="mt-3 text-base sm:text-lg text-muted leading-relaxed">
+          <p class="mt-3 text-base sm:text-lg leading-relaxed">
             {{ copy.webui.description }}
           </p>
         </div>
@@ -184,7 +184,7 @@ const copy = computed(() => HOME_CONTENT[props.lang] ?? HOME_CONTENT.zh);
             <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-highlighted">
               {{ copy.cta.title }}
             </h2>
-            <p class="mt-3 text-base sm:text-lg text-muted leading-relaxed">
+            <p class="mt-3 text-base sm:text-lg leading-relaxed">
               {{ copy.cta.description }}
             </p>
             <div class="mt-7 flex flex-wrap items-center justify-center gap-3">

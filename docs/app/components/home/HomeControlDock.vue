@@ -36,7 +36,7 @@ const modeOrder: HomeMode[] = ["full", "compact"];
         :key="item"
         type="button"
         role="radio"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium transition-all shrink-0 cursor-pointer"
+        class="inline-flex min-h-11 items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium transition-all shrink-0 cursor-pointer"
         :class="[
           theme === 'telemetry' ? 'rounded-md' : 'rounded-full',
           theme === item
@@ -73,7 +73,7 @@ const modeOrder: HomeMode[] = ["full", "compact"];
           :key="item"
           type="button"
           role="radio"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-all shrink-0 cursor-pointer"
+          class="inline-flex min-h-11 items-center gap-1.5 px-2.5 py-2 text-xs sm:text-sm font-medium transition-all shrink-0 cursor-pointer"
           :class="[
             theme === 'telemetry' ? 'rounded-md' : 'rounded-full',
             mode === item

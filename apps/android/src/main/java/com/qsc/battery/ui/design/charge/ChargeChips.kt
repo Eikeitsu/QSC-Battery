@@ -53,7 +53,7 @@ fun ChargeStatusChip(
         ChargeChipTone.Warn -> colors.dangerContainer
     }
     val targetFg = when (tone) {
-        ChargeChipTone.Neutral -> colors.muted
+        ChargeChipTone.Neutral -> colors.ink
         ChargeChipTone.Ok -> colors.success
         ChargeChipTone.Update -> colors.onAccentContainer
         ChargeChipTone.Caution -> colors.warn
@@ -168,12 +168,12 @@ fun ChargeSegmented(
                 },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                 colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = ChargeTheme.colors.secondaryContainer,
-                    activeContentColor = ChargeTheme.colors.onSecondaryContainer,
+                    activeContainerColor = ChargeTheme.colors.accentContainer,
+                    activeContentColor = ChargeTheme.colors.onAccentContainer,
                     inactiveContainerColor = ChargeTheme.colors.surface,
                     inactiveContentColor = ChargeTheme.colors.ink,
-                    activeBorderColor = ChargeTheme.colors.outline.copy(alpha = 0.5f),
-                    inactiveBorderColor = ChargeTheme.colors.outline.copy(alpha = 0.4f),
+                    activeBorderColor = ChargeTheme.colors.accent,
+                    inactiveBorderColor = ChargeTheme.colors.outline.copy(alpha = 0.55f),
                 ),
                 icon = {},
                 label = {

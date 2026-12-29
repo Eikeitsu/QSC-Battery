@@ -107,7 +107,7 @@ fun ChargeSection(
                     Text(
                         text = title.orEmpty(),
                         style = ChargeTheme.typography.label,
-                        color = ChargeTheme.colors.accent,
+                        color = ChargeTheme.colors.ink,
                         modifier = Modifier.weight(1f),
                     )
                 }

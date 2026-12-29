@@ -21,8 +21,8 @@ $space-page: 16px;
   --qsc-surface: #fff;
   --qsc-surface-2: #f7f9fc;
   --qsc-text: #15202b;
-  --qsc-text-2: #5b6b7c;
-  --qsc-text-3: #8a97a6;
+  --qsc-text-2: #4b5b6b;
+  --qsc-text-3: #4f5e6d;
   --qsc-primary: #0d9488;
   --qsc-primary-soft: color-mix(in srgb, #0d9488 14%, transparent);
   --qsc-on-primary: #fff;
@@ -61,8 +61,8 @@ html[data-theme="dark"] {
   --qsc-surface: #181c22;
   --qsc-surface-2: #1e242c;
   --qsc-text: #e8eef4;
-  --qsc-text-2: #a8b4c0;
-  --qsc-text-3: #7a8794;
+  --qsc-text-2: #c0cad4;
+  --qsc-text-3: #b0bcc8;
   --qsc-primary: #2dd4bf;
   --qsc-primary-soft: color-mix(in srgb, #2dd4bf 18%, transparent);
   --qsc-on-primary: #0a1214;
@@ -99,8 +99,8 @@ html.pack-miuix[data-theme="light"] {
   --qsc-surface: #fff;
   --qsc-surface-2: #f0f1f2;
   --qsc-text: #000;
-  --qsc-text-2: rgba(0, 0, 0, 0.6);
-  --qsc-text-3: rgba(0, 0, 0, 0.4);
+  --qsc-text-2: rgba(0, 0, 0, 0.68);
+  --qsc-text-3: rgba(0, 0, 0, 0.62);
   --qsc-primary: #3482ff;
   --qsc-primary-soft: rgba(52, 130, 255, 0.12);
   --qsc-on-primary: #fff;
@@ -113,8 +113,8 @@ html.pack-miuix[data-theme="dark"] {
   --qsc-surface: #1c1c1e;
   --qsc-surface-2: #2c2c2e;
   --qsc-text: #fff;
-  --qsc-text-2: rgba(255, 255, 255, 0.65);
-  --qsc-text-3: rgba(255, 255, 255, 0.4);
+  --qsc-text-2: rgba(255, 255, 255, 0.74);
+  --qsc-text-3: rgba(255, 255, 255, 0.68);
   --qsc-primary: #5b9bff;
   --qsc-primary-soft: rgba(91, 155, 255, 0.2);
   --qsc-on-primary: #000;
@@ -148,7 +148,7 @@ html.pack-miuix.monet-on[data-theme="light"] {
     --md-sys-color-on-surface-variant,
     var(--onSurfaceVariant, rgba(0, 0, 0, 0.6))
   );
-  --qsc-text-3: rgba(0, 0, 0, 0.4);
+  --qsc-text-3: rgba(0, 0, 0, 0.62);
   --qsc-hero-glow: color-mix(in srgb, var(--qsc-primary) 12%, transparent);
 }
 
@@ -181,8 +181,8 @@ html.pack-miuix.monet-on[data-theme="dark"] {
     #2c2c2e
   );
   --qsc-text: #fff;
-  --qsc-text-2: rgba(255, 255, 255, 0.65);
-  --qsc-text-3: rgba(255, 255, 255, 0.4);
+  --qsc-text-2: rgba(255, 255, 255, 0.74);
+  --qsc-text-3: rgba(255, 255, 255, 0.68);
   --qsc-hairline: rgba(255, 255, 255, 0.08);
   --qsc-chip-bg: rgba(255, 255, 255, 0.08);
   --qsc-hero-glow: color-mix(in srgb, var(--qsc-primary) 16%, transparent);

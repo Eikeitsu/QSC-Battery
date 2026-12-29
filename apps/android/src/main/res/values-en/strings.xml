@@ -16,5 +16,5 @@
     <string name="tile_description">View or toggle the module soft switch</string>
     <string name="tile_charge_full_label">Stop when full</string>
     <string name="tile_charge_full_description">Toggle stop when full (Root required)</string>
-    <string name="xposed_description">Optional: system framework scope — foreground package bus (overview/game bypass/app stop); plug-edge wakeup when qscd is unavailable. Does not write charging nodes.</string>
+    <string name="xposed_description">Optional: select System Framework to refresh the manager description and help with plug wakeup if the daemon is unavailable. Does not write charge switches.</string>
 </resources>

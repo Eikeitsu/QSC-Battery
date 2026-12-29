@@ -16,5 +16,5 @@
     <string name="tile_description">查看或切换模块软开关</string>
     <string name="tile_charge_full_label">充满再停</string>
     <string name="tile_charge_full_description">切换充满再停（需 Root）</string>
-    <string name="xposed_description">可选：系统框架(system)——前台包名总线（简介/游戏旁路/App停充）；qscd 不可用时插拔边沿唤醒。不写充电节点</string>
+    <string name="xposed_description">可选：勾选系统框架后，可即时更新管理器简介，并在守护进程不可用时协助插拔唤醒。不会写入充电开关</string>
 </resources>

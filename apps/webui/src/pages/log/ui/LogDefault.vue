@@ -147,6 +147,7 @@ const store = useAppStore();
   appearance: none;
   border: none;
   border-radius: 9px;
+  min-height: 44px;
   padding: 10px 8px;
   font-size: 13px;
   font-weight: 550;

@@ -46,6 +46,7 @@ import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
 import com.qsc.battery.ui.design.charge.chargeSectionItem
+import com.qsc.battery.ui.design.charge.chargeSwitchColors
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
@@ -100,7 +101,7 @@ internal fun HomeMasterSwitch(
     val colors = ChargeTheme.colors
     val haptics = rememberChargeHaptics()
     val container by animateColorAsState(
-        targetValue = if (enabled) colors.accentContainer else colors.surface,
+        targetValue = if (enabled) colors.accentContainer else colors.surfaceHigh,
         animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
         label = "masterBg",
     )
@@ -150,6 +151,7 @@ internal fun HomeMasterSwitch(
                 Switch(
                     checked = enabled,
                     onCheckedChange = toggle,
+                    colors = chargeSwitchColors(),
                     thumbContent = if (enabled) {
                         {
                             Icon(
@@ -182,7 +184,7 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
             Text(
                 text = t("android.home.events.title"),
                 style = ChargeTheme.typography.label,
-                color = ChargeTheme.colors.accent,
+                color = ChargeTheme.colors.ink,
                 modifier = Modifier.weight(1f),
             )
             ChargeTextAction(text = t("android.home.events.view_all"), onClick = onViewAll)

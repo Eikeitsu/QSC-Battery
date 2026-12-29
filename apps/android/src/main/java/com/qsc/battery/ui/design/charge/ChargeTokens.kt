@@ -79,12 +79,13 @@ data class ChargeDimens(
 
 /**
  * MD3 配色角色 → 业务语义色。
- * 页面采用 surfaceContainerLowest（浅色下近纯白、深色下深底），
- * 分段卡片采用 surfaceContainer，彻底消除页面与卡片融成一片色汤的问题。
+ * 浅色页面用 surface，卡片用 surfaceContainer，拉开页面和卡片的明度差。
+ * 深色页面仍用 surfaceContainerLowest。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
         dark && amoled -> Color.Black
+        !dark -> scheme.surface
         else -> scheme.surfaceContainerLowest
     }
     val surface = when {
@@ -170,8 +171,8 @@ fun chargeTypography(base: Typography = BaseTypography) = ChargeTypography(
     mono = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Normal,
-        fontSize = 11.5.sp,
-        lineHeight = 15.5.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
     ),
 )
 

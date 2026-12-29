@@ -80,7 +80,7 @@ internal fun UpdateChannelSection(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .clickable { onShowTechChange(!showTech) }
-                        .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                        .padding(start = 8.dp, top = 10.dp, bottom = 10.dp),
                 )
             }
             if (showTech) {

@@ -23,7 +23,7 @@ class QscApp : Application() {
         Shell.setDefaultBuilder(
             Shell.Builder.create()
                 .setFlags(Shell.FLAG_MOUNT_MASTER)
-                .setTimeout(15),
+                .setTimeout(20),
         )
         container = AppContainer(this)
         appScope.launch {

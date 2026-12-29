@@ -416,7 +416,7 @@
   "webui.config.switch_tools.clear_title": "清除开关缓存",
   "webui.config.switch_tools.cleared_restart": "已清除，请重启设备",
   "webui.config.switch_tools.debug": "详细调试日志",
-  "webui.config.switch_tools.debug_hint": "插电/停充/涓流/电流/qscd 等写入 log.log；随开随关",
+  "webui.config.switch_tools.debug_hint": "把插电、停充、涓流和电流等过程写入运行日志；可随时开关",
   "webui.config.switch_tools.debug_off": "已关详细调试日志",
   "webui.config.switch_tools.debug_on": "已开详细调试日志",
   "webui.config.switch_tools.done": "测开关完成",

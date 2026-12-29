@@ -380,12 +380,16 @@ defineExpose({ reload: refreshAll });
 }
 
 .range-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   border: 1px solid color-mix(in srgb, var(--qsc-text) 12%, transparent);
   background: transparent;
   color: var(--qsc-text-2);
   font-size: 12px;
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 8px 12px;
   line-height: 1.2;
 
   &.active {

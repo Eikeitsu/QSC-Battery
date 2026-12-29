@@ -165,6 +165,7 @@ const store = useAppStore();
 .seg-item {
   appearance: none;
   border: none;
+  min-height: 44px;
   padding: 11px 8px;
   font-size: 14px;
   font-weight: 550;
@@ -235,7 +236,8 @@ const store = useAppStore();
 
 .miuix-btn {
   flex: 1;
-  height: 36px;
+  height: 44px;
+  min-height: 44px;
   border: none;
   border-radius: 10px;
   font-size: 14px;

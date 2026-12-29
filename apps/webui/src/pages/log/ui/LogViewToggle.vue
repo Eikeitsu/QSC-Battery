@@ -51,11 +51,12 @@ const { t } = useI18n();
 
 .btn {
   border: none;
+  min-height: 44px;
   background: transparent;
   color: var(--qsc-text-2);
   font-size: 12px;
   line-height: 1.2;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: 999px;
   font-weight: 550;
   transition:

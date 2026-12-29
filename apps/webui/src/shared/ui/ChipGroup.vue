@@ -48,7 +48,8 @@ const theme = useTheme();
 .chip {
   border: none;
   border-radius: var(--qsc-chip-radius, 999px);
-  padding: 7px 14px;
+  min-height: 44px;
+  padding: 10px 14px;
   font-size: 13px;
   line-height: 1.2;
   background: var(--qsc-chip-bg);

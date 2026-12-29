@@ -100,9 +100,9 @@ object XpRuntime {
         val ourPkgs = listOf(BuildConfig.APPLICATION_ID, "com.qsc.battery", "com.qsc.battery.debug").distinct()
         val manager = isManagerInstalled(context)
         val hasRoot = root.isRootAvailable()
-        val framework = if (hasRoot) FRAMEWORK_PATHS.any { root.exists(it) } else false
+        val framework = if (hasRoot) root.existsAny(FRAMEWORK_PATHS) else false
 
-        val svc = XpServiceHolder.awaitService(2000L)
+        val svc = XpServiceHolder.service ?: XpServiceHolder.awaitService(2000L)
         var enabled = false
         var scopedAndroid = false
         var scopeKnown = false
@@ -140,10 +140,9 @@ object XpRuntime {
         var alive = false
         var aliveBusVer: Int? = null
         if (hasRoot) {
-            for (path in XpPrefs.ALIVE_CANDIDATES) {
-                if (!root.exists(path)) continue
-                val raw = root.readFile(path) ?: continue
-                if (!raw.contains("alive")) continue
+            val path = root.firstExisting(XpPrefs.ALIVE_CANDIDATES)
+            val raw = path?.let { root.readFile(it) }
+            if (!raw.isNullOrBlank() && raw.contains("alive")) {
                 val first = raw.lineSequence().firstOrNull().orEmpty()
                 val ts = first.substringBefore('\t').toLongOrNull()
                 val ver = Regex("""v=(\d+)""").find(first)?.groupValues?.getOrNull(1)?.toIntOrNull()
@@ -154,10 +153,7 @@ object XpRuntime {
                     // 无毫秒戳：交给总线快照 mtime；此处先认存在
                     true
                 }
-                if (alive) {
-                    aliveBusVer = ver
-                    break
-                }
+                if (alive) aliveBusVer = ver
             }
         }
         // 文件写失败时仍可凭日志判定已注入（loaded / hooked / alive 行）
@@ -186,8 +182,15 @@ object XpRuntime {
             scopeKnown = true
         }
 
-        val armed = hasRoot && root.exists(XpPrefs.ARM_PATH)
-        val xpOff = hasRoot && root.exists(XpPrefs.OFF_PATH)
+        val flags = if (hasRoot) {
+            root.exec(
+                "a=0; o=0; [ -e '${XpPrefs.ARM_PATH}' ] && a=1; [ -e '${XpPrefs.OFF_PATH}' ] && o=1; printf '%s %s' \"\$a\" \"\$o\"",
+            ).out.trim().split(' ')
+        } else {
+            emptyList()
+        }
+        val armed = flags.getOrNull(0) == "1"
+        val xpOff = flags.getOrNull(1) == "1"
         val hasPrimary = XpPrefs.hasPrimaryScope(scopeList) || alive || targetInjected
         val wrongScope = scopeKnown &&
             scopeList.any { it.trim().equals("android", ignoreCase = true) } &&

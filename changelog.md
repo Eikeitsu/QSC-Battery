@@ -4,6 +4,11 @@
 
 ### 中文
 
+- **界面**：Material 3 浅色页改用更接近白的底色，卡片和首页电量卡、四宫格拉开层次；分区标题改正文色，开关和滑块使用主题主色。更新页选中态和操作按钮对比提高，主题预览卡加大
+- **界面**：文档站三套首页主题统一卡片节奏和正文对比，文档正文限制行宽并处理手机宽度下的代码块和表格溢出；页头和正文不再重复标题与导语
+- **界面**：WebUI 三套主题包对齐页面边距、分区标题、芯片高度和底栏留白，操作按钮高度提高到可点尺寸，并提高浅色与深色下的次要文字对比
+- **体验**：Root 探测改为单次进行；后台探测缩短等待，点「重新检测」仍给足授权时间。首页在 Root 和状态返回后先显示内容，环境名和 LSPosed 状态随后补上
+- **文案**：界面统一使用 LSPosed、系统框架、守护进程和配置档；LSPosed 页标题改为「LSPosed」，横幅只写下一步。日志正文保持原样
 - **文档**：重写使用文档，全新官网体验
 - **修复**：修复无法在 webui 更新 CI 版
 - **翻译**：补全多语言翻译遗漏的地方
@@ -28,6 +33,11 @@
 
 ### English
 
+- **UI**: Material 3 light mode now uses a nearer-white page background, with clearer separation for cards, the home battery card, and the metric tiles. Section titles use body text color, and switches and sliders use the theme primary color. Updates selection and action buttons have stronger contrast, and the theme preview card is larger
+- **UI**: The three docs homepage themes now share card rhythm and body contrast. Documentation pages keep a readable line length, and code blocks and tables scroll on phone widths. The page header and body no longer repeat the title and lead paragraph
+- **UI**: The three WebUI theme packs now share page padding, section titles, chip height, and dock inset. Action buttons are tall enough to tap, and secondary text has stronger contrast in light and dark mode
+- **Experience**: Root detection now runs once at a time. Background checks wait less, while Check again still allows time for the grant prompt. Home shows content after root and status return, then fills in the environment name and LSPosed status
+- **Copy**: The interface now uses LSPosed, System Framework, daemon, and profile consistently. The LSPosed page title is "LSPosed", and banners only state the next step. Log lines are unchanged
 - **Docs**: Rewrote the user documentation, with a brand-new website experience.
 - **Fix**: Fixed the issue where the CI build could not be updated from the WebUI.
 - **Fix**: Charging could overshoot the stop threshold with the screen off (for example, set to 85% but stopping at 87%). While the system sleeps, the module's timers pause, so the short near-threshold interval and the stop delay were pushed back to the next battery-level change (about 1 minute). The module now uses a near-threshold ladder: it checks every 30/15/3 seconds when 3%/2%/1% away from the stop level, and every 120/60/30 seconds when 3%/2%/1% away from the resume level. The Rust daemon uses a system alarm timer to wake on time during sleep, and the last 1% plus the stop write are covered by a short wakelock with a timeout that the kernel releases automatically.

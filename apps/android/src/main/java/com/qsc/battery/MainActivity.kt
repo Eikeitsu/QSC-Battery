@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 LaunchedEffect(container) {
+                    container.root.isRootAvailable()
                     container.localeRepository.refresh()
                 }
                 CompositionLocalProvider(LocalI18nMessages provides messages) {

@@ -8,6 +8,8 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.data.model.StatusBundle
 import com.qsc.battery.xposed.XpRuntime
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,55 +46,67 @@ class HomeViewModel(
         try {
             val next = container.statusRepository.load()
             val manager = container.root.findInstalledManager(container.appContext)
-            val env = if (full || firstLoad || _ui.value.rootEnv.isBlank()) {
-                container.root.detectRootEnv(container.appContext)
-            } else {
-                _ui.value.rootEnv
-            }
-            val xpLevel = if (full || firstLoad) {
-                runCatching {
-                    XpRuntime.probe(
-                        container.appContext,
-                        container.root,
-                        container.localeRepository.messages.value,
-                    ).level
-                }.getOrNull()
-            } else {
-                _ui.value.xpLevel
-            }
-            val conf = if (full || next.modulePresent) {
-                if (next.modulePresent) container.configRepository.loadConf() else _ui.value.conf
-            } else {
-                _ui.value.conf
-            }
-            val profiles = if (full || next.modulePresent) {
-                if (next.modulePresent) {
-                    container.profilesRepository.listNames()
-                } else {
-                    _ui.value.configProfiles
-                }
-            } else {
-                _ui.value.configProfiles
-            }
-            // 事件只在全量刷新时读取，定时轮询不额外跑 shell
-            val events = if ((full || firstLoad) && next.modulePresent) {
-                runCatching { container.logRepository.loadEvents(maxLines = 20).take(RECENT_EVENTS) }
-                    .getOrDefault(_ui.value.recentEvents)
-            } else {
-                _ui.value.recentEvents
-            }
             _ui.update {
                 it.copy(
                     status = next,
-                    conf = conf,
-                    configProfiles = profiles,
-                    recentEvents = events,
-                    rootEnv = env,
                     managerApp = manager,
-                    xpLevel = xpLevel,
                     rootSettled = true,
                     bootstrapped = true,
                 )
+            }
+            coroutineScope {
+                val envDef = async {
+                    if (full || firstLoad || _ui.value.rootEnv.isBlank()) {
+                        container.root.detectRootEnv(container.appContext)
+                    } else {
+                        _ui.value.rootEnv
+                    }
+                }
+                val xpDef = async {
+                    if (full || firstLoad) {
+                        runCatching {
+                            XpRuntime.probe(
+                                container.appContext,
+                                container.root,
+                                container.localeRepository.messages.value,
+                            ).level
+                        }.getOrNull()
+                    } else {
+                        _ui.value.xpLevel
+                    }
+                }
+                val confDef = async {
+                    if ((full || firstLoad || next.modulePresent) && next.modulePresent) {
+                        container.configRepository.loadConf()
+                    } else {
+                        _ui.value.conf
+                    }
+                }
+                val profilesDef = async {
+                    if ((full || firstLoad || next.modulePresent) && next.modulePresent) {
+                        container.profilesRepository.listNames()
+                    } else {
+                        _ui.value.configProfiles
+                    }
+                }
+                val eventsDef = async {
+                    if ((full || firstLoad) && next.modulePresent) {
+                        runCatching {
+                            container.logRepository.loadEvents(maxLines = 20).take(RECENT_EVENTS)
+                        }.getOrDefault(_ui.value.recentEvents)
+                    } else {
+                        _ui.value.recentEvents
+                    }
+                }
+                _ui.update {
+                    it.copy(
+                        conf = confDef.await(),
+                        configProfiles = profilesDef.await(),
+                        recentEvents = eventsDef.await(),
+                        rootEnv = envDef.await(),
+                        xpLevel = xpDef.await(),
+                    )
+                }
             }
         } finally {
             if (full) _ui.update { it.copy(refreshing = false) }

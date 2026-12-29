@@ -142,6 +142,7 @@ function onCancel() {
   flex: 1;
   border: none;
   text-align: left;
+  min-height: 44px;
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--qsc-surface-2, var(--qsc-chip-bg));
@@ -155,6 +156,8 @@ function onCancel() {
   background: transparent;
   color: var(--van-danger-color, #ee0a24);
   font-size: 13px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 8px 4px;
 }
 

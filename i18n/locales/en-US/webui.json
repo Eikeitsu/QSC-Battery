@@ -416,7 +416,7 @@
   "webui.config.switch_tools.clear_title": "Clear switch cache",
   "webui.config.switch_tools.cleared_restart": "Cleared; restart the device",
   "webui.config.switch_tools.debug": "Detailed debug log",
-  "webui.config.switch_tools.debug_hint": "Write plug, stop, trickle, current, qscd, and other details to log.log; can be toggled anytime",
+  "webui.config.switch_tools.debug_hint": "Writes plug, stop, trickle, and current details to the runtime log; can be toggled anytime",
   "webui.config.switch_tools.debug_off": "Detailed debug logging disabled",
   "webui.config.switch_tools.debug_on": "Detailed debug logging enabled",
   "webui.config.switch_tools.done": "Switch test complete",

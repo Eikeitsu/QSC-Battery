@@ -43,14 +43,14 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
         color = colors.surface,
-        border = BorderStroke(1.dp, colors.stroke.copy(alpha = 0.45f)),
+        border = if (isMiuix) BorderStroke(1.dp, colors.stroke.copy(alpha = 0.45f)) else null,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.background)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -85,7 +85,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.surface)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -156,7 +156,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(if (isMiuix) 0.dp else 4.dp))
                             .background(colors.surface)
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -223,7 +223,7 @@ internal fun UiStyleOptionCard(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) colors.secondaryContainer.copy(alpha = 0.6f) else colors.surfaceHigh.copy(alpha = 0.55f))
+            .background(if (selected) colors.accentContainer else colors.surfaceHigh)
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) colors.accent else colors.stroke.copy(alpha = 0.5f),

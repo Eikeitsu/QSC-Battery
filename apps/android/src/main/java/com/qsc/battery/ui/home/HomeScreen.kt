@@ -333,7 +333,7 @@ private fun HomeReadyContent(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = ChargeTheme.colors.surface,
+        color = ChargeTheme.colors.surfaceHigh,
         contentColor = ChargeTheme.colors.ink,
     ) {
         Column(

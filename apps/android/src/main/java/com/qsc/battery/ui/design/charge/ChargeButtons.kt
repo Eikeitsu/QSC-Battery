@@ -256,8 +256,8 @@ fun ChargeIconButton(
             onClick = click,
             modifier = modifier,
             enabled = enabled,
-            minWidth = 40.dp,
-            minHeight = 40.dp,
+            minWidth = 44.dp,
+            minHeight = 44.dp,
             backgroundColor = if (tinted) MiuixTheme.colorScheme.secondaryContainer else Color.Unspecified,
         ) {
             Icon(
@@ -274,7 +274,7 @@ fun ChargeIconButton(
     if (tinted) {
         FilledTonalIconButton(
             onClick = click,
-            modifier = modifier.size(40.dp),
+            modifier = modifier.size(44.dp),
             enabled = enabled,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = colors.accentContainer,
@@ -292,7 +292,7 @@ fun ChargeIconButton(
     } else {
         IconButton(
             onClick = click,
-            modifier = modifier.size(40.dp),
+            modifier = modifier.size(44.dp),
             enabled = enabled,
         ) {
             Icon(

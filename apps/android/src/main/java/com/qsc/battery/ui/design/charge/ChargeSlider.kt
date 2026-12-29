@@ -3,6 +3,7 @@ package com.qsc.battery.ui.design.charge
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -47,6 +48,13 @@ fun ChargeSlider(
             modifier = modifier.fillMaxWidth(),
             enabled = enabled,
             onValueChangeFinished = onValueChangeFinished,
+            colors = SliderDefaults.colors(
+                thumbColor = ChargeTheme.colors.accent,
+                activeTrackColor = ChargeTheme.colors.accent,
+                inactiveTrackColor = ChargeTheme.colors.surfaceStrong,
+                activeTickColor = ChargeTheme.colors.onAccent,
+                inactiveTickColor = ChargeTheme.colors.muted,
+            ),
         )
     }
 }

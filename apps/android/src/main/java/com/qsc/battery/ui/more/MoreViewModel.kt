@@ -42,36 +42,68 @@ class MoreViewModel(
     private val checker = PermissionChecker(container.appContext)
     private val _ui = MutableStateFlow(MoreUiState())
     val ui: StateFlow<MoreUiState> = _ui.asStateFlow()
-    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = container.localeRepository.messages.value.t(key, replacements)
+    private fun t(key: String, replacements: Map<String, Any?> = emptyMap()) =
+        container.localeRepository.messages.value.t(key, replacements)
 
     fun refreshMeta() {
         viewModelScope.launch {
             val st = container.statusRepository.load()
-            val xp = XpRuntime.probe(
-                container.appContext,
-                container.root,
-                container.localeRepository.messages.value,
-            )
-            val snap = checker.snapshot(st.modulePresent, container.root, xpOverride = xp)
-            val debugOn = container.root.exists(ModulePaths.DEBUG_ON)
-            val consent = container.deviceReportRepository.isConsented()
-            val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
-            val rootEnv = container.root.detectRootEnv(container.appContext)
+            val rootOk = st.rootOk || container.root.cachedRootOk()
+            val rootEnv = if (rootOk) {
+                container.root.detectRootEnv(container.appContext)
+            } else {
+                container.root.findInstalledManager(container.appContext)?.name.orEmpty()
+            }
             val suPaths = container.root.visibleSuPaths()
             val rootDiagRaw = container.root.lastDiagnostic()?.logSummary().orEmpty()
+            _ui.update {
+                it.copy(
+                    rootOk = rootOk,
+                    rootEnv = rootEnv,
+                    suPaths = suPaths,
+                    rootDiagRaw = rootDiagRaw,
+                    modulePresent = st.modulePresent,
+                    moduleVersion = st.version,
+                )
+            }
+            val xp = if (rootOk || _ui.value.xpStatus == null) {
+                XpRuntime.probe(
+                    container.appContext,
+                    container.root,
+                    container.localeRepository.messages.value,
+                )
+            } else {
+                _ui.value.xpStatus
+            }
+            val snap = checker.snapshot(st.modulePresent, container.root, xpOverride = xp)
+            val debugOn = if (rootOk) container.root.exists(ModulePaths.DEBUG_ON) else false
+            val consent = container.deviceReportRepository.isConsented()
+            val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
             val hint = buildString {
                 append(if (snap.root == PermStatus.Ok) "Root ✓  " else "Root ✗  ")
-                append(if (snap.modulePresent) t("android.more.status.module_ok") else t("android.more.status.module_missing"))
-                append("  ")
-                append(if (snap.notifications == PermStatus.Ok) t("android.more.status.notifications_ok") else t("android.more.status.notifications_missing"))
+                append(
+                    if (snap.modulePresent) {
+                        t("android.more.status.module_ok")
+                    } else {
+                        t("android.more.status.module_missing")
+                    },
+                )
                 append("  ")
                 append(
-                    when (xp.level) {
-                        XpRuntime.Level.Active -> "XP ✓"
+                    if (snap.notifications == PermStatus.Ok) {
+                        t("android.more.status.notifications_ok")
+                    } else {
+                        t("android.more.status.notifications_missing")
+                    },
+                )
+                append("  ")
+                append(
+                    when (xp?.level) {
+                        XpRuntime.Level.Active -> t("android.more.status.xp_active")
                         XpRuntime.Level.Enabled -> t("android.more.status.xp_enabled")
                         XpRuntime.Level.Framework -> t("android.more.status.xp_disabled")
                         XpRuntime.Level.ManagerOnly -> t("android.more.status.xp_manager")
-                        else -> "XP ✗"
+                        else -> t("android.more.status.xp_missing")
                     },
                 )
             }
@@ -79,9 +111,6 @@ class MoreViewModel(
                 it.copy(
                     permHint = hint,
                     rootOk = snap.root == PermStatus.Ok,
-                    rootEnv = rootEnv,
-                    suPaths = suPaths,
-                    rootDiagRaw = rootDiagRaw,
                     modulePresent = snap.modulePresent,
                     moduleVersion = st.version,
                     xpStatus = xp,

@@ -213,7 +213,7 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
         MetricTone.Danger -> colors.dangerContainer
         MetricTone.Caution -> colors.warn.copy(alpha = 0.16f).compositeOver(colors.surface)
         MetricTone.Positive -> colors.accentContainer
-        MetricTone.Normal -> colors.surface
+        MetricTone.Normal -> colors.surfaceHigh
     }
     val targetValue = when (item.tone) {
         MetricTone.Danger -> colors.onDangerContainer

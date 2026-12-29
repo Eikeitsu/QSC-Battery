@@ -66,8 +66,9 @@ const TONE: Record<string, string> = {
   justify-content: center;
   gap: 5px;
   min-width: 0;
+  min-height: 44px;
   border: none;
-  padding: 6px 10px;
+  padding: 8px 10px;
   font-size: 12px;
   line-height: 1.2;
   font-weight: 550;

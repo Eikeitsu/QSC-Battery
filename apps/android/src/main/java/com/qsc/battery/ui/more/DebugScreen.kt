@@ -149,7 +149,7 @@ fun DebugScreen(
 
         ChargeSection(title = t("android.more.debug_page.scope_section")) {
             ChargeListRow(
-                title = "LSPosed / XP",
+                title = t("android.xp.title"),
                 summary = ui.xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
                 leadingIcon = Icons.Outlined.Extension,
                 showChevron = true,

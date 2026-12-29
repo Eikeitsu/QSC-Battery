@@ -6,13 +6,18 @@ import android.os.SystemClock
 import android.util.Log
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 data class ExecResult(
     val code: Int,
@@ -49,25 +54,56 @@ data class RootDiag(
 }
 
 class RootBridge {
+    private val probeMutex = Mutex()
+
     /**
      * @param retry true = 用户主动「重新检测」或进入引导页：丢掉缓存的非 root shell 重新请求 su
      */
     suspend fun isRootAvailable(retry: Boolean = false): Boolean = withContext(Dispatchers.IO) {
-        if (retry) dropNonRootShell()
-        // 若已有缓存的非 root shell，本次不会真正执行 su，别用 0ms 空结果覆盖上次真实诊断
-        val hadCachedShell = Shell.getCachedShell() != null
-        val started = SystemClock.elapsedRealtime()
-        // 主动申请时给足弹窗时间（Magisk 默认倒计时 10s）；普通首页刷新保持 8s 避免卡骨架屏
-        val timeoutMs = if (retry) 20_000L else 8_000L
-        val ok = withTimeoutOrNull(timeoutMs) {
-            Shell.getShell().isRoot
-        } ?: false
-        if (ok) {
-            lastDiag = null
-        } else if (!hadCachedShell || lastDiag == null) {
-            recordFailure(SystemClock.elapsedRealtime() - started, allowProbe = retry)
+        probeMutex.withLock {
+            val cached = Shell.getCachedShell()
+            if (!retry && cached?.isRoot == true) {
+                lastDiag = null
+                return@withLock true
+            }
+            val inflight = probeFuture
+            if (inflight != null && !inflight.isDone) {
+                return@withLock awaitProbe(inflight, retry)
+            }
+            if (retry) dropNonRootShell()
+            // 若已有缓存的非 root shell，本次不会真正执行 su，别用 0ms 空结果覆盖上次真实诊断
+            val hadCachedShell = Shell.getCachedShell() != null
+            if (!retry && hadCachedShell && Shell.getCachedShell()?.isRoot != true && lastDiag != null) {
+                return@withLock false
+            }
+            val started = SystemClock.elapsedRealtime()
+            val future = CompletableFuture.supplyAsync(
+                { runCatching { Shell.getShell().isRoot }.getOrDefault(false) },
+                probeExecutor,
+            )
+            probeFuture = future
+            val ok = awaitProbe(future, retry)
+            if (future.isDone) probeFuture = null
+            if (ok) {
+                lastDiag = null
+            } else if (!hadCachedShell || lastDiag == null) {
+                recordFailure(SystemClock.elapsedRealtime() - started, allowProbe = retry)
+            }
+            ok
         }
-        ok
+    }
+
+    fun cachedRootOk(): Boolean = Shell.getCachedShell()?.isRoot == true
+
+    private fun awaitProbe(future: CompletableFuture<Boolean>, retry: Boolean): Boolean {
+        val timeoutMs = if (retry) 20_000L else 8_000L
+        return try {
+            future.get(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** 当前 App 进程可见的 su 路径（即使已获 Root 也可供调试页展示） */
@@ -195,6 +231,13 @@ class RootBridge {
 
         @Volatile
         var cachedEnvLabel: String? = null
+
+        @Volatile
+        var probeFuture: CompletableFuture<Boolean>? = null
+
+        val probeExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "qsc-root-probe").apply { isDaemon = true }
+        }
     }
 
     suspend fun exec(cmd: String, timeoutMs: Long = 15_000L): ExecResult = withContext(Dispatchers.IO) {
@@ -214,6 +257,22 @@ class RootBridge {
     suspend fun exists(path: String): Boolean {
         val r = exec("[ -e '$path' ]")
         return r.ok
+    }
+
+    /** 一次 shell 检查多个路径，任一存在即返回 true。 */
+    suspend fun existsAny(paths: List<String>): Boolean {
+        if (paths.isEmpty()) return false
+        val list = paths.joinToString(" ") { "'${it.replace("'", "")}'" }
+        val r = exec("for p in $list; do [ -e \"\$p\" ] && exit 0; done; exit 1")
+        return r.ok
+    }
+
+    /** 返回列表中第一个存在的路径。 */
+    suspend fun firstExisting(paths: List<String>): String? {
+        if (paths.isEmpty()) return null
+        val list = paths.joinToString(" ") { "'${it.replace("'", "")}'" }
+        val r = exec("for p in $list; do if [ -e \"\$p\" ]; then printf '%s' \"\$p\"; exit 0; fi; done")
+        return r.out.trim().takeIf { candidate -> candidate.isNotEmpty() && paths.contains(candidate) }
     }
 
     suspend fun readFile(path: String): String? {

@@ -257,6 +257,7 @@ fun ChargeToggleRow(
                 checked = checked,
                 onCheckedChange = if (enabled) change else null,
                 enabled = enabled,
+                colors = chargeSwitchColors(),
                 thumbContent = if (checked) {
                     {
                         Icon(
@@ -316,6 +317,18 @@ fun ChargeRadioRow(
         Text(text = title, style = ChargeTheme.typography.body, color = ChargeTheme.colors.ink)
     }
 }
+
+/** Material 开关使用主题主色，避免落到系统默认灰紫。 */
+@Composable
+fun chargeSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = ChargeTheme.colors.onAccent,
+    checkedTrackColor = ChargeTheme.colors.accent,
+    checkedBorderColor = ChargeTheme.colors.accent,
+    checkedIconColor = ChargeTheme.colors.accent,
+    uncheckedThumbColor = ChargeTheme.colors.outline,
+    uncheckedTrackColor = ChargeTheme.colors.surfaceStrong,
+    uncheckedBorderColor = ChargeTheme.colors.outline,
+)
 
 /** 分段列表与 HyperOS 卡片均不需要组内横线分割，保留空实现以兼容调用点且不产生任何布局节点。 */
 @Suppress("UnusedParameter")
