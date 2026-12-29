@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.ci.183",
-  "versionCode": 2026120939,
+  "version": "2026.12.29.ci.186",
+  "versionCode": 2026120942,
   "apkUrl": "https://cdn.jsdelivr.net/gh/Eikeitsu/QSC-Battery@ci-dist/app/QSC-Battery.apk",
-  "changelog": "https://github.com/Eikeitsu/QSC-Battery/commit/6b1b90279574f522473d4d1090a4d75a0839b916",
+  "changelog": "https://github.com/Eikeitsu/QSC-Battery/commit/851e647b4eedd199967f60f4f0f995ae59b297a5",
   "channel": "ci"
 }
