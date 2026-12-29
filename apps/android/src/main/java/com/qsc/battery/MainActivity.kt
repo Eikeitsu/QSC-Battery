@@ -6,16 +6,23 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qsc.battery.data.i18n.LocalI18nMessages
+import com.qsc.battery.ui.LaunchSplash
 import com.qsc.battery.ui.QscAppRoot
 import com.qsc.battery.ui.theme.ColorMode
 import com.qsc.battery.ui.theme.QscTheme
@@ -80,7 +87,13 @@ class MainActivity : ComponentActivity() {
                     container.localeRepository.refresh()
                 }
                 CompositionLocalProvider(LocalI18nMessages provides messages) {
-                    QscAppRoot(container = container)
+                    var showSplash by rememberSaveable { mutableStateOf(true) }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        QscAppRoot(container = container)
+                        if (showSplash) {
+                            LaunchSplash(onFinished = { showSplash = false })
+                        }
+                    }
                 }
             }
         }

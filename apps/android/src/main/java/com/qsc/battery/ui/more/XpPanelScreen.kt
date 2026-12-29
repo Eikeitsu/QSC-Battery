@@ -83,6 +83,9 @@ fun XpPanelScreen(
     val banner = when {
         status == null -> null
 
+        status.frameworkAlive && toggles.xpOff ->
+            t("android.xp.msg.soft_off_on") to BannerTone.Caution
+
         status.frameworkAlive ->
             t("android.xp.banner.active") to BannerTone.Ok
 
@@ -117,7 +120,7 @@ fun XpPanelScreen(
                         status.apiVersion?.let { "API $it" },
                     ).joinToString(" · ").ifBlank { t("android.xp.connected") }
                 } else {
-                    t("android.xp.disconnected")
+                    t("android.xp.service_disconnected")
                 },
                 state = if (serviceOk) XpStepState.Ok else XpStepState.Off,
                 badgeText = t(if (serviceOk) "android.xp.connected" else "android.xp.disconnected"),
@@ -131,16 +134,9 @@ fun XpPanelScreen(
             XpStepRow(
                 title = t("android.xp.scope_step"),
                 summary = when {
-                    status?.hasPrimaryScope == true ->
-                        t(
-                            "android.xp.scope_included",
-                            mapOf("scope" to XpPrefs.scopeLabel(XpPrefs.PRIMARY_SCOPE, messages)),
-                        )
-
+                    status?.hasPrimaryScope == true -> t("android.xp.scope_selected")
                     status?.scopeHintWrong == true -> t("android.xp.scope_wrong")
-
                     status?.scopeKnown == true -> t("android.xp.scope_missing")
-
                     else -> t("android.common.unknown")
                 },
                 state = scopeState,
@@ -155,7 +151,8 @@ fun XpPanelScreen(
             XpStepRow(
                 title = t("android.xp.injection"),
                 summary = if (injectOk) {
-                    t("android.xp.injection_confirmed")
+                    status.aliveBusVer?.let { t("android.xp.injection_confirmed_ver", mapOf("version" to it)) }
+                        ?: t("android.xp.injection_confirmed")
                 } else {
                     t("android.xp.injection_pending")
                 },
@@ -172,131 +169,139 @@ fun XpPanelScreen(
             )
         }
 
-        ChargeSection(title = t("android.xp.scope")) {
-            ChargeListRow(
-                title = t("android.xp.recommended"),
-                summary = t("android.xp.scope_recommendation"),
-            )
-            val scopes = status?.scopeList.orEmpty()
-            if (scopes.isEmpty()) {
+        val scopes = status?.scopeList.orEmpty()
+        val primaryListed = XpPrefs.hasPrimaryScope(scopes)
+        val scopeSettled = status?.hasPrimaryScope == true &&
+            scopes.all { it.trim().equals(XpPrefs.PRIMARY_SCOPE, ignoreCase = true) }
+        // 作用域已正确勾选时，上方进度已说明，不再重复一整组
+        if (!scopeSettled) {
+            ChargeSection(title = t("android.xp.scope")) {
                 ChargeListRow(
-                    title = t("android.xp.current_scopes"),
-                    summary = t("android.common.empty_parenthesized"),
+                    title = t("android.xp.recommended"),
+                    summary = t("android.xp.scope_recommendation"),
                 )
-            } else {
-                scopes.forEach { pkg ->
-                    val primary = pkg.trim().equals(XpPrefs.PRIMARY_SCOPE, ignoreCase = true)
+                if (scopes.isEmpty()) {
                     ChargeListRow(
-                        title = XpPrefs.scopeLabel(pkg, messages),
-                        summary = t(
-                            if (primary) {
-                                "android.xp.scope_required"
-                            } else {
-                                "android.xp.scope_invalid"
-                            },
-                        ),
-                        trailing = {
-                            ChargeStatusChip(
-                                text = if (primary) t("android.xp.step_ready") else t("android.xp.remove"),
-                                tone = if (primary) ChargeChipTone.Ok else ChargeChipTone.Warn,
-                            )
-                        },
+                        title = t("android.xp.current_scopes"),
+                        summary = t("android.common.empty_parenthesized"),
                     )
+                } else {
+                    scopes.forEach { pkg ->
+                        val primary = pkg.trim().equals(XpPrefs.PRIMARY_SCOPE, ignoreCase = true)
+                        ChargeListRow(
+                            title = XpPrefs.scopeLabel(pkg, messages),
+                            summary = t(
+                                if (primary) {
+                                    "android.xp.scope_required"
+                                } else {
+                                    "android.xp.scope_invalid"
+                                },
+                            ),
+                            trailing = {
+                                ChargeStatusChip(
+                                    text = if (primary) t("android.xp.step_ready") else t("android.xp.remove"),
+                                    tone = if (primary) ChargeChipTone.Ok else ChargeChipTone.Warn,
+                                )
+                            },
+                        )
+                    }
                 }
-            }
-            Box(
-                modifier = Modifier
-                    .chargeSectionItem()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                ChargeSecondaryButton(
-                    text = t(
-                        if (busy) "android.xp.requesting" else "android.xp.request_scope",
-                    ),
-                    enabled = !busy && status?.serviceBound == true,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { vm.requestSystemScope() },
-                )
+                if (!primaryListed) {
+                    Box(
+                        modifier = Modifier
+                            .chargeSectionItem()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        ChargeSecondaryButton(
+                            text = t(
+                                if (busy) "android.xp.requesting" else "android.xp.request_scope",
+                            ),
+                            enabled = !busy && status?.serviceBound == true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { vm.requestSystemScope() },
+                        )
+                    }
+                }
             }
         }
 
         ChargeSection(title = t("android.xp.switches")) {
             ChargeToggleRow(
-                title = t("android.xp.plug_wake"),
-                checked = toggles.wakeEnabled && !toggles.xpOff,
-                summary = t("android.xp.plug_wake_summary"),
-                enabled = !busy,
-                onCheckedChange = { vm.setWakeEnabled(it) },
-            )
-            ChargeToggleRow(
                 title = t("android.xp.soft_disable"),
                 checked = toggles.xpOff,
                 summary = t("android.xp.soft_disable_summary"),
-                enabled = !busy,
+                locked = busy,
                 onCheckedChange = { vm.setXpOff(it) },
             )
             ChargeToggleRow(
                 title = t("android.xp.verbose_log"),
                 checked = toggles.verboseLog,
                 summary = t("android.xp.verbose_log_summary"),
-                enabled = !busy,
+                locked = busy,
                 onCheckedChange = { vm.setVerboseLog(it) },
             )
         }
 
         ChargeSection(title = t("android.xp.armed_wake")) {
             ChargeToggleRow(
+                title = t("android.xp.plug_wake"),
+                checked = toggles.wakeEnabled && !toggles.xpOff,
+                summary = t("android.xp.plug_wake_summary"),
+                enabled = !toggles.xpOff,
+                locked = busy,
+                onCheckedChange = { vm.setWakeEnabled(it) },
+            )
+            ChargeToggleRow(
                 title = t("android.xp.screen_wake"),
                 checked = toggles.screenEdge && !toggles.xpOff,
                 summary = t("android.xp.screen_wake_summary"),
-                enabled = !busy && !toggles.xpOff,
+                enabled = !toggles.xpOff,
+                locked = busy,
                 onCheckedChange = { vm.setScreenEdge(it) },
             )
             ChargeToggleRow(
                 title = t("android.xp.doze_wake"),
                 checked = toggles.dozeEdge && !toggles.xpOff,
                 summary = t("android.xp.doze_wake_summary"),
-                enabled = !busy && !toggles.xpOff,
+                enabled = !toggles.xpOff,
+                locked = busy,
                 onCheckedChange = { vm.setDozeEdge(it) },
             )
             ChargeToggleRow(
                 title = t("android.xp.broadcast_edge"),
                 checked = toggles.bcastEdge && !toggles.xpOff,
                 summary = t("android.xp.broadcast_edge_summary"),
-                enabled = !busy && !toggles.xpOff,
+                enabled = !toggles.xpOff,
+                locked = busy,
                 onCheckedChange = { vm.setBcastEdge(it) },
             )
         }
 
-        ChargeSection(title = t("android.xp.bus_snapshot")) {
+        // 诊断信息默认折叠
+        ChargeSection(
+            title = t("android.xp.bus_snapshot"),
+            collapsible = !status?.busSnapshot.isNullOrEmpty(),
+            initiallyExpanded = false,
+        ) {
             val snaps = status?.busSnapshot.orEmpty()
             if (snaps.isEmpty()) {
                 ChargeListRow(
                     title = t("android.common.no_data"),
-                    summary = status?.aliveBusVer?.let { "alive v=$it" }
-                        ?: t("android.xp.bus_empty_summary"),
+                    summary = t(if (status?.frameworkAlive == true) "android.xp.bus_unavailable" else "android.xp.bus_empty_summary"),
                 )
             } else {
-                snaps.forEach { snap ->
+                snaps.filter { it.present }.ifEmpty { snaps.take(1) }.forEach { snap ->
                     val age = snap.ageSec?.let { formatBusAge(it) } ?: "—"
+                    val value = snap.preview.split('\t').drop(1).filter { it.isNotBlank() && !it.startsWith("v=") }
+                        .joinToString(" · ")
                     ChargeListRow(
-                        title = snap.label,
-                        summary = if (snap.present) {
-                            listOfNotNull(
-                                age,
-                                snap.preview.takeIf { it.isNotBlank() },
-                            ).joinToString(" · ")
-                        } else {
-                            t("android.xp.missing")
+                        title = t("android.xp.bus." + snap.label),
+                        summary = when {
+                            !snap.present -> t("android.xp.missing")
+                            value.isNotBlank() -> value
+                            else -> null
                         },
-                        value = when {
-                            !snap.present -> null
-
-                            snap.label == "alive" && status?.aliveBusVer != null ->
-                                "v${status.aliveBusVer}"
-
-                            else -> t("android.xp.present")
-                        },
+                        value = if (snap.present) age else null,
                     )
                 }
             }
@@ -326,12 +331,12 @@ fun XpPanelScreen(
             )
         }
 
-        if (!status?.detail.isNullOrBlank()) {
+        if (status != null && !status.frameworkAlive && status.detail.isNotBlank()) {
             Text(
                 text = status.detail,
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
     }

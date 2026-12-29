@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -37,6 +38,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.theme.LocalUiStyle
@@ -45,22 +48,102 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 
 /**
- * 为放置在 [ChargeSection] 内的自定义块提供分段列表单元底色与 4dp 内圆角；
+ * 为放置在 [ChargeSection] 内的自定义块提供独立圆角底色；
  * 在 HyperOS 模式下外层已由 Card 包裹，内部直接透明铺满即可。
  */
 @Composable
 fun Modifier.chargeSectionItem(): Modifier = if (LocalUiStyle.current == UiStyle.Material) {
     this
         .fillMaxWidth()
-        .clip(RoundedCornerShape(4.dp))
+        .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
         .background(ChargeTheme.colors.surface)
 } else {
     this.fillMaxWidth()
 }
 
+/** 独立卡片底色：Material 与分段列表一致，HyperOS 保持原有层次。 */
+@Composable
+fun cardContainerColor(): Color = if (LocalUiStyle.current == UiStyle.Material) {
+    ChargeTheme.colors.surface
+} else {
+    ChargeTheme.colors.surfaceHigh
+}
+
+/** 分区标题右侧的紧凑文字操作，不撑高标题行。 */
+@Composable
+fun ChargeHeaderAction(
+    text: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = 28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = ChargeTheme.typography.label,
+            color = if (enabled) ChargeTheme.colors.accent else ChargeTheme.colors.muted.copy(alpha = 0.6f),
+            maxLines = 1,
+        )
+    }
+}
+
+/** 分区标题行；内容直接铺在页面上的分区也复用它，保证左侧缩进一致。 */
+@Composable
+fun ChargeSectionHeader(
+    title: String,
+    note: String? = null,
+    badgeText: String? = null,
+    actionText: String? = null,
+    actionEnabled: Boolean = true,
+    onAction: (() -> Unit)? = null,
+) {
+    val isMiuix = LocalUiStyle.current == UiStyle.Miuix
+    val hasAction = !actionText.isNullOrBlank() && onAction != null
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (isMiuix) 0.dp else 28.dp)
+            .padding(start = 12.dp, end = if (hasAction) 2.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (isMiuix) {
+            SmallTitle(
+                text = title,
+                insideMargin = PaddingValues(vertical = 2.dp),
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Text(
+                text = title,
+                style = ChargeTheme.typography.label,
+                color = ChargeTheme.colors.ink.copy(alpha = 0.85f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (!note.isNullOrBlank()) {
+            Text(text = note, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted, maxLines = 1)
+        }
+        if (!badgeText.isNullOrBlank()) {
+            ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Neutral)
+        }
+        if (!actionText.isNullOrBlank() && onAction != null) {
+            ChargeHeaderAction(text = actionText, enabled = actionEnabled, onClick = onAction)
+        }
+    }
+}
+
 /**
  * 分组容器：
- * - Material 3：分段列表（外轮廓 20dp 圆角裁剪 + 每项独立 surface 容器 4dp 圆角 + 2dp 间隙，无分割线）。
+ * - Material 3：每项独立圆角 surface 容器，行间距 8dp，无分割线。
  * - HyperOS：SmallTitle + 圆角 Card。
  */
 @Composable
@@ -72,6 +155,9 @@ fun ChargeSection(
     forceExpand: Boolean = false,
     badgeText: String? = null,
     onResetSection: (() -> Unit)? = null,
+    actionText: String? = null,
+    actionEnabled: Boolean = true,
+    onAction: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (collapsible) {
@@ -90,34 +176,13 @@ fun ChargeSection(
     val isMiuix = LocalUiStyle.current == UiStyle.Miuix
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!title.isNullOrBlank() || onResetSection != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = if (isMiuix) 12.dp else 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (isMiuix) {
-                    SmallTitle(
-                        text = title.orEmpty(),
-                        insideMargin = PaddingValues(vertical = 2.dp),
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Text(
-                        text = title.orEmpty(),
-                        style = ChargeTheme.typography.label,
-                        color = ChargeTheme.colors.ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (!badgeText.isNullOrBlank()) {
-                    ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Neutral)
-                }
-                if (onResetSection != null) {
-                    ChargeTextAction(text = t("android.common.reset"), onClick = onResetSection)
-                }
-            }
+            ChargeSectionHeader(
+                title = title.orEmpty(),
+                badgeText = badgeText,
+                actionText = if (onResetSection != null) t("android.common.reset") else actionText,
+                actionEnabled = actionEnabled,
+                onAction = onResetSection ?: onAction,
+            )
         }
         if (isMiuix) {
             Card(
@@ -128,10 +193,8 @@ fun ChargeSection(
             )
         } else {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg)),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 content = content,
             )
         }
@@ -187,15 +250,13 @@ private fun ChargeCollapsibleSection(
     }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg)),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
                 .background(ChargeTheme.colors.surface),
         ) {
             CollapsibleHeaderRow(
@@ -217,7 +278,7 @@ private fun ChargeCollapsibleSection(
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 content = content,
             )
         }
@@ -237,7 +298,8 @@ private fun CollapsibleHeaderRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
-            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -247,11 +309,11 @@ private fun CollapsibleHeaderRow(
             color = ChargeTheme.colors.ink,
             modifier = Modifier.weight(1f),
         )
-        if (!badgeText.isNullOrBlank()) {
+        if (!badgeText.isNullOrBlank() && !(expanded && onResetSection != null)) {
             ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Neutral)
         }
         if (expanded && onResetSection != null) {
-            ChargeTextAction(text = t("android.common.reset"), onClick = onResetSection)
+            ChargeHeaderAction(text = t("android.common.reset"), onClick = onResetSection)
         }
         Icon(
             imageVector = Icons.Outlined.ExpandMore,
@@ -269,12 +331,20 @@ internal fun ChargeModifiedTitle(
     title: String,
     modified: Boolean,
     modifier: Modifier = Modifier,
+    color: Color = ChargeTheme.colors.ink,
 ) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Text(
+            text = title,
+            style = ChargeTheme.typography.body,
+            color = color,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        // 圆点放在标题之后，修改前后标题左边距保持对齐
         if (modified) {
             Box(
                 modifier = Modifier
@@ -283,11 +353,6 @@ internal fun ChargeModifiedTitle(
                     .background(ChargeTheme.colors.accent),
             )
         }
-        Text(
-            text = title,
-            style = ChargeTheme.typography.body,
-            color = ChargeTheme.colors.ink,
-        )
     }
 }
 
@@ -302,7 +367,7 @@ fun ChargeIconTile(
     val iconColor = if (tint == Color.Unspecified) ChargeTheme.colors.ink else tint
     Box(
         modifier = modifier
-            .size(38.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .background(container),
         contentAlignment = Alignment.Center,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.ui.design.charge.ChargeChip
@@ -21,17 +22,6 @@ import com.qsc.battery.ui.design.charge.chargeSectionItem
 @Composable
 internal fun ConfigAdvancedScope.PowerSavingSection() {
     val nightSchedules = ui.nightSchedules
-    val intervalRows = listOf(
-        Triple(t("android.config.advanced.idle_interval"), "loop_interval_idle_sec", t("android.common.seconds")),
-        Triple(t("android.config.advanced.idle_native_interval"), "loop_interval_idle_native_sec", t("android.common.seconds")),
-        Triple(t("android.config.advanced.plugged_interval"), "loop_interval_plugged_sec", t("android.common.seconds")),
-        Triple(t("android.config.advanced.plugged_native_interval"), "loop_interval_plugged_native_sec", t("android.common.seconds")),
-        Triple(t("android.config.advanced.maintain_interval"), "loop_interval_maintain_sec", t("android.common.seconds")),
-        Triple(t("android.config.advanced.deep_wait"), "deep_after_sec", t("android.common.seconds")),
-        Triple(t("android.config.advanced.deep_idle_interval"), "deep_idle_sec", t("android.config.advanced.seconds_hours")),
-        Triple(t("android.config.advanced.heartbeat_interval"), "heartbeat_sec", t("android.common.seconds")),
-    )
-
     val psTitle = t("android.config.advanced.power_saving")
     val psMatches = matchesConfigQuery(
         query,
@@ -44,7 +34,7 @@ internal fun ConfigAdvancedScope.PowerSavingSection() {
         t("android.config.advanced.night_schedule"),
         t("android.config.advanced.deep_idle"),
         t("android.config.advanced.dynamic_description"),
-    ) || intervalRows.any { (label, key, _) -> matchesConfigQuery(query, label, key) }
+    )
 
     if (psMatches) {
         val psModCount = POWER_SAVING_KEYS.count { mod(it) }
@@ -53,7 +43,16 @@ internal fun ConfigAdvancedScope.PowerSavingSection() {
             collapsible = true,
             initiallyExpanded = true,
             forceExpand = searching,
-            onResetSection = if (psModCount > 0) ({ vm.resetKeys(POWER_SAVING_KEYS) }) else null,
+            badgeText = modifiedBadge(psModCount),
+            onResetSection = if (psModCount > 0) {
+                (
+                    {
+                        vm.resetKeys(if (mod("power_profile")) POWER_SAVING_KEYS + PROFILE_INTERVAL_KEYS else POWER_SAVING_KEYS)
+                    }
+                    )
+            } else {
+                null
+            },
         ) {
             var hasRow = false
 
@@ -94,7 +93,7 @@ internal fun ConfigAdvancedScope.PowerSavingSection() {
                     selectedId = v("power_profile").ifBlank { "balanced" },
                     summary = t("android.config.advanced.profile_summary"),
                     modified = mod("power_profile"),
-                    onReset = { vm.resetKey("power_profile") },
+                    onReset = { vm.resetKeys(PROFILE_INTERVAL_KEYS + "power_profile") },
                     onSelect = {
                         when (it) {
                             "aggressive" -> {
@@ -196,21 +195,6 @@ internal fun ConfigAdvancedScope.PowerSavingSection() {
                     },
                 )
             }
-            intervalRows.forEach { (title, key, unit) ->
-                if (matchesConfigQuery(query, psTitle, title, key)) {
-                    nextRow()
-                    ChargeListRow(
-                        title = title,
-                        value = "${v(key).ifBlank { "--" }} $unit",
-                        modified = mod(key),
-                        onReset = { vm.resetKey(key) },
-                        showChevron = true,
-                        onClick = {
-                            onEdit(ConfigEditField(title, unit, true, 1, { v(key) }) { setLocal(key, it) })
-                        },
-                    )
-                }
-            }
             if (!searching) {
                 Text(
                     text = t("android.config.advanced.power_saving_note"),
@@ -220,6 +204,66 @@ internal fun ConfigAdvancedScope.PowerSavingSection() {
                         .chargeSectionItem()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ConfigAdvancedScope.IntervalSection() {
+    val intervalRows = listOf(
+        Triple(t("android.config.advanced.idle_interval"), "loop_interval_idle_sec", 10),
+        Triple(t("android.config.advanced.idle_native_interval"), "loop_interval_idle_native_sec", 60),
+        Triple(t("android.config.advanced.plugged_interval"), "loop_interval_plugged_sec", 5),
+        Triple(t("android.config.advanced.plugged_native_interval"), "loop_interval_plugged_native_sec", 10),
+        Triple(t("android.config.advanced.maintain_interval"), "loop_interval_maintain_sec", 10),
+        Triple(t("android.config.advanced.deep_wait"), "deep_after_sec", 60),
+        Triple(t("android.config.advanced.deep_idle_interval"), "deep_idle_sec", 300),
+        Triple(t("android.config.advanced.heartbeat_interval"), "heartbeat_sec", 60),
+    )
+    val ivTitle = t("android.config.advanced.intervals")
+    if (!matchesConfigQuery(query, ivTitle) && intervalRows.none { (label, key, _) -> matchesConfigQuery(query, label, key) }) {
+        return
+    }
+    val ivModCount = INTERVAL_KEYS.count { mod(it) }
+    val customProfile = v("power_profile") == "custom"
+    // 切到自定义档位时自动展开，方便接着调整
+    key(customProfile) {
+        ChargeSection(
+            title = ivTitle,
+            collapsible = true,
+            initiallyExpanded = customProfile,
+            forceExpand = searching,
+            badgeText = modifiedBadge(ivModCount),
+            onResetSection = if (ivModCount > 0) {
+                { vm.resetKeys(if (v("power_profile") == "aggressive") INTERVAL_KEYS + "power_profile" else INTERVAL_KEYS) }
+            } else {
+                null
+            },
+        ) {
+            intervalRows.forEach { (title, key, step) ->
+                if (matchesConfigQuery(query, ivTitle, title, key)) {
+                    ChargeListRow(
+                        title = title,
+                        summary = durationHint(v(key)),
+                        value = t("android.common.seconds_value", mapOf("value" to v(key).ifBlank { "--" })),
+                        modified = mod(key),
+                        onReset = { vm.resetKey(key) },
+                        showChevron = true,
+                        onClick = {
+                            onEdit(
+                                ConfigEditField(
+                                    title = title,
+                                    unit = t("android.common.seconds"),
+                                    numeric = true,
+                                    step = step,
+                                    get = { v(key) },
+                                    hint = if (key == "deep_idle_sec") t("android.config.advanced.seconds_hours") else null,
+                                ) { setLocal(key, it) },
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -244,6 +288,7 @@ internal fun ConfigAdvancedScope.StopBehaviorSection() {
             collapsible = true,
             initiallyExpanded = true,
             forceExpand = searching,
+            badgeText = modifiedBadge(sbModCount),
             onResetSection = if (sbModCount > 0) ({ vm.resetKeys(STOP_BEHAVIOR_KEYS) }) else null,
         ) {
             var hasSbRow = false
@@ -351,6 +396,7 @@ internal fun ConfigAdvancedScope.DaemonSection() {
             collapsible = true,
             initiallyExpanded = false,
             forceExpand = searching,
+            badgeText = modifiedBadge(dmModCount),
             onResetSection = if (dmModCount > 0) ({ vm.resetKeys(DAEMON_KEYS) }) else null,
         ) {
             ChargeToggleRow(

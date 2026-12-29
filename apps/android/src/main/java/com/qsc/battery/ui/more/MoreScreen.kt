@@ -1,13 +1,19 @@
 package com.qsc.battery.ui.more
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.GridView
@@ -17,6 +23,7 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,9 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.qsc.battery.BuildConfig
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.data.i18n.LocaleRepository
@@ -56,6 +64,7 @@ fun MoreScreen(
     snackbar: SnackbarHostState,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val messages = LocalI18nMessages.current
     fun t(key: String, replacements: Map<String, Any?> = emptyMap()) = messages.t(key, replacements)
     val factory = remember(container) { AppViewModelFactory(container) }
@@ -97,6 +106,17 @@ fun MoreScreen(
 
                 else -> t("android.more.info.xp_short_missing") to ChargeChipTone.Neutral
             }
+            val moduleVersion = splitModuleVersion(ui.moduleVersion)
+            val moduleCellInfo = MoreInfoCell(
+                label = t("android.more.info.module"),
+                value = when {
+                    !ui.modulePresent -> t("android.common.not_installed")
+                    ui.moduleVersion.isNotBlank() -> moduleVersion.first
+                    else -> t("android.more.info.module_installed")
+                },
+                tone = if (ui.modulePresent) ChargeChipTone.Ok else ChargeChipTone.Warn,
+                detail = if (ui.modulePresent) moduleVersion.second else null,
+            )
             MoreInfoCard(
                 rootCell = MoreInfoCell(
                     label = t("android.more.info.root"),
@@ -108,20 +128,13 @@ fun MoreScreen(
                     ),
                     tone = if (ui.rootOk) ChargeChipTone.Ok else ChargeChipTone.Warn,
                 ),
-                moduleCell = MoreInfoCell(
-                    label = t("android.more.info.module"),
-                    value = when {
-                        !ui.modulePresent -> t("android.more.status.module_chip_missing")
-                        ui.moduleVersion.isNotBlank() -> compactModuleVersionLabel(ui.moduleVersion)
-                        else -> t("android.more.status.module_chip_ok")
-                    },
-                    tone = if (ui.modulePresent) ChargeChipTone.Ok else ChargeChipTone.Warn,
-                ),
+                moduleCell = moduleCellInfo,
                 xpCell = MoreInfoCell(label = t("android.more.info.xp"), value = xpValue, tone = xpTone),
                 onOpenXp = onOpenXp,
+                onOpenUpdates = onOpenUpdates,
             )
 
-            ChargeSection(title = t("android.more.toolbox")) {
+            ChargeSection(title = t("android.more.section.general")) {
                 ChargeListRow(
                     title = t("android.more.appearance"),
                     summary = t("android.more.appearance_summary"),
@@ -130,12 +143,26 @@ fun MoreScreen(
                     onClick = onOpenAppearance,
                 )
                 ChargeListRow(
-                    title = t("android.more.updates"),
-                    summary = t("android.more.updates_summary"),
-                    leadingIcon = Icons.Outlined.Update,
+                    title = t("android.language.title"),
+                    leadingIcon = Icons.Outlined.Language,
+                    value = when (languageSelection) {
+                        LocaleRepository.DEFAULT_LOCALE -> t("android.language.zh_cn")
+                        LocaleRepository.ENGLISH_LOCALE -> t("android.language.en_us")
+                        else -> t("android.language.system")
+                    },
                     showChevron = true,
-                    onClick = onOpenUpdates,
+                    onClick = { languageDialog = true },
                 )
+                ChargeListRow(
+                    title = t("android.more.permissions.tiles"),
+                    summary = t("android.more.permissions.tiles_summary"),
+                    leadingIcon = Icons.Outlined.GridView,
+                    showChevron = true,
+                    onClick = { tileSheet = true },
+                )
+            }
+
+            ChargeSection(title = t("android.more.toolbox")) {
                 ChargeListRow(
                     title = t("android.more.profiles"),
                     summary = t("android.more.profiles_summary"),
@@ -144,11 +171,31 @@ fun MoreScreen(
                     onClick = onOpenProfiles,
                 )
                 ChargeListRow(
+                    title = t("android.more.updates"),
+                    summary = t("android.more.updates_summary"),
+                    leadingIcon = Icons.Outlined.Update,
+                    showChevron = true,
+                    onClick = onOpenUpdates,
+                )
+            }
+
+            ChargeSection(title = t("android.more.permissions.section")) {
+                ChargeListRow(
                     title = t("android.xp.title"),
                     summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
                     leadingIcon = Icons.Outlined.Extension,
                     showChevron = true,
                     onClick = onOpenXp,
+                )
+                ChargeListRow(
+                    title = t("android.more.permissions.redetect"),
+                    summary = permHint.ifBlank { t("android.more.permissions.summary") },
+                    leadingIcon = Icons.Outlined.Security,
+                    onClick = {
+                        vm.requestReOnboarding {
+                            snackbar.showSnackbar(t("android.more.permissions.onboarding_reset"))
+                        }
+                    },
                 )
                 ChargeListRow(
                     title = t("android.more.debug_page.entry_title"),
@@ -173,49 +220,28 @@ fun MoreScreen(
                 )
             }
 
-            ChargeSection(title = t("android.more.permissions.section")) {
+            ChargeSection(title = t("android.more.about")) {
                 ChargeListRow(
-                    title = t("android.language.title"),
-                    leadingIcon = Icons.Outlined.Language,
-                    value = when (languageSelection) {
-                        LocaleRepository.DEFAULT_LOCALE -> t("android.language.zh_cn")
-                        LocaleRepository.ENGLISH_LOCALE -> t("android.language.en_us")
-                        else -> t("android.language.system")
-                    },
+                    title = t("android.more.docs"),
+                    summary = t("android.more.docs_summary"),
+                    leadingIcon = Icons.AutoMirrored.Outlined.MenuBook,
                     showChevron = true,
-                    onClick = { languageDialog = true },
-                )
-                ChargeListRow(
-                    title = t("android.more.permissions.redetect"),
-                    summary = permHint.ifBlank { t("android.more.permissions.summary") },
-                    leadingIcon = Icons.Outlined.Security,
                     onClick = {
-                        vm.requestReOnboarding {
-                            snackbar.showSnackbar(t("android.more.permissions.onboarding_reset"))
+                        openExternalLink(context, docsUrl(messages.locale)) {
+                            scope.launch { snackbar.showSnackbar(t("android.more.link_failed")) }
                         }
                     },
                 )
                 ChargeListRow(
-                    title = t("android.more.permissions.tiles"),
-                    summary = t("android.more.permissions.tiles_summary"),
-                    leadingIcon = Icons.Outlined.GridView,
+                    title = t("android.more.repo"),
+                    summary = t("android.more.repo_summary"),
+                    leadingIcon = Icons.Outlined.Code,
                     showChevron = true,
-                    onClick = { tileSheet = true },
-                )
-            }
-
-            ChargeSection(title = t("android.more.about")) {
-                ChargeListRow(
-                    title = t("android.more.package_name"),
-                    value = BuildConfig.APPLICATION_ID,
-                )
-                ChargeListRow(
-                    title = t("android.more.module_id"),
-                    value = BuildConfig.MODULE_ID,
-                )
-                ChargeListRow(
-                    title = t("android.more.description"),
-                    summary = t("android.more.description_summary"),
+                    onClick = {
+                        openExternalLink(context, REPO_URL) {
+                            scope.launch { snackbar.showSnackbar(t("android.more.link_failed")) }
+                        }
+                    },
                 )
                 ChargeListRow(
                     title = t("android.more.donate"),
@@ -225,6 +251,14 @@ fun MoreScreen(
                     onClick = { donateDialog = true },
                 )
             }
+            Text(
+                text = t("android.more.about_note"),
+                style = ChargeTheme.typography.caption,
+                color = ChargeTheme.colors.muted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            )
         }
     }
 
@@ -305,4 +339,14 @@ fun MoreScreen(
             onMessage = { snackbar.showSnackbar(it) },
         )
     }
+}
+
+private const val DOCS_URL = "https://eikeitsu.github.io/QSC-Battery/"
+private const val REPO_URL = "https://github.com/Eikeitsu/QSC-Battery"
+
+private fun docsUrl(locale: String): String = if (locale.startsWith("en")) DOCS_URL + "en/" else DOCS_URL
+
+private fun openExternalLink(context: Context, url: String, onFailed: () -> Unit) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }.onFailure { onFailed() }
 }

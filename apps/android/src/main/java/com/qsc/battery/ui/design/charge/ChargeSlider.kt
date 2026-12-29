@@ -51,9 +51,9 @@ fun ChargeSlider(
             colors = SliderDefaults.colors(
                 thumbColor = ChargeTheme.colors.accent,
                 activeTrackColor = ChargeTheme.colors.accent,
-                inactiveTrackColor = ChargeTheme.colors.surfaceStrong,
+                inactiveTrackColor = ChargeTheme.colors.secondaryContainer,
                 activeTickColor = ChargeTheme.colors.onAccent,
-                inactiveTickColor = ChargeTheme.colors.muted,
+                inactiveTickColor = ChargeTheme.colors.onSecondaryContainer,
             ),
         )
     }

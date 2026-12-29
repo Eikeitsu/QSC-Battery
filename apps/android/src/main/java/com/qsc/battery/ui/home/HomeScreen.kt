@@ -17,7 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ElectricMeter
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Speed
@@ -57,6 +57,7 @@ import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeThresholdBand
 import com.qsc.battery.ui.design.charge.MetricTone
+import com.qsc.battery.ui.design.charge.cardContainerColor
 import com.qsc.battery.ui.design.charge.isActivelyCharging
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
@@ -126,7 +127,7 @@ fun HomeScreen(
         },
         actions = {
             ChargeIconButton(
-                icon = Icons.Outlined.Build,
+                icon = Icons.Outlined.BugReport,
                 contentDescription = t("android.more.debug_page.title"),
                 onClick = onOpenDebug,
             )
@@ -147,7 +148,7 @@ fun HomeScreen(
                     state = pullState,
                     isRefreshing = ui.pullRefreshing,
                     modifier = Modifier.align(Alignment.TopCenter),
-                    containerColor = ChargeTheme.colors.surfaceHigh,
+                    containerColor = ChargeTheme.colors.overlay,
                     color = ChargeTheme.colors.accent,
                 )
             },
@@ -296,15 +297,13 @@ private fun HomeReadyContent(
 
         else -> t("android.home.status.not_charging")
     }
-    val statusLine = if (snapshot.powered) "$powerLabel · $chargeLabel" else powerLabel
+    val statusLine = if (snapshot.powered && chargeLabel != powerLabel) "$powerLabel · $chargeLabel" else powerLabel
 
     val currentMa = parseCurrentMa(status.current)
     val fullMah = parseKeyValues(status.batteryInfo)["full_mah"]?.toIntOrNull()
     val etaTarget = stopInt?.takeIf { stopEnabled && levelInt != null && levelInt < it } ?: 100
     val eta = if (charging) chargeEtaMinutes(levelInt, etaTarget, fullMah, currentMa) else null
     val heroSubtitle = when {
-        status.moduleOff -> t("android.home.control_off")
-
         eta != null && eta >= 60 -> t(
             "android.home.eta.hours",
             mapOf("h" to eta / 60, "min" to eta % 60, "target" to etaTarget),
@@ -333,11 +332,11 @@ private fun HomeReadyContent(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = ChargeTheme.colors.surfaceHigh,
+        color = cardContainerColor(),
         contentColor = ChargeTheme.colors.ink,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ChargeHero(
@@ -361,18 +360,8 @@ private fun HomeReadyContent(
         }
     }
 
-    val masterSummary = when {
-        status.moduleOff -> t("android.home.control_off")
-
-        stopEnabled && resumeInt != null -> t(
-            "android.home.master.rule_summary",
-            mapOf("stop" to stopInt, "resume" to resumeInt),
-        )
-
-        stopEnabled -> t("android.home.gauge.charging_to", mapOf("stop" to stopInt))
-
-        else -> t("android.home.control_running")
-    }
+    // 阈值已在上方区间条展示，这里只说明开关状态
+    val masterSummary = t(if (status.moduleOff) "android.home.master.off_summary" else "android.home.master.on_summary")
     HomeMasterSwitch(
         enabled = !status.moduleOff,
         summary = masterSummary,
@@ -401,7 +390,7 @@ private fun HomeReadyContent(
                 sublabel = if (tempStopOn) {
                     t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
                 } else {
-                    t("android.home.not_enabled")
+                    t("android.home.metric.temp_no_limit")
                 },
                 tone = tempTone,
                 icon = Icons.Outlined.Thermostat,
@@ -426,7 +415,6 @@ private fun HomeReadyContent(
             ChargeMetricItem(
                 label = t("android.home.voltage"),
                 value = formatVoltage(status.voltage),
-                sublabel = powerLabel,
                 icon = Icons.Outlined.Speed,
             ),
         ),

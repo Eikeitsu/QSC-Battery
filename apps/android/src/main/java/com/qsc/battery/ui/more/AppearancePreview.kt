@@ -1,18 +1,18 @@
 package com.qsc.battery.ui.more
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,9 +24,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeTheme
@@ -35,174 +42,178 @@ import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.UiStyle
 
 @Composable
+private fun PreviewBar(width: Dp, color: Color, height: Dp = 6.dp) {
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .clip(CircleShape)
+            .background(color),
+    )
+}
+
+@Composable
+private fun PreviewSwitch() {
+    Box(
+        modifier = Modifier
+            .width(28.dp)
+            .height(16.dp)
+            .clip(CircleShape)
+            .background(ChargeTheme.colors.accent)
+            .padding(3.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(ChargeTheme.colors.onAccent),
+        )
+    }
+}
+
+/** 主题缩略预览：一台迷你手机，直观呈现配色、分组样式与底栏样式。 */
+@Composable
 internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
     val colors = ChargeTheme.colors
     val isMiuix = settings.uiStyle == UiStyle.Miuix
     val isFloating = settings.bottomBarStyle == BottomBarStyle.Floating
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = colors.surface,
-        border = if (isMiuix) BorderStroke(1.dp, colors.stroke.copy(alpha = 0.45f)) else null,
+    val description = t("android.appearance.preview_label")
+    val stage = colors.accent.copy(alpha = 0.10f).compositeOver(colors.surfaceStrong)
+    val gap = if (isMiuix) 0.dp else 2.dp
+    val innerShape: Shape = RoundedCornerShape(if (isMiuix) 0.dp else 3.dp)
+    val outerShape = RoundedCornerShape(12.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusXl))
+            .background(stage)
+            .padding(vertical = 20.dp)
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.background)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Surface(
+            modifier = Modifier.width(176.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = colors.background,
+            shadowElevation = 2.dp,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = t("android.appearance.preview_label"),
-                    style = ChargeTheme.typography.label,
-                    color = colors.muted,
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.accentContainer)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+            Column {
+                Column(
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = if (isMiuix) {
-                            t("android.appearance.ui_style.miuix")
-                        } else {
-                            t("android.appearance.ui_style.material")
-                        },
-                        style = ChargeTheme.typography.caption,
-                        color = colors.onAccentContainer,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(colors.surface)
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.accentContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "80%",
-                        style = ChargeTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onAccentContainer,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .width(96.dp)
-                            .height(8.dp)
-                            .clip(CircleShape)
-                            .background(colors.ink.copy(alpha = 0.78f)),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(colors.surfaceStrong),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.8f)
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent),
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .width(34.dp)
-                        .height(20.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent)
-                        .padding(3.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(colors.onAccent),
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(if (isMiuix) 14.dp else 16.dp)),
-                verticalArrangement = Arrangement.spacedBy(if (isMiuix) 0.dp else 2.dp),
-            ) {
-                repeat(2) { idx ->
+                    Box(modifier = Modifier.padding(start = 4.dp)) { PreviewBar(52.dp, colors.ink.copy(alpha = 0.8f), 7.dp) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(if (isMiuix) 0.dp else 4.dp))
+                            .clip(outerShape)
                             .background(colors.surface)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "80%",
+                            style = ChargeTheme.typography.label.copy(fontWeight = FontWeight.Bold),
+                            color = colors.ink,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.secondaryContainer),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.8f)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(colors.accent),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(outerShape)
+                            .background(colors.accentContainer)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(if (idx == 0) 88.dp else 68.dp)
-                                .height(7.dp)
-                                .clip(CircleShape)
-                                .background(colors.ink.copy(alpha = 0.65f)),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(28.dp)
-                                .height(7.dp)
-                                .clip(CircleShape)
-                                .background(colors.muted.copy(alpha = 0.45f)),
-                        )
+                        PreviewBar(64.dp, colors.onAccentContainer.copy(alpha = 0.6f))
+                        PreviewSwitch()
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(outerShape),
+                        verticalArrangement = Arrangement.spacedBy(gap),
+                    ) {
+                        repeat(2) { idx ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .clip(innerShape)
+                                    .background(colors.surface)
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.muted.copy(alpha = 0.4f)),
+                                )
+                                Box(modifier = Modifier.weight(1f)) {
+                                    PreviewBar(if (idx == 0) 56.dp else 44.dp, colors.ink.copy(alpha = 0.55f))
+                                }
+                                if (idx == 0) PreviewSwitch() else PreviewBar(18.dp, colors.muted.copy(alpha = 0.4f))
+                            }
+                        }
                     }
                 }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                contentAlignment = Alignment.Center,
-            ) {
                 Row(
                     modifier = Modifier
-                        .then(if (isFloating) Modifier.width(184.dp) else Modifier.fillMaxWidth())
-                        .clip(RoundedCornerShape(if (isFloating) 20.dp else 12.dp))
-                        .background(if (isFloating) colors.surfaceHigh else colors.surface)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .then(
+                            if (isFloating) {
+                                Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(bottom = 10.dp)
+                                    .width(132.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.floatingBar)
+                                    .border(1.dp, colors.stroke.copy(alpha = 0.7f), CircleShape)
+                                    .padding(4.dp)
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(colors.surface)
+                                    .padding(horizontal = 8.dp, vertical = 7.dp)
+                            },
+                        ),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     repeat(4) { idx ->
-                        Box(
+                        val active = idx == 0
+                        Row(
                             modifier = Modifier
-                                .width(28.dp)
-                                .height(12.dp)
+                                .height(16.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (idx == 0) colors.secondaryContainer else colors.muted.copy(alpha = 0.28f),
-                                ),
-                        )
+                                .background(if (active) colors.secondaryContainer else Color.Transparent)
+                                .padding(horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PreviewBar(7.dp, if (active) colors.onSecondaryContainer else colors.muted.copy(alpha = 0.5f), 7.dp)
+                            if (active && isFloating) PreviewBar(14.dp, colors.onSecondaryContainer.copy(alpha = 0.7f), 4.dp)
+                        }
                     }
                 }
             }
@@ -222,14 +233,9 @@ internal fun UiStyleOptionCard(
     val colors = ChargeTheme.colors
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) colors.accentContainer else colors.surfaceHigh)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) colors.accent else colors.stroke.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(16.dp),
-            )
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
+            .background(if (selected) colors.accentContainer else colors.surface)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -241,7 +247,7 @@ internal fun UiStyleOptionCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) colors.accent else colors.muted,
+                tint = if (selected) colors.onAccentContainer else colors.ink.copy(alpha = 0.85f),
                 modifier = Modifier.size(22.dp),
             )
             if (selected) {
@@ -264,14 +270,14 @@ internal fun UiStyleOptionCard(
         Text(
             text = title,
             style = ChargeTheme.typography.headline,
-            color = colors.ink,
+            color = if (selected) colors.onAccentContainer else colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = subtitle,
             style = ChargeTheme.typography.caption,
-            color = colors.muted,
+            color = if (selected) colors.onAccentContainer.copy(alpha = 0.8f) else colors.muted,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

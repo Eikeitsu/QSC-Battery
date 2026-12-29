@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
@@ -186,14 +187,14 @@ data class ChargeMetricItem(
 fun ChargeMetricCards(metrics: List<ChargeMetricItem>, columns: Int = 3) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         metrics.chunked(columns.coerceAtLeast(1)).forEach { row ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 row.forEach { item ->
                     ChargeMetricTile(item = item, modifier = Modifier.weight(1f).fillMaxHeight())
@@ -213,7 +214,7 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
         MetricTone.Danger -> colors.dangerContainer
         MetricTone.Caution -> colors.warn.copy(alpha = 0.16f).compositeOver(colors.surface)
         MetricTone.Positive -> colors.accentContainer
-        MetricTone.Normal -> colors.surfaceHigh
+        MetricTone.Normal -> cardContainerColor()
     }
     val targetValue = when (item.tone) {
         MetricTone.Danger -> colors.onDangerContainer
@@ -231,7 +232,7 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.Top,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -301,7 +302,7 @@ fun ChargeThresholdBand(
         stopped && powered -> t("android.home.gauge.holding")
         charging -> t("android.home.gauge.charging_to", mapOf("stop" to stopClamped))
         levelPct != null && levelPct <= resumeClamped -> t("android.home.gauge.below_resume")
-        else -> "$resumeClamped% – $stopClamped%"
+        else -> ""
     }
     val thumbTarget = when {
         stopped && powered -> ChargeTheme.colors.success
@@ -309,8 +310,8 @@ fun ChargeThresholdBand(
         else -> ChargeTheme.colors.accent
     }
     val thumbColor by animateColorAsState(thumbTarget, tween(300), label = "bandThumb")
-    val trackColor = ChargeTheme.colors.surfaceStrong.copy(alpha = 0.7f)
-    val bandColor = ChargeTheme.colors.accent.copy(alpha = 0.30f)
+    val trackColor = ChargeTheme.colors.surfaceStrong
+    val bandColor = ChargeTheme.colors.accent.copy(alpha = 0.35f)
     val knobRing = ChargeTheme.colors.surface
 
     Column(
@@ -354,16 +355,26 @@ fun ChargeThresholdBand(
                 text = if (stopEnabled) t("android.home.gauge.resume_mark", mapOf("value" to resumeClamped)) else "0%",
                 style = ChargeTheme.typography.caption,
                 color = ChargeTheme.colors.muted,
+                maxLines = 1,
             )
+            if (statusText.isNotEmpty()) {
+                Text(
+                    text = statusText,
+                    style = ChargeTheme.typography.caption,
+                    color = ChargeTheme.colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                )
+            }
             Text(
-                text = statusText,
-                style = ChargeTheme.typography.caption,
-                color = ChargeTheme.colors.muted,
-            )
-            Text(
-                text = if (stopEnabled) t("android.home.gauge.stop_mark", mapOf("value" to stopClamped)) else t("android.common.close"),
+                text = if (stopEnabled) t("android.home.gauge.stop_mark", mapOf("value" to stopClamped)) else "100%",
                 style = ChargeTheme.typography.caption,
                 color = if (stopEnabled) ChargeTheme.colors.accent else ChargeTheme.colors.muted,
+                maxLines = 1,
             )
         }
     }

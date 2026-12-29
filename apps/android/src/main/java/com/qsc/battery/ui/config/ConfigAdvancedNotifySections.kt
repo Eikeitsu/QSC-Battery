@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +48,7 @@ internal fun ConfigAdvancedScope.NotificationSection() {
             collapsible = true,
             initiallyExpanded = false,
             forceExpand = searching,
+            badgeText = modifiedBadge(nfModCount),
             onResetSection = if (nfModCount > 0) ({ vm.resetKeys(NOTIFY_SECTION_KEYS) }) else null,
         ) {
             ChargeToggleRow(
@@ -68,12 +70,13 @@ internal fun ConfigAdvancedScope.NotificationSection() {
             Column(
                 modifier = Modifier
                     .chargeSectionItem()
-                    .padding(vertical = 12.dp),
+                    .padding(top = 10.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 32.dp)
                         .padding(start = 16.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -149,6 +152,7 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
             collapsible = true,
             initiallyExpanded = false,
             forceExpand = searching,
+            badgeText = modifiedBadge(lbModCount),
             onResetSection = if (lbModCount > 0) ({ vm.resetKeys(LOW_BATT_KEYS) }) else null,
         ) {
             Text(
@@ -157,7 +161,7 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
                 color = ChargeTheme.colors.muted,
                 modifier = Modifier
                     .chargeSectionItem()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ChargeListRow(
                 title = t("android.config.advanced.fill_recommended"),
@@ -184,7 +188,8 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
                     onEdit(
                         ConfigEditField(
                             title = t("android.config.advanced.low_warning_edit"),
-                            unit = t("android.config.advanced.low_warning_unit"),
+                            unit = "%",
+                            hint = t("android.config.advanced.low_warning_unit"),
                             numeric = true,
                             step = 1,
                             get = { v("low_batt_warn") },
@@ -206,7 +211,8 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
                     onEdit(
                         ConfigEditField(
                             title = t("android.config.advanced.auto_shutdown_edit"),
-                            unit = t("android.config.advanced.auto_shutdown_unit"),
+                            unit = "%",
+                            hint = t("android.config.advanced.auto_shutdown_unit"),
                             numeric = true,
                             step = 1,
                             get = { v("low_batt_shutdown") },
@@ -228,7 +234,8 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
                     onEdit(
                         ConfigEditField(
                             title = t("android.config.advanced.overheat_shutdown_edit"),
-                            unit = t("android.config.advanced.overheat_unit"),
+                            unit = "°C",
+                            hint = t("android.config.advanced.overheat_unit"),
                             numeric = true,
                             step = 1,
                             get = { v("low_batt_temp_shutdown") },
@@ -250,7 +257,7 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
                             title = t("android.config.advanced.shutdown_delay"),
                             unit = t("android.common.seconds"),
                             numeric = true,
-                            step = 1,
+                            step = 10,
                             get = { v("low_batt_shutdown_delay_sec") },
                         ) {
                             setLocal("low_batt_shutdown_delay_sec", it)
@@ -261,7 +268,7 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
             ChargeListRow(
                 title = t("android.config.advanced.minimum_uptime"),
                 summary = v("low_batt_shutdown_min_uptime_sec").ifBlank { "900" }.let {
-                    if (it == "0") t("android.common.unlimited") else t("android.common.seconds_compact", mapOf("value" to it))
+                    if (it == "0") t("android.common.unlimited") else t("android.common.seconds_value", mapOf("value" to it))
                 },
                 modified = mod("low_batt_shutdown_min_uptime_sec"),
                 onReset = { vm.resetKey("low_batt_shutdown_min_uptime_sec") },
@@ -270,9 +277,10 @@ internal fun ConfigAdvancedScope.LowBatterySection() {
                     onEdit(
                         ConfigEditField(
                             title = t("android.config.advanced.minimum_uptime"),
-                            unit = t("android.config.advanced.minimum_uptime_unit"),
+                            unit = t("android.common.seconds"),
+                            hint = t("android.config.advanced.minimum_uptime_unit"),
                             numeric = true,
-                            step = 1,
+                            step = 60,
                             get = { v("low_batt_shutdown_min_uptime_sec") },
                         ) {
                             setLocal("low_batt_shutdown_min_uptime_sec", it)
@@ -326,7 +334,7 @@ internal fun ConfigAdvancedScope.ScheduleSummarySection() {
                 color = ChargeTheme.colors.muted,
                 modifier = Modifier
                     .chargeSectionItem()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
     }
@@ -348,6 +356,7 @@ internal fun ConfigAdvancedScope.SamplingSection() {
             collapsible = true,
             initiallyExpanded = false,
             forceExpand = searching,
+            badgeText = modifiedBadge(spModCount),
             onResetSection = if (spModCount > 0) ({ vm.resetKeys(SAMPLING_KEYS) }) else null,
         ) {
             ChargeToggleRow(

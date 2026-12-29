@@ -4,25 +4,22 @@ import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -34,18 +31,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.qsc.battery.data.i18n.t
-import com.qsc.battery.ui.design.charge.ChargeChip
-import com.qsc.battery.ui.design.charge.ChargeChipGroup
-import com.qsc.battery.ui.design.charge.ChargeSection
+import com.qsc.battery.ui.design.charge.ChargePickerRow
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
-import com.qsc.battery.ui.design.charge.chargeSectionItem
+import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.theme.PaletteStyleName
 import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.supportsSpec2025
@@ -65,190 +64,152 @@ private val SeedPresets = listOf(
 )
 
 @Composable
-internal fun PaletteStudioSection(
+internal fun PaletteSwatchRow(
     settings: ThemeSettings,
     dark: Boolean,
     onSelectWallpaper: () -> Unit,
     onSelectSeed: (Int) -> Unit,
-    onSelectPaletteStyle: (PaletteStyleName) -> Unit,
-    onToggleSpec2025: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val paletteStyle = runCatching {
         PaletteStyle.valueOf(settings.paletteStyle.wire)
     }.getOrDefault(PaletteStyle.TonalSpot)
-    val specAllowed = supportsSpec2025(paletteStyle)
-    val specVersion = if (settings.colorSpec == "SPEC_2025" && specAllowed) {
+    val specVersion = if (settings.colorSpec == "SPEC_2025" && supportsSpec2025(paletteStyle)) {
         ColorSpec.SpecVersion.SPEC_2025
     } else {
         ColorSpec.SpecVersion.SPEC_2021
     }
-
-    ChargeSection(title = t("android.appearance.palette_title")) {
-        Column(
-            modifier = Modifier
-                .chargeSectionItem()
-                .padding(vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val dynScheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                    val wallpaperSelected = settings.dynamicColor && wallpaperColorSupported
-                    TonalSwatchButton(
-                        topColor = dynScheme.primary,
-                        bottomLeftColor = dynScheme.secondaryContainer,
-                        bottomRightColor = dynScheme.tertiaryContainer,
-                        selected = wallpaperSelected,
-                        label = t("android.appearance.palette.wallpaper"),
-                        badgeIcon = Icons.Outlined.AutoAwesome,
-                        onClick = onSelectWallpaper,
-                    )
-                }
-                SeedPresets.forEach { rawHex ->
-                    val seedColor = Color(rawHex)
-                    val scheme = remember(rawHex, dark, paletteStyle, specVersion) {
-                        dynamicColorScheme(
-                            seedColor = seedColor,
-                            isDark = dark,
-                            style = paletteStyle,
-                            specVersion = specVersion,
-                        )
-                    }
-                    val selected = !(settings.dynamicColor && wallpaperColorSupported) &&
-                        settings.keyColor == rawHex.toInt()
-                    TonalSwatchButton(
-                        topColor = scheme.primary,
-                        bottomLeftColor = scheme.secondaryContainer,
-                        bottomRightColor = scheme.tertiaryContainer,
-                        selected = selected,
-                        label = null,
-                        badgeIcon = null,
-                        onClick = { onSelectSeed(rawHex.toInt()) },
-                    )
+    val wallpaperSelected = settings.dynamicColor && wallpaperColorSupported
+    val edge = ChargeTheme.dimens.pageHorizontal
+    // 延伸到屏幕两侧，色板滚动时不会在页边距处被截断
+    Row(
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val extra = edge.roundToPx() * 2
+                val width = constraints.maxWidth + extra
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, placeable.height) {
+                    placeable.place(-extra / 2, 0)
                 }
             }
-
-            if (!(settings.dynamicColor && wallpaperColorSupported)) {
-                Text(
-                    text = t("android.appearance.palette.style_section"),
-                    style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.muted,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                val styleChips = PaletteStyleName.entries.map { item ->
-                    ChargeChip(item.wire, paletteStyleKey(item))
-                }
-                ChargeChipGroup(
-                    chips = styleChips,
-                    selectedId = settings.paletteStyle.wire,
-                    edgePadding = 16.dp,
-                    scrollable = true,
-                    onSelect = { wire ->
-                        onSelectPaletteStyle(PaletteStyleName.fromWire(wire))
-                    },
-                )
-            }
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = edge),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val dynScheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            TonalSwatchButton(
+                scheme = dynScheme,
+                selected = wallpaperSelected,
+                label = t("android.appearance.palette.wallpaper"),
+                badgeIcon = Icons.Outlined.AutoAwesome,
+                onClick = onSelectWallpaper,
+            )
         }
-
-        if (!(settings.dynamicColor && wallpaperColorSupported) && specAllowed) {
-            ChargeToggleRow(
-                title = t("android.appearance.palette.spec_2025"),
-                checked = settings.colorSpec == "SPEC_2025",
-                summary = t("android.appearance.palette.spec_2025_summary"),
-                onCheckedChange = onToggleSpec2025,
+        SeedPresets.forEach { rawHex ->
+            val scheme = remember(rawHex, dark, paletteStyle, specVersion) {
+                dynamicColorScheme(
+                    seedColor = Color(rawHex),
+                    isDark = dark,
+                    style = paletteStyle,
+                    specVersion = specVersion,
+                )
+            }
+            TonalSwatchButton(
+                scheme = scheme,
+                selected = !wallpaperSelected && settings.keyColor == rawHex.toInt(),
+                label = "#" + rawHex.toString(16).takeLast(6).uppercase(),
+                badgeIcon = null,
+                onClick = { onSelectSeed(rawHex.toInt()) },
             )
         }
     }
 }
 
 @Composable
+internal fun PaletteOptionRows(
+    settings: ThemeSettings,
+    styleIcon: ImageVector,
+    specIcon: ImageVector,
+    onSelectPaletteStyle: (PaletteStyleName) -> Unit,
+    onToggleSpec2025: (Boolean) -> Unit,
+) {
+    val paletteStyle = runCatching {
+        PaletteStyle.valueOf(settings.paletteStyle.wire)
+    }.getOrDefault(PaletteStyle.TonalSpot)
+    ChargePickerRow(
+        title = t("android.appearance.palette.style_section"),
+        options = PaletteStyleName.entries.map { it to t(paletteStyleKey(it)) },
+        selected = settings.paletteStyle,
+        leadingIcon = styleIcon,
+        onSelect = onSelectPaletteStyle,
+    )
+    if (supportsSpec2025(paletteStyle)) {
+        ChargeToggleRow(
+            title = t("android.appearance.palette.spec_2025"),
+            checked = settings.colorSpec == "SPEC_2025",
+            summary = t("android.appearance.palette.spec_2025_summary"),
+            leadingIcon = specIcon,
+            onCheckedChange = onToggleSpec2025,
+        )
+    }
+}
+
+@Composable
 private fun TonalSwatchButton(
-    topColor: Color,
-    bottomLeftColor: Color,
-    bottomRightColor: Color,
+    scheme: ColorScheme,
     selected: Boolean,
-    label: String?,
+    label: String,
     badgeIcon: ImageVector?,
     onClick: () -> Unit,
 ) {
-    val colors = ChargeTheme.colors
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    val haptics = rememberChargeHaptics()
+    val outer = if (selected) CircleShape else RoundedCornerShape(20.dp)
+    Box(
+        modifier = Modifier
+            .size(68.dp)
+            .clip(outer)
+            .background(scheme.secondaryContainer.copy(alpha = 0.7f))
+            .then(if (selected) Modifier.border(2.dp, scheme.primary, outer) else Modifier)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = {
+                    if (!selected) haptics.tick()
+                    onClick()
+                },
+            )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
+        Canvas(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape),
+        ) {
+            val w = size.width
+            val h = size.height
+            drawRect(color = scheme.primaryContainer, topLeft = Offset.Zero, size = Size(w, h / 2f))
+            drawRect(color = scheme.tertiaryContainer, topLeft = Offset(0f, h / 2f), size = Size(w / 2f, h / 2f))
+            drawRect(color = scheme.secondary, topLeft = Offset(w / 2f, h / 2f), size = Size(w / 2f, h / 2f))
+        }
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (selected) colors.secondaryContainer else colors.surfaceHigh.copy(alpha = 0.65f))
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) colors.accent else colors.stroke.copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(18.dp),
-                )
-                .clickable(onClick = onClick),
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(scheme.primary),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape),
-            ) {
-                val w = size.width
-                val h = size.height
-                drawRect(color = topColor, topLeft = Offset.Zero, size = Size(w, h / 2f))
-                drawRect(color = bottomLeftColor, topLeft = Offset(0f, h / 2f), size = Size(w / 2f, h / 2f))
-                drawRect(color = bottomRightColor, topLeft = Offset(w / 2f, h / 2f), size = Size(w / 2f, h / 2f))
+            val glyph = if (selected) Icons.Filled.Check else badgeIcon
+            if (glyph != null) {
+                Icon(
+                    imageVector = glyph,
+                    contentDescription = null,
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(15.dp),
+                )
             }
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = colors.onAccent,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            } else if (badgeIcon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(colors.surface.copy(alpha = 0.9f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = badgeIcon,
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            }
-        }
-        if (!label.isNullOrBlank()) {
-            Text(
-                text = label,
-                style = ChargeTheme.typography.caption,
-                color = if (selected) colors.accent else colors.muted,
-                maxLines = 1,
-            )
-        } else {
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

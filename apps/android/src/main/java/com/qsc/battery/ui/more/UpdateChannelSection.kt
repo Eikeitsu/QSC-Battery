@@ -1,16 +1,12 @@
 package com.qsc.battery.ui.more
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
@@ -32,12 +28,16 @@ internal fun UpdateChannelSection(
     onPendingCi: () -> Unit,
     session: UpdatesSession,
 ) {
-    ChargeSection(title = t("android.updates.channel_title")) {
+    ChargeSection(
+        title = t("android.updates.channel_title"),
+        actionText = t(if (showTech) "android.updates.channel.collapse" else "android.updates.channel.learn"),
+        onAction = { onShowTechChange(!showTech) },
+    ) {
         Column(
             modifier = Modifier
                 .chargeSectionItem()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ChargeSegmented(
                 options = channelOptions,
@@ -52,55 +52,25 @@ internal fun UpdateChannelSection(
                     }
                 },
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = when (channel) {
-                        UpdateChannel.Stable -> t("android.updates.channel.stable_hint")
-                        UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_hint")
-                        UpdateChannel.Ci -> t("android.updates.channel.ci_hint")
-                    },
-                    style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.muted,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = t(
-                        if (showTech) {
-                            "android.updates.channel.collapse"
-                        } else {
-                            "android.updates.channel.learn"
-                        },
-                    ),
-                    style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.accent,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clickable { onShowTechChange(!showTech) }
-                        .padding(start = 8.dp, top = 10.dp, bottom = 10.dp),
-                )
-            }
-            if (showTech) {
-                Text(
-                    text = when (channel) {
-                        UpdateChannel.Stable -> t("android.updates.channel.stable_tech")
-                        UpdateChannel.Prerelease -> t("android.updates.channel.prerelease_tech")
-                        UpdateChannel.Ci -> t("android.updates.channel.ci_tech")
-                    },
-                    style = ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.muted,
-                )
-            }
+            Text(
+                text = when (channel) {
+                    UpdateChannel.Stable -> t(if (showTech) "android.updates.channel.stable_tech" else "android.updates.channel.stable_hint")
+                    UpdateChannel.Prerelease -> t(if (showTech) "android.updates.channel.prerelease_tech" else "android.updates.channel.prerelease_hint")
+                    UpdateChannel.Ci -> t(if (showTech) "android.updates.channel.ci_tech" else "android.updates.channel.ci_hint")
+                },
+                style = ChargeTheme.typography.caption,
+                color = ChargeTheme.colors.muted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+            )
         }
         if (channel == UpdateChannel.Ci) {
             ChargeToggleRow(
                 title = t("android.updates.cdn"),
                 checked = preferCdn,
                 summary = t("android.updates.cdn_summary"),
-                enabled = !busy,
+                locked = busy,
                 onCheckedChange = { session.setPreferCdn(it) },
             )
         }

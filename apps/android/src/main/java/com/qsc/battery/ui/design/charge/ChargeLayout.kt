@@ -1,6 +1,5 @@
 package com.qsc.battery.ui.design.charge
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -216,30 +214,23 @@ private fun ChargeFloatingBottomBar(
     Surface(
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
-        color = ChargeTheme.colors.surfaceHigh,
-        contentColor = ChargeTheme.colors.ink,
-        tonalElevation = 3.dp,
-        shadowElevation = 8.dp,
-        border = BorderStroke(0.5.dp, ChargeTheme.colors.stroke.copy(alpha = 0.45f)),
+        shadowElevation = 6.dp,
     ) {
-        Row(
-            modifier = Modifier
-                .selectableGroup()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        NavigationBar(
+            containerColor = ChargeTheme.colors.floatingBar,
+            contentColor = ChargeTheme.colors.ink,
+            windowInsets = WindowInsets(0, 0, 0, 0),
         ) {
             items.forEach { item ->
-                ChargeFloatingPillItem(
+                ChargeNavItem(
                     selected = item.selected,
-                    icon = if (item.selected) item.selectedIcon else item.icon,
+                    icon = item.icon,
+                    selectedIcon = item.selectedIcon,
                     label = item.label,
-                    onClick = {
-                        if (!item.selected) haptics.tick()
-                        item.onClick()
-                    },
+                    onClick = item.onClick,
                 )
             }
         }

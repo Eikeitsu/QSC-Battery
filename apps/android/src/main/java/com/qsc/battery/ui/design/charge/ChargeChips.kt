@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.ui.theme.LocalUiStyle
@@ -46,14 +47,22 @@ fun ChargeStatusChip(
 ) {
     val colors = ChargeTheme.colors
     val targetBg = when (tone) {
-        ChargeChipTone.Neutral -> colors.surfaceHigh
+        ChargeChipTone.Neutral -> if (LocalUiStyle.current == UiStyle.Material) {
+            colors.ink.copy(alpha = 0.07f)
+        } else {
+            colors.surfaceHigh
+        }
+
         ChargeChipTone.Ok -> colors.success.copy(alpha = 0.15f)
+
         ChargeChipTone.Update -> colors.accentContainer
+
         ChargeChipTone.Caution -> colors.warn.copy(alpha = 0.16f)
+
         ChargeChipTone.Warn -> colors.dangerContainer
     }
     val targetFg = when (tone) {
-        ChargeChipTone.Neutral -> colors.ink
+        ChargeChipTone.Neutral -> if (LocalUiStyle.current == UiStyle.Material) colors.muted else colors.ink
         ChargeChipTone.Ok -> colors.success
         ChargeChipTone.Update -> colors.onAccentContainer
         ChargeChipTone.Caution -> colors.warn
@@ -63,9 +72,9 @@ fun ChargeStatusChip(
     val fg by animateColorAsState(targetFg, tween(240), label = "chipFg")
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(CircleShape)
             .background(bg)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -126,8 +135,9 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
         contentColor = fg,
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
             Text(text = text, style = ChargeTheme.typography.body, color = fg)
@@ -143,6 +153,7 @@ fun ChargeSegmented(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    icons: List<ImageVector>? = null,
 ) {
     val haptics = rememberChargeHaptics()
     if (LocalUiStyle.current == UiStyle.Miuix) {
@@ -160,6 +171,7 @@ fun ChargeSegmented(
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
+            val icon = icons?.getOrNull(index)
             SegmentedButton(
                 selected = selected,
                 onClick = {
@@ -167,22 +179,19 @@ fun ChargeSegmented(
                     onSelect(index)
                 },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = ChargeTheme.colors.accentContainer,
-                    activeContentColor = ChargeTheme.colors.onAccentContainer,
-                    inactiveContainerColor = ChargeTheme.colors.surface,
-                    inactiveContentColor = ChargeTheme.colors.ink,
-                    activeBorderColor = ChargeTheme.colors.accent,
-                    inactiveBorderColor = ChargeTheme.colors.outline.copy(alpha = 0.55f),
-                ),
-                icon = {},
+                icon = {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
+                        )
+                    } else {
+                        SegmentedButtonDefaults.Icon(active = selected)
+                    }
+                },
                 label = {
-                    Text(
-                        text = label,
-                        style = ChargeTheme.typography.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
             )
         }

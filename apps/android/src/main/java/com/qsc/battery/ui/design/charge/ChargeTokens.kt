@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -25,8 +26,11 @@ data class ChargeColors(
     val background: Color,
     /** 分段列表行与标准卡片底色 */
     val surface: Color,
-    /** 浮层、次级强调容器 */
+    /** 卡片内的次级容器 */
     val surfaceHigh: Color,
+    /** 对话框、底部抽屉等浮层底色 */
+    val overlay: Color,
+    val floatingBar: Color,
     /** 轨道、骨架等高对比容器 */
     val surfaceStrong: Color,
     val ink: Color,
@@ -62,7 +66,7 @@ data class ChargeTypography(
 @Immutable
 data class ChargeDimens(
     val pageHorizontal: Dp = 16.dp,
-    val sectionGap: Dp = 16.dp,
+    val sectionGap: Dp = 18.dp,
     val topBarTitleTop: Dp = 10.dp,
     val topBarContentGap: Dp = 2.dp,
     val pageContentTop: Dp = 8.dp,
@@ -79,23 +83,27 @@ data class ChargeDimens(
 
 /**
  * MD3 配色角色 → 业务语义色。
- * 浅色页面用 surface，卡片用 surfaceContainer，拉开页面和卡片的明度差。
- * 深色页面仍用 surfaceContainerLowest。
+ * 浅色页面用带色调的 surfaceContainer，卡片用更亮的近白色，
+ * 卡片内的次级容器回到 surfaceContainer，浮层用 surfaceContainerHigh 以便衬出内部卡片。
+ * 深色页面仍用 surfaceContainerLowest，卡片逐级提亮。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
         dark && amoled -> Color.Black
-        !dark -> scheme.surface
+        !dark -> scheme.surfaceContainer
         else -> scheme.surfaceContainerLowest
     }
     val surface = when {
         dark && amoled -> scheme.surfaceContainerLow
+        !dark -> lerp(scheme.surfaceBright, scheme.surfaceContainerLowest, 0.5f)
         else -> scheme.surfaceContainer
     }
     val surfaceHigh = when {
         dark && amoled -> scheme.surfaceContainer
+        !dark -> scheme.surfaceContainer
         else -> scheme.surfaceContainerHigh
     }
+    val overlay = if (dark && amoled) scheme.surfaceContainer else scheme.surfaceContainerHigh
     val surfaceStrong = when {
         dark && amoled -> scheme.surfaceContainerHigh
         else -> scheme.surfaceContainerHighest
@@ -104,6 +112,8 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
         background = background,
         surface = surface,
         surfaceHigh = surfaceHigh,
+        overlay = overlay,
+        floatingBar = if (dark) overlay else surface,
         surfaceStrong = surfaceStrong,
         ink = scheme.onSurface,
         muted = scheme.onSurfaceVariant,
@@ -131,6 +141,8 @@ fun chargeColorsFromMiuix(miuix: Colors, dark: Boolean, amoled: Boolean): Charge
         background = background,
         surface = miuix.surfaceContainer,
         surfaceHigh = miuix.surfaceContainerHigh,
+        overlay = miuix.surfaceContainerHigh,
+        floatingBar = miuix.surfaceContainerHigh,
         surfaceStrong = miuix.surfaceContainerHighest,
         ink = miuix.onSurface,
         muted = miuix.onSurfaceVariantSummary,
@@ -163,16 +175,16 @@ fun chargeTypography(base: Typography = BaseTypography) = ChargeTypography(
         fontFeatureSettings = "tnum",
     ),
     largeTitle = base.headlineMedium.copy(fontWeight = FontWeight.Medium),
-    title = base.titleLarge.copy(fontWeight = FontWeight.Medium),
+    title = base.titleLarge.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
     headline = base.titleMedium.copy(fontFeatureSettings = "tnum"),
-    body = base.bodyLarge,
+    body = base.bodyLarge.copy(letterSpacing = 0.2.sp),
     label = base.labelLarge.copy(fontFeatureSettings = "tnum"),
-    caption = base.bodySmall,
+    caption = base.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.2.sp),
     mono = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
     ),
 )
 

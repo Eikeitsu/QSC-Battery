@@ -294,23 +294,20 @@ object XpRuntime {
             "bcast" to XpPrefs.BCAST_PATH,
         )
         // 禁止 heredoc：部分 Magisk/toybox 共享 shell 会卡住，导致全 APP Root 调用挂死、首页一直加载
-        val cases = specs.joinToString(" ") { "\"${it.first}|${it.second}\"" }
-        val script =
-            """
-            now=$(date +%s 2>/dev/null || echo 0)
-            for pair in $cases; do
-              label=${'$'}{pair%%|*}
-              f=${'$'}{pair#*|}
-              if [ -f "${'$'}f" ]; then
-                mt=$(stat -c %Y "${'$'}f" 2>/dev/null || echo 0)
-                age=$((now - mt))
-                prev=$(head -c 64 "${'$'}f" 2>/dev/null | tr -d '\r\n' | cut -c1-48)
-                printf '1|%s|%s|%s|%s\n' "${'$'}label" "${'$'}age" "${'$'}prev" "${'$'}f"
-              else
-                printf '0|%s|||\n' "${'$'}label"
-              fi
-            done
-            """.trimIndent()
+        // 逐项展开，不用参数展开里的 | 作分隔：mksh 会把它当模式或运算，导致结果全部为空
+        val probes = specs.joinToString("\n") { (label, file) ->
+            listOf(
+                "if [ -f '" + file + "' ]; then",
+                "mt=\$(stat -c %Y '" + file + "' 2>/dev/null || echo 0)",
+                "age=\$((now - mt))",
+                "prev=\$(tail -n 1 '" + file + "' 2>/dev/null | tr -d '\\r\\n|' | cut -c1-96)",
+                "printf '1|%s|%s|%s|%s\\n' '" + label + "' \"\$age\" \"\$prev\" '" + file + "'",
+                "else",
+                "printf '0|%s|||\\n' '" + label + "'",
+                "fi",
+            ).joinToString("\n")
+        }
+        val script = "now=\$(date +%s 2>/dev/null || echo 0)\n" + probes
         val r = runCatching { root.exec(script) }.getOrNull() ?: return emptyList()
         if (r.out.isBlank()) return emptyList()
         return r.out.lineSequence().mapNotNull { line ->

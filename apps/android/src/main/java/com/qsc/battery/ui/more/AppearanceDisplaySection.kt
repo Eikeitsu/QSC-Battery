@@ -1,9 +1,17 @@
 package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.RadioButtonChecked
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,12 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
+import com.qsc.battery.ui.design.charge.ChargeHeaderAction
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeSlider
-import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.design.charge.chargeSectionItem
@@ -36,6 +43,7 @@ internal fun AppearanceDisplaySection(
         UiScaleItem(scale = uiScale, onCommit = onUiScaleChange)
         ChargeToggleRow(
             title = t("android.appearance.alternative_icon"),
+            leadingIcon = Icons.Outlined.RadioButtonChecked,
             checked = alternativeIcon,
             summary = t("android.appearance.alternative_icon_summary"),
             onCheckedChange = onAlternativeIconChange,
@@ -57,29 +65,36 @@ private fun UiScaleItem(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = t("android.appearance.ui_scale"),
-                    style = ChargeTheme.typography.body,
-                    color = colors.ink,
-                )
-                Text(
-                    text = t("android.appearance.ui_scale_summary"),
-                    style = ChargeTheme.typography.caption,
-                    color = colors.muted,
-                )
-            }
+        Row(
+            modifier = Modifier.heightIn(min = 28.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ZoomIn,
+                contentDescription = null,
+                tint = colors.ink.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .padding(end = 16.dp)
+                    .size(24.dp),
+            )
             Text(
-                text = "${(draft * 100).roundToInt()}%",
-                style = ChargeTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
+                text = t("android.appearance.ui_scale"),
+                style = ChargeTheme.typography.body,
+                color = colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = (draft * 100).roundToInt().toString() + "%",
+                style = ChargeTheme.typography.label,
                 color = colors.accent,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
+        Text(
+            text = t("android.appearance.ui_scale_summary"),
+            style = ChargeTheme.typography.caption,
+            color = colors.muted,
+        )
         ChargeSlider(
             value = draft,
             onValueChange = { draft = it },
@@ -91,10 +106,12 @@ private fun UiScaleItem(
             },
         )
         if (abs(scale - UiScale.DEFAULT) > 0.001f) {
-            ChargeTextAction(
-                text = t("android.appearance.ui_scale_reset"),
-                onClick = { onCommit(UiScale.DEFAULT) },
-            )
+            Box(modifier = Modifier.align(Alignment.End).offset(x = 10.dp)) {
+                ChargeHeaderAction(
+                    text = t("android.appearance.ui_scale_reset"),
+                    onClick = { onCommit(UiScale.DEFAULT) },
+                )
+            }
         }
     }
 }

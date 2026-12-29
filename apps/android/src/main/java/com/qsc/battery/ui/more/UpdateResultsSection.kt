@@ -1,18 +1,13 @@
 package com.qsc.battery.ui.more
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.data.model.UpdateCheckResult
+import com.qsc.battery.ui.design.charge.ChargePrimaryButton
+import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
-import com.qsc.battery.ui.design.charge.ChargeTextAction
-import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.update.UpdateTarget
 import com.qsc.battery.update.UpdateWork
 import com.qsc.battery.update.UpdatesSession
@@ -80,6 +75,7 @@ internal fun UpdateResultsSection(
                 UpdatesSession.canUpdateModule(r) -> t("android.common.update")
                 else -> null
             },
+            isSwitch = UpdatesSession.isModuleSwitch(r),
             work = work,
             target = UpdateTarget.Module,
             actionsEnabled = !busy,
@@ -104,6 +100,7 @@ internal fun UpdateResultsSection(
                 UpdatesSession.canUpdateApp(r) -> t("android.common.update")
                 else -> null
             },
+            isSwitch = UpdatesSession.isAppSwitch(r),
             work = work,
             target = UpdateTarget.App,
             actionsEnabled = !busy,
@@ -130,6 +127,7 @@ internal fun UpdateResultsSection(
                 UpdatesSession.canUpdateDaemon(r) -> t("android.common.update")
                 else -> null
             },
+            isSwitch = UpdatesSession.isDaemonSwitch(r),
             work = work,
             target = UpdateTarget.Daemon,
             actionsEnabled = !busy,
@@ -145,36 +143,25 @@ internal fun UpdateResultsSection(
                 actionErrorTarget == UpdateTarget.Daemon && it.isNotBlank()
             },
         )
-        if (UpdatesSession.updatableCount(r) >= 2) {
-            Row(
-                modifier = Modifier
-                    .chargeSectionItem()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                ChargeTextAction(
-                    text = if (
-                        r.moduleCanSwitch || r.appCanSwitch || r.daemonCanSwitch
-                    ) {
-                        t("android.updates.process_all")
-                    } else {
-                        t("android.updates.update_all")
-                    },
-                    enabled = !busy,
-                    onClick = {
-                        val moduleUrl = r.moduleRemote?.zipUrl
-                        if (UpdatesSession.canUpdateModule(r) && !moduleUrl.isNullOrBlank()) {
-                            if (UpdatesSession.isModuleSwitch(r)) {
-                                onPendingSwitch(UpdateTarget.Module)
-                            } else {
-                                onInstallModule(moduleUrl)
-                            }
-                        } else {
-                            session.updateAll()
-                        }
-                    },
-                )
+    }
+
+    if (UpdatesSession.updatableCount(r) >= 2) {
+        val runAll: () -> Unit = {
+            val moduleUrl = r.moduleRemote?.zipUrl
+            if (UpdatesSession.canUpdateModule(r) && !moduleUrl.isNullOrBlank()) {
+                if (UpdatesSession.isModuleSwitch(r)) {
+                    onPendingSwitch(UpdateTarget.Module)
+                } else {
+                    onInstallModule(moduleUrl)
+                }
+            } else {
+                session.updateAll()
             }
+        }
+        if (r.moduleCanSwitch || r.appCanSwitch || r.daemonCanSwitch) {
+            ChargeSecondaryButton(text = t("android.updates.process_all"), enabled = !busy, equalHeight = true, onClick = runAll)
+        } else {
+            ChargePrimaryButton(text = t("android.updates.update_all"), enabled = !busy, onClick = runAll)
         }
     }
 

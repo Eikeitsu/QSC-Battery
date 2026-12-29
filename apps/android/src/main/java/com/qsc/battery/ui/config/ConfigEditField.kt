@@ -6,5 +6,6 @@ internal data class ConfigEditField(
     val numeric: Boolean,
     val step: Int?,
     val get: () -> String,
+    val hint: String? = null,
     val set: (String) -> Unit,
 )

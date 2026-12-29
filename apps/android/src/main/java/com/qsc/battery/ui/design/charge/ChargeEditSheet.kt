@@ -64,7 +64,7 @@ fun ChargeBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = ChargeTheme.colors.surfaceHigh,
+        containerColor = ChargeTheme.colors.overlay,
         shape = RoundedCornerShape(topStart = ChargeTheme.dimens.radiusXl, topEnd = ChargeTheme.dimens.radiusXl),
     ) {
         Column(
@@ -80,6 +80,13 @@ fun ChargeBottomSheet(
             content()
         }
     }
+}
+
+/** %、°C、A 紧跟数值，其余单位空一格。 */
+fun formatChargeValue(value: String, unit: String): String = when {
+    unit.isBlank() -> value
+    unit == "%" || unit == "°C" || unit == "A" -> value + unit
+    else -> "$value $unit"
 }
 
 /**
@@ -142,7 +149,7 @@ fun ChargeDialog(
     }
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        containerColor = ChargeTheme.colors.surfaceHigh,
+        containerColor = ChargeTheme.colors.overlay,
         title = {
             Text(text = title, style = ChargeTheme.typography.title, color = ChargeTheme.colors.ink)
         },
@@ -186,6 +193,7 @@ fun ChargeEditSheet(
     unit: String = "",
     numeric: Boolean = true,
     step: Int? = null,
+    hint: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -194,6 +202,9 @@ fun ChargeEditSheet(
         title = title,
         onDismissRequest = onDismiss,
     ) {
+        if (!hint.isNullOrBlank()) {
+            Text(text = hint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
+        }
         if (numeric && step != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -206,11 +217,12 @@ fun ChargeEditSheet(
                     modifier = Modifier.weight(1f),
                     onClick = {
                         val n = draft.toIntOrNull() ?: 0
-                        draft = (n - step).toString()
+                        // 大步长减到 0 为止，避免一步跨成负数
+                        draft = (if (step > 1 && n >= 0) (n - step).coerceAtLeast(0) else n - step).toString()
                     },
                 )
                 Text(
-                    text = "$draft${if (unit.isNotBlank()) " $unit" else ""}",
+                    text = formatChargeValue(draft, unit),
                     style = ChargeTheme.typography.headline,
                     color = ChargeTheme.colors.ink,
                     modifier = Modifier.padding(horizontal = 8.dp),

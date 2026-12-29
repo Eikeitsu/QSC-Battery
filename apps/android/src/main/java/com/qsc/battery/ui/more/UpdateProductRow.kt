@@ -3,15 +3,20 @@ package com.qsc.battery.ui.more
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,7 +76,7 @@ internal fun updateVersionLine(local: String, remote: String): String {
 
 /**
  * 单个更新产物行：
- * - 有操作按钮（更新 / 安装 / 切换）时右侧只放一个主色实心按钮，不再并排堆叠「可更新」绿胶囊。
+ * - 有操作按钮时右侧只放一个按钮：更新 / 安装用主色实心，切回旧版本用柔和色。
  * - 已是最新时右侧仅显示柔和中性「最新」标签。
  */
 @Composable
@@ -88,6 +93,7 @@ internal fun UpdateProductRow(
     onAction: () -> Unit,
     onOpenChangelog: (String) -> Unit,
     rowError: String? = null,
+    isSwitch: Boolean = false,
 ) {
     val active = when (work) {
         is UpdateWork.Downloading -> work.target == target
@@ -102,6 +108,7 @@ internal fun UpdateProductRow(
     val fraction = (work as? UpdateWork.Downloading)?.takeIf { it.target == target }?.fraction
     val hasAction = !actionLabel.isNullOrBlank()
     val colors = ChargeTheme.colors
+    val emphasized = hasAction && !isSwitch
 
     Column(
         modifier = Modifier
@@ -116,7 +123,6 @@ internal fun UpdateProductRow(
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = title,
@@ -124,26 +130,35 @@ internal fun UpdateProductRow(
                     color = colors.ink,
                     fontWeight = FontWeight.Medium,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = updateVersionLine(localText, remoteText),
-                        style = ChargeTheme.typography.caption,
-                        color = if (hasAction) colors.accent else colors.muted,
-                        fontWeight = if (hasAction) FontWeight.Medium else FontWeight.Normal,
-                    )
-                    if (!changelog.isNullOrBlank()) {
+                Text(
+                    text = updateVersionLine(localText, remoteText),
+                    style = ChargeTheme.typography.caption,
+                    color = if (emphasized) colors.accent else colors.muted,
+                    fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                if (!changelog.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .offset(x = (-8).dp)
+                            .heightIn(min = 32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onOpenChangelog(changelog) }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text(
                             text = t("android.updates.changelog_action"),
-                            style = ChargeTheme.typography.caption,
-                            color = colors.ink,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(colors.surfaceHigh)
-                                .clickable { onOpenChangelog(changelog) }
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            style = ChargeTheme.typography.label,
+                            color = colors.accent,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }
@@ -151,7 +166,7 @@ internal fun UpdateProductRow(
             if (hasAction && progressLabel == null) {
                 ChargeTonalButton(
                     text = actionLabel,
-                    primary = true,
+                    primary = emphasized,
                     enabled = actionsEnabled && !active,
                     onClick = onAction,
                 )

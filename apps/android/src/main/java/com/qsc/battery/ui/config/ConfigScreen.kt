@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -202,6 +204,7 @@ fun ConfigScreen(
                                     ChargeListRow(
                                         title = t("android.config.advanced_title"),
                                         summary = t("android.config.advanced_summary"),
+                                        leadingIcon = Icons.Outlined.Tune,
                                         showChevron = true,
                                         onClick = { onOpenAdvanced?.invoke() },
                                         trailing = if (advModifiedCount > 0) {
@@ -265,6 +268,7 @@ fun ConfigScreen(
             unit = field.unit,
             numeric = field.numeric,
             step = field.step,
+            hint = field.hint,
             onDismiss = { edit = null },
             onConfirm = {
                 field.set(it)

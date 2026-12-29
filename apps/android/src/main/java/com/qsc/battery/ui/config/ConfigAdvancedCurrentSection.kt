@@ -42,6 +42,7 @@ internal fun ConfigAdvancedScope.CurrentControlSection() {
             collapsible = true,
             initiallyExpanded = false,
             forceExpand = searching,
+            badgeText = modifiedBadge(curModCount),
             onResetSection = if (curModCount > 0) ({ vm.resetCurrentSection() }) else null,
         ) {
             ChargeToggleRow(
@@ -94,7 +95,7 @@ internal fun ConfigAdvancedScope.CurrentControlSection() {
                 ChargeDivider()
                 ChargeListRow(
                     title = t("android.config.advanced.block_usb_level"),
-                    value = "${current.usb_slow_block_min_level} %",
+                    value = "${current.usb_slow_block_min_level}%",
                     modified = current.usb_slow_block_min_level != defCurrent.usb_slow_block_min_level,
                     onReset = { vm.updateCurrent { c -> c.copy(usb_slow_block_min_level = defCurrent.usb_slow_block_min_level) } },
                     showChevron = true,
@@ -124,7 +125,7 @@ internal fun ConfigAdvancedScope.CurrentControlSection() {
             ChargeDivider()
             ChargeListRow(
                 title = t("android.config.advanced.safe_temperature"),
-                value = "${current.safety_temp_max} °C",
+                value = "${current.safety_temp_max}°C",
                 modified = current.safety_temp_max != defCurrent.safety_temp_max,
                 onReset = { vm.updateCurrent { c -> c.copy(safety_temp_max = defCurrent.safety_temp_max) } },
                 showChevron = true,
@@ -145,7 +146,8 @@ internal fun ConfigAdvancedScope.CurrentControlSection() {
                 title = t("android.config.advanced.default_current"),
                 chips = ChargePresets.currentA,
                 selectedId = current.default_current_max_limit.toString(),
-                summary = String.format("%.1f A", current.default_current_max_limit / 1_000_000.0),
+                customValue = String.format(java.util.Locale.ROOT, "%.2f", current.default_current_max_limit / 1_000_000.0)
+                    .trimEnd('0').trimEnd('.') + "A",
                 modified = current.default_current_max_limit != defCurrent.default_current_max_limit,
                 onReset = { vm.updateCurrent { c -> c.copy(default_current_max_limit = defCurrent.default_current_max_limit) } },
                 onSelect = {

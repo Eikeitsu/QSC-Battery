@@ -7,6 +7,7 @@ import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargePresets
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
+import com.qsc.battery.ui.design.charge.formatChargeValue
 
 private val TEMP_SECTION_KEYS = listOf(
     "temperature_switch",
@@ -32,7 +33,7 @@ internal fun ConfigTempSection(
     val stopTitle = t("android.config.temp.stop")
     val resumeTitle = t("android.config.temp.resume")
 
-    val showEnable = matchesConfigQuery(query, sectionTitle, enableTitle, "temperature_switch")
+    val showEnable = matchesConfigQuery(query, sectionTitle, enableTitle, t("android.config.temp.enable_summary"), "temperature_switch")
     val showStop = matchesConfigQuery(query, sectionTitle, stopTitle, "temperature_switch_stop")
     val showResume = matchesConfigQuery(query, sectionTitle, resumeTitle, "temperature_switch_start")
     if (!showEnable && !showStop && !showResume) return
@@ -46,6 +47,7 @@ internal fun ConfigTempSection(
             ChargeToggleRow(
                 title = enableTitle,
                 checked = v("temperature_switch") == "1",
+                summary = t("android.config.temp.enable_summary"),
                 modified = mod("temperature_switch"),
                 onReset = { resetKey("temperature_switch") },
             ) {
@@ -56,6 +58,7 @@ internal fun ConfigTempSection(
         if (showStop) {
             ChargeChoiceRow(
                 title = stopTitle,
+                customValue = v("temperature_switch_stop").takeIf { it.isNotBlank() }?.let { formatChargeValue(it, "°C") },
                 chips = ChargePresets.tempStop,
                 selectedId = v("temperature_switch_stop").ifBlank { null },
                 modified = mod("temperature_switch_stop"),
@@ -74,6 +77,7 @@ internal fun ConfigTempSection(
         if (showResume) {
             ChargeChoiceRow(
                 title = resumeTitle,
+                customValue = v("temperature_switch_start").takeIf { it.isNotBlank() }?.let { formatChargeValue(it, "°C") },
                 chips = ChargePresets.tempStart,
                 selectedId = v("temperature_switch_start").ifBlank { null },
                 modified = mod("temperature_switch_start"),

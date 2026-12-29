@@ -40,8 +40,9 @@ import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
-import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.cardContainerColor
+import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
@@ -101,7 +102,7 @@ internal fun HomeMasterSwitch(
     val colors = ChargeTheme.colors
     val haptics = rememberChargeHaptics()
     val container by animateColorAsState(
-        targetValue = if (enabled) colors.accentContainer else colors.surfaceHigh,
+        targetValue = if (enabled) colors.accentContainer else cardContainerColor(),
         animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
         label = "masterBg",
     )
@@ -174,71 +175,71 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
     val messages = LocalI18nMessages.current
     val todayLabel = t("android.common.today")
     val yesterdayLabel = t("android.common.yesterday")
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    ChargeSection(
+        title = t("android.home.events.title"),
+        actionText = t("android.home.events.view_all"),
+        onAction = onViewAll,
+    ) {
+        if (events.isEmpty()) {
             Text(
-                text = t("android.home.events.title"),
-                style = ChargeTheme.typography.label,
-                color = ChargeTheme.colors.ink,
-                modifier = Modifier.weight(1f),
+                text = t("android.log.empty.events"),
+                style = ChargeTheme.typography.body,
+                color = ChargeTheme.colors.muted,
+                modifier = Modifier
+                    .chargeSectionItem()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
             )
-            ChargeTextAction(text = t("android.home.events.view_all"), onClick = onViewAll)
-        }
-        ChargeSection {
-            if (events.isEmpty()) {
-                Text(
-                    text = t("android.log.empty.events"),
-                    style = ChargeTheme.typography.body,
-                    color = ChargeTheme.colors.muted,
-                    modifier = Modifier
-                        .chargeSectionItem()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
+        } else {
+            events.forEach { event ->
+                val shortWhen = formatShortEventTime(
+                    dateText = event.dateText,
+                    timeText = event.timeText,
+                    todayLabel = todayLabel,
+                    yesterdayLabel = yesterdayLabel,
                 )
-            } else {
-                events.forEach { event ->
-                    val shortWhen = formatShortEventTime(
-                        dateText = event.dateText,
-                        timeText = event.timeText,
-                        todayLabel = todayLabel,
-                        yesterdayLabel = yesterdayLabel,
-                    )
-                    val meta = buildList {
-                        add(shortWhen)
-                        event.level?.let { add("$it%") }
-                        event.temp?.let { add("$it°C") }
-                    }.filter { it.isNotBlank() }.joinToString(" · ")
-                    ListItem(
-                        modifier = Modifier.chargeSectionItem(),
-                        supportingContent = {
+                val meta = buildList {
+                    event.level?.let { add("$it%") }
+                    event.temp?.let { add("$it°C") }
+                    chargeEventDetail(event, messages).let { add(it) }
+                }.filter { it.isNotBlank() }.joinToString(" · ")
+                ListItem(
+                    modifier = Modifier.chargeSectionItem(),
+                    supportingContent = if (meta.isNotBlank()) {
+                        {
                             Text(
                                 text = meta,
                                 style = ChargeTheme.typography.caption,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        },
-                        leadingContent = {
-                            ChargeIconTile(
-                                icon = chargeEventIcon(event.type),
-                                tint = chargeEventTint(event.type),
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = Color.Transparent,
-                            headlineColor = ChargeTheme.colors.ink,
-                            supportingColor = ChargeTheme.colors.muted,
-                        ),
-                    ) {
-                        Text(
-                            text = chargeEventTypeLabel(event.type, messages),
-                            style = ChargeTheme.typography.body,
+                        }
+                    } else {
+                        null
+                    },
+                    leadingContent = {
+                        ChargeIconTile(
+                            icon = chargeEventIcon(event.type),
+                            tint = chargeEventTint(event.type),
                         )
-                    }
+                    },
+                    trailingContent = {
+                        Text(
+                            text = shortWhen,
+                            style = ChargeTheme.typography.caption,
+                            color = ChargeTheme.colors.muted,
+                            maxLines = 1,
+                        )
+                    },
+                    colors = ListItemDefaults.colors(
+                        containerColor = Color.Transparent,
+                        headlineColor = ChargeTheme.colors.ink,
+                        supportingColor = ChargeTheme.colors.muted,
+                    ),
+                ) {
+                    Text(
+                        text = chargeEventTypeLabel(event.type, messages),
+                        style = ChargeTheme.typography.body,
+                    )
                 }
             }
         }

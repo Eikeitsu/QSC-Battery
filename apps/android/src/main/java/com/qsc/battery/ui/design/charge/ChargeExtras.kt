@@ -3,6 +3,7 @@ package com.qsc.battery.ui.design.charge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,16 +14,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -43,7 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
@@ -54,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 data class ChargeChip(
     val id: String,
     val label: String,
+    val editable: Boolean = false,
 )
 
 @Composable
@@ -159,6 +166,7 @@ fun ChargeChipGroup(
                     ChargeChipPill(
                         label = t(chip.label),
                         selected = selected,
+                        editable = chip.editable,
                         onClick = {
                             if (multiSelect) onToggle?.invoke(chip.id) else onSelect(chip.id)
                         },
@@ -176,7 +184,7 @@ fun ChargeChipGroup(
             .fillMaxWidth()
             .padding(horizontal = edgePadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(if (LocalUiStyle.current == UiStyle.Material) 8.dp else 4.dp),
     ) {
         chips.forEach { chip ->
             key(chip.id) {
@@ -184,6 +192,7 @@ fun ChargeChipGroup(
                 ChargeChipPill(
                     label = t(chip.label),
                     selected = selected,
+                    editable = chip.editable,
                     onClick = {
                         if (multiSelect) onToggle?.invoke(chip.id) else onSelect(chip.id)
                     },
@@ -197,41 +206,40 @@ fun ChargeChipGroup(
 private fun ChargeChipPill(
     label: String,
     selected: Boolean,
+    editable: Boolean,
     onClick: () -> Unit,
 ) {
     val haptics = rememberChargeHaptics()
-    val colors = ChargeTheme.colors
     FilterChip(
         selected = selected,
         onClick = {
-            if (!selected) haptics.tick()
+            haptics.tick()
             onClick()
         },
-        label = { Text(text = label, style = ChargeTheme.typography.label) },
-        leadingIcon = if (selected) {
-            {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                )
+        label = { Text(text = label) },
+        leadingIcon = when {
+            editable -> {
+                {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                }
             }
-        } else {
-            null
+
+            selected -> {
+                {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                }
+            }
+
+            else -> null
         },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.surfaceHigh.copy(alpha = 0.55f),
-            labelColor = colors.ink,
-            selectedContainerColor = colors.secondaryContainer,
-            selectedLabelColor = colors.onSecondaryContainer,
-            selectedLeadingIconColor = colors.onSecondaryContainer,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = colors.outline.copy(alpha = 0.45f),
-            selectedBorderColor = Color.Transparent,
-        ),
     )
 }
 
@@ -243,6 +251,7 @@ fun ChargeChoiceRow(
     onSelect: (String) -> Unit,
     summary: String? = null,
     customLabel: String = "android.common.custom",
+    customValue: String? = null,
     modified: Boolean = false,
     onReset: (() -> Unit)? = null,
     onCustom: (() -> Unit)? = null,
@@ -250,12 +259,13 @@ fun ChargeChoiceRow(
     Column(
         modifier = Modifier
             .chargeSectionItem()
-            .padding(vertical = 12.dp),
+            .padding(top = 10.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 32.dp)
                 .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -266,25 +276,35 @@ fun ChargeChoiceRow(
             ) {
                 ChargeModifiedTitle(title = title, modified = modified)
                 if (!summary.isNullOrBlank()) {
-                    Text(text = summary, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
+                    Text(
+                        text = summary,
+                        style = ChargeTheme.typography.caption,
+                        color = ChargeTheme.colors.muted,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
                 }
             }
             if (modified && onReset != null) {
                 ChargeResetIconButton(onReset)
             }
         }
-        val all = if (onCustom != null) chips + ChargeChip("__custom__", customLabel) else chips
+        val isCustom = onCustom != null && chips.none { it.id == selectedId }
+        val all = if (onCustom != null) {
+            // 自定义值直接显示在芯片上，否则选了预设之外的数值就看不出当前是多少
+            val shown = if (isCustom && !customValue.isNullOrBlank()) {
+                ChargeChip("__custom__", customValue, editable = true)
+            } else {
+                ChargeChip("__custom__", customLabel)
+            }
+            chips + shown
+        } else {
+            chips
+        }
         ChargeChipGroup(
             chips = all,
             edgePadding = 16.dp,
             scrollable = false,
-            selectedId = if (chips.any { it.id == selectedId }) {
-                selectedId
-            } else if (onCustom != null) {
-                "__custom__"
-            } else {
-                selectedId
-            },
+            selectedId = if (isCustom) "__custom__" else selectedId,
             onSelect = { id ->
                 if (id == "__custom__") onCustom?.invoke() else onSelect(id)
             },
@@ -335,17 +355,18 @@ fun ChargeSearchBar(
         return
     }
     var focused by remember { mutableStateOf(false) }
-    val bg by animateColorAsState(
-        targetValue = if (focused) ChargeTheme.colors.surfaceHigh else ChargeTheme.colors.surface,
+    val ring by animateColorAsState(
+        targetValue = ChargeTheme.colors.accent.copy(alpha = if (focused) 0.6f else 0f),
         animationSpec = tween(200),
-        label = "searchBg",
+        label = "searchRing",
     )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .clip(RoundedCornerShape(25.dp))
-            .background(bg)
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(ChargeTheme.colors.surface)
+            .border(1.5.dp, ring, CircleShape)
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -365,6 +386,8 @@ fun ChargeSearchBar(
                     text = placeholder,
                     style = ChargeTheme.typography.body,
                     color = ChargeTheme.colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             BasicTextField(

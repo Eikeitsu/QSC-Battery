@@ -2,11 +2,17 @@ package com.qsc.battery.ui.design.charge
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -18,11 +24,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,7 +48,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 标准列表行：
  * - [showChevron] 默认为 false，仅真正跳转到新页面或打开选择器的入口传 true，杜绝假右箭头。
- * - 行首图标采用干净的 22dp 图标，不再套高饱和圆底。
+ * - 行首图标采用 24dp 线性图标，同一分组内要么都带图标，要么都不带。
  */
 @Composable
 fun ChargeListRow(
@@ -52,12 +63,19 @@ fun ChargeListRow(
     monoSummary: Boolean = false,
     showChevron: Boolean = false,
     trailing: @Composable (RowScope.() -> Unit)? = null,
+    dimmed: Boolean = false,
 ) {
     val showReset = modified && onReset != null
-    val resolvedIconTint = if (iconTint == Color.Unspecified) ChargeTheme.colors.muted else iconTint
+    val isMiuix = LocalUiStyle.current == UiStyle.Miuix
+    val baseIconTint = when {
+        iconTint != Color.Unspecified -> iconTint
+        isMiuix -> ChargeTheme.colors.muted
+        else -> ChargeTheme.colors.ink.copy(alpha = 0.85f)
+    }
+    val resolvedIconTint = if (dimmed && !isMiuix) baseIconTint.copy(alpha = 0.4f) else baseIconTint
 
     if (LocalUiStyle.current == UiStyle.Miuix) {
-        val displayTitle = if (modified) "• $title" else title
+        val displayTitle = if (modified) "$title •" else title
         val startSlot: (@Composable () -> Unit)? = leadingIcon?.let { icon ->
             {
                 Icon(
@@ -140,7 +158,8 @@ fun ChargeListRow(
                 Text(
                     text = summary,
                     style = if (monoSummary) ChargeTheme.typography.mono else ChargeTheme.typography.caption,
-                    color = ChargeTheme.colors.muted,
+                    color = if (dimmed) ChargeTheme.colors.muted.copy(alpha = 0.7f) else ChargeTheme.colors.muted,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         } else {
@@ -152,7 +171,7 @@ fun ChargeListRow(
                     imageVector = icon,
                     contentDescription = null,
                     tint = resolvedIconTint,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         },
@@ -168,10 +187,11 @@ fun ChargeListRow(
                     if (!value.isNullOrBlank()) {
                         Text(
                             text = value,
-                            style = ChargeTheme.typography.label,
+                            style = ChargeTheme.typography.label.copy(fontWeight = FontWeight.Normal),
                             color = ChargeTheme.colors.muted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 200.dp),
                         )
                     }
                     trailing?.invoke(this)
@@ -179,8 +199,8 @@ fun ChargeListRow(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = ChargeTheme.colors.muted,
-                            modifier = Modifier.size(20.dp),
+                            tint = ChargeTheme.colors.ink.copy(alpha = 0.7f),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
@@ -188,15 +208,13 @@ fun ChargeListRow(
         } else {
             null
         },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent,
-            headlineColor = ChargeTheme.colors.ink,
-            supportingColor = ChargeTheme.colors.muted,
-            leadingIconColor = resolvedIconTint,
-            trailingIconColor = ChargeTheme.colors.muted,
-        ),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     ) {
-        ChargeModifiedTitle(title = title, modified = modified)
+        ChargeModifiedTitle(
+            title = title,
+            modified = modified,
+            color = if (dimmed) ChargeTheme.colors.ink.copy(alpha = 0.45f) else ChargeTheme.colors.ink,
+        )
     }
 }
 
@@ -209,19 +227,23 @@ fun ChargeToggleRow(
     modified: Boolean = false,
     onReset: (() -> Unit)? = null,
     leadingIcon: ImageVector? = null,
+    /** 处理中暂时不响应点按，外观保持不变，避免整组开关闪烁。 */
+    locked: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val haptics = rememberChargeHaptics()
     val change: (Boolean) -> Unit = { on ->
-        haptics.toggle(on)
-        onCheckedChange(on)
+        if (!locked) {
+            haptics.toggle(on)
+            onCheckedChange(on)
+        }
     }
     if (LocalUiStyle.current == UiStyle.Miuix) {
         val showReset = modified && onReset != null
         SwitchPreference(
             checked = checked,
             onCheckedChange = change,
-            title = if (modified) "• $title" else title,
+            title = if (modified) "$title •" else title,
             summary = summary,
             enabled = enabled,
             startAction = leadingIcon?.let { icon ->
@@ -251,6 +273,7 @@ fun ChargeToggleRow(
         onReset = onReset,
         leadingIcon = leadingIcon,
         showChevron = false,
+        dimmed = !enabled,
         onClick = if (enabled) ({ change(!checked) }) else null,
         trailing = {
             Switch(
@@ -311,10 +334,56 @@ fun ChargeRadioRow(
                 role = Role.RadioButton,
             ),
         colors = ListItemDefaults.colors(
-            containerColor = if (selected) ChargeTheme.colors.secondaryContainer.copy(alpha = 0.45f) else Color.Transparent,
+            containerColor = if (selected) {
+                ChargeTheme.colors.secondaryContainer
+            } else {
+                Color.Transparent
+            },
         ),
     ) {
         Text(text = title, style = ChargeTheme.typography.body, color = ChargeTheme.colors.ink)
+    }
+}
+
+/** 单选设置行：右侧显示当前选项，点按后在底部抽屉里选择。 */
+@Composable
+fun <T> ChargePickerRow(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    leadingIcon: ImageVector? = null,
+    onSelect: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    ChargeListRow(
+        title = title,
+        value = options.firstOrNull { it.first == selected }?.second,
+        leadingIcon = leadingIcon,
+        showChevron = true,
+        onClick = { open = true },
+    )
+    if (open) {
+        ChargeBottomSheet(onDismissRequest = { open = false }, title = title) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                ChargeSection {
+                    options.forEach { (value, label) ->
+                        ChargeRadioRow(
+                            title = label,
+                            selected = value == selected,
+                            onClick = {
+                                open = false
+                                if (value != selected) onSelect(value)
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

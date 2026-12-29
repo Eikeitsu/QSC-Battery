@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,8 @@ internal data class MoreInfoCell(
     val label: String,
     val value: String,
     val tone: ChargeChipTone,
+    /** 长版本号的尾段，单独占一行，避免被省略号截掉。 */
+    val detail: String? = null,
 )
 
 internal fun compactRootEnvLabel(raw: String, fallbackOk: String, fallbackMissing: String, rootOk: Boolean): String {
@@ -61,6 +64,15 @@ internal fun compactModuleVersionLabel(raw: String): String {
         .ifBlank { trimmed }
 }
 
+private val moduleVersionRe = Regex("""^v?(\d{4}\.\d{1,2}\.\d{1,2})[._]?(.+)$""")
+
+/** 把 2026.12.23.ci.583 拆成日期与构建号两段。 */
+internal fun splitModuleVersion(raw: String): Pair<String, String?> {
+    val v = compactModuleVersionLabel(raw)
+    val m = moduleVersionRe.matchEntire(v) ?: return v to null
+    return m.groupValues[1] to m.groupValues[2]
+}
+
 /** 「我的」页顶部信息卡：应用版本 + Root / 模块 / XP 简洁状态卡。 */
 @Composable
 internal fun MoreInfoCard(
@@ -68,6 +80,7 @@ internal fun MoreInfoCard(
     moduleCell: MoreInfoCell,
     xpCell: MoreInfoCell,
     onOpenXp: () -> Unit,
+    onOpenUpdates: () -> Unit,
 ) {
     val colors = ChargeTheme.colors
     Surface(
@@ -115,7 +128,7 @@ internal fun MoreInfoCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 InfoCell(rootCell)
-                InfoCell(moduleCell)
+                InfoCell(moduleCell, onClick = onOpenUpdates)
                 InfoCell(xpCell, onClick = onOpenXp)
             }
         }
@@ -137,10 +150,9 @@ private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null)
             .weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.surfaceHigh.copy(alpha = 0.65f))
+            .background(colors.surfaceHigh)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 11.dp, vertical = 12.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -160,6 +172,7 @@ private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null)
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = cell.value,
             style = ChargeTheme.typography.label,
@@ -167,5 +180,14 @@ private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null)
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (!cell.detail.isNullOrBlank()) {
+            Text(
+                text = cell.detail,
+                style = ChargeTheme.typography.caption,
+                color = colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

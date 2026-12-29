@@ -9,6 +9,7 @@ import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePresets
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
+import com.qsc.battery.ui.design.charge.formatChargeValue
 
 internal fun isConfModified(conf: Map<String, String>, key: String): Boolean {
     val def = ConfigKeys.DEFAULTS[key] ?: return false
@@ -65,7 +66,7 @@ internal fun ConfigPowerSection(
         t("android.config.power.auto_replug_summary"),
         "power_reset",
     )
-    val showCompat = matchesConfigQuery(query, sectionTitle, t("android.config.power.compatibility"), "compatibility_mode")
+    val showCompat = matchesConfigQuery(query, sectionTitle, t("android.config.power.compatibility"), t("android.config.power.compatibility_summary"), "compatibility_mode")
 
     if (!showStop && !showResume && !showDelay && !showFull && !showTrickle && !showReplug && !showCompat) {
         return
@@ -88,6 +89,7 @@ internal fun ConfigPowerSection(
             nextRow()
             ChargeChoiceRow(
                 title = t("android.config.power.stop"),
+                customValue = v("power_stop").takeIf { it.isNotBlank() }?.let { formatChargeValue(it, "%") },
                 chips = ChargePresets.powerStop,
                 selectedId = v("power_stop").ifBlank { null },
                 modified = mod("power_stop"),
@@ -114,6 +116,7 @@ internal fun ConfigPowerSection(
             nextRow()
             ChargeChoiceRow(
                 title = t("android.config.power.resume"),
+                customValue = v("power_start").takeIf { it.isNotBlank() }?.let { formatChargeValue(it, "%") },
                 chips = ChargePresets.powerStart,
                 selectedId = v("power_start").ifBlank { null },
                 modified = mod("power_start"),
@@ -211,6 +214,7 @@ internal fun ConfigPowerSection(
             nextRow()
             ChargeToggleRow(
                 title = t("android.config.power.compatibility"),
+                summary = t("android.config.power.compatibility_summary"),
                 checked = v("compatibility_mode") == "1",
                 modified = mod("compatibility_mode"),
                 onReset = { resetKey("compatibility_mode") },

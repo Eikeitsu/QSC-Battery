@@ -3,6 +3,7 @@ package com.qsc.battery.ui.design.charge
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.PowerOff
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.qsc.battery.data.i18n.I18nMessages
 import com.qsc.battery.data.i18n.t
+import com.qsc.battery.data.model.ChargeEvent
 
 /** Presets aligned with WebUI. Labels are i18n keys (or literal units). */
 object ChargePresets {
@@ -151,15 +153,31 @@ fun chargeEventIcon(type: String): ImageVector = when (type.uppercase()) {
     "CHARGE_START" -> Icons.Outlined.BatteryChargingFull
     "CHARGE_STOP" -> Icons.Outlined.PauseCircle
     "THERMAL" -> Icons.Outlined.Thermostat
-    "WARNING", "HEALTH" -> Icons.Outlined.WarningAmber
+    "WARNING" -> Icons.Outlined.WarningAmber
+    "HEALTH" -> Icons.Outlined.MonitorHeart
     else -> Icons.Outlined.Bolt
+}
+
+private val healthSampleRe = Regex("""^.+ soh=(\S+) cycles=(\S+)$""")
+
+/** 每日健康采样的机器格式换成可读文案，读不到的字段不展示。 */
+fun chargeEventDetail(event: ChargeEvent, messages: I18nMessages): String {
+    val detail = event.detail.trim()
+    if (!event.type.equals("HEALTH", ignoreCase = true)) return detail
+    val m = healthSampleRe.matchEntire(detail) ?: return detail
+    val (soh, cycles) = m.destructured
+    return buildList {
+        add(messages.t("android.charge.event.health_daily"))
+        if (soh != "--") add(messages.t("android.charge.event.health_soh", mapOf("value" to soh)))
+        if (cycles != "--") add(messages.t("android.charge.event.health_cycles", mapOf("value" to cycles)))
+    }.joinToString(" · ")
 }
 
 @Composable
 fun chargeEventTint(type: String): Color = when (type.uppercase()) {
     "PLUG", "CHARGE_START" -> ChargeTheme.colors.accent
     "CHARGE_STOP", "MAINTAIN" -> ChargeTheme.colors.success
-    "THERMAL", "WARNING", "HEALTH" -> ChargeTheme.colors.warn
+    "THERMAL", "WARNING" -> ChargeTheme.colors.warn
     else -> ChargeTheme.colors.muted
 }
 

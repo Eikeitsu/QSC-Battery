@@ -80,7 +80,7 @@ class MoreViewModel(
             val consent = container.deviceReportRepository.isConsented()
             val preferred = container.deviceReportRepository.preferredSwitchPath().orEmpty()
             val hint = buildString {
-                append(if (snap.root == PermStatus.Ok) "Root ✓  " else "Root ✗  ")
+                append(if (snap.root == PermStatus.Ok) "Root ✓ · " else "Root ✗ · ")
                 append(
                     if (snap.modulePresent) {
                         t("android.more.status.module_ok")
@@ -88,7 +88,7 @@ class MoreViewModel(
                         t("android.more.status.module_missing")
                     },
                 )
-                append("  ")
+                append(" · ")
                 append(
                     if (snap.notifications == PermStatus.Ok) {
                         t("android.more.status.notifications_ok")
@@ -96,7 +96,7 @@ class MoreViewModel(
                         t("android.more.status.notifications_missing")
                     },
                 )
-                append("  ")
+                append(" · ")
                 append(
                     when (xp?.level) {
                         XpRuntime.Level.Active -> t("android.more.status.xp_active")

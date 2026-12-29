@@ -32,7 +32,7 @@ class LogRepository(
     suspend fun loadLogTail(maxLines: Int = 300): List<LogLine> {
         val r = root.exec("tail -n $maxLines '${ModulePaths.LOG_FILE}' 2>/dev/null")
         if (!r.ok || r.out.isBlank()) return emptyList()
-        return r.out.lineSequence().map { line ->
+        return r.out.lineSequence().filter { it.isNotBlank() }.map { line ->
             val level = when {
                 line.contains("[ERROR]", true) || line.contains(" ERROR") -> "error"
                 line.contains("[WARN]", true) || line.contains(" WARN") -> "warn"
@@ -65,7 +65,7 @@ class LogRepository(
                 detail = detail,
                 raw = line,
             )
-        }.sortedByDescending { it.ts }.toList()
+        }.toList().asReversed().sortedByDescending { it.ts }
     }
 
     suspend fun clearEvents(): Boolean = root.exec(": > '${ModulePaths.CHARGE_EVENTS}' 2>/dev/null || rm -f '${ModulePaths.CHARGE_EVENTS}'").ok
@@ -127,11 +127,8 @@ class LogRepository(
         val display = if (parts.size >= 3) {
             val ts = parts[0].toLongOrNull()
             val time = if (ts != null) {
-                java.time.Instant.ofEpochMilli(ts)
-                    .atZone(java.time.ZoneId.systemDefault())
-                    .toLocalTime()
-                    .toString()
-                    .take(8)
+                // 与运行日志同一格式，便于按日期分组
+                SimpleDateFormat("yyyy-MM-dd_HH:mm:ss", Locale.ROOT).format(Date(ts))
             } else {
                 parts[0]
             }
