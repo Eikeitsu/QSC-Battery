@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
@@ -37,6 +36,8 @@ import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargePageScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
+import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.update.UpdateTarget
@@ -134,7 +135,7 @@ fun UpdatesScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .chargeVerticalScroll(rememberScrollState())
                     .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
                     .padding(
                         top = ChargeTheme.dimens.pageContentTop,
@@ -176,7 +177,7 @@ fun UpdatesScreen(
                             )
                             Text(
                                 text = t("android.updates.checking"),
-                                style = ChargeTheme.typography.caption,
+                                style = chargeCaptionTextStyle(),
                                 color = ChargeTheme.colors.muted,
                                 modifier = Modifier.padding(start = 10.dp),
                             )
@@ -186,7 +187,7 @@ fun UpdatesScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                                containerColor = ChargeTheme.colors.surface,
                             ),
                         ) {
                             checkingBody()

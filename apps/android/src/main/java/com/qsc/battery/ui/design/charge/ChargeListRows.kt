@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -47,6 +46,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 标准列表行：
+ * - 状态行用 [summary] 或右侧标签说明当前状态；设置行右侧只放当前值；入口行才传 [showChevron]。
  * - [showChevron] 默认为 false，仅真正跳转到新页面或打开选择器的入口传 true，杜绝假右箭头。
  * - Material 3 行首图标为 24dp，同一分组内要么都带图标，要么都不带。
  */
@@ -381,7 +381,8 @@ fun <T> ChargePickerRow(
     onSelect: (T) -> Unit,
 ) {
     val haptics = rememberChargeHaptics()
-    if (LocalUiStyle.current == UiStyle.Miuix) {
+    val useDropdown = LocalUiStyle.current == UiStyle.Miuix && options.size <= 6
+    if (useDropdown) {
         val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
         OverlayDropdownPreference(
             items = options.map { it.second },
@@ -424,7 +425,7 @@ fun <T> ChargePickerRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 560.dp)
-                .verticalScroll(rememberScrollState())
+                .chargeVerticalScroll(rememberScrollState())
                 .selectableGroup(),
         ) {
             ChargeSection {

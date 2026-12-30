@@ -319,7 +319,7 @@ internal fun UiStyleOptionCard(
                 containerColor = if (selected) {
                     MaterialTheme.colorScheme.secondaryContainer
                 } else {
-                    MaterialTheme.colorScheme.surfaceBright
+                    ChargeTheme.colors.surface
                 },
                 contentColor = if (selected) {
                     MaterialTheme.colorScheme.onSecondaryContainer

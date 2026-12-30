@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.BugReport
@@ -49,6 +48,8 @@ import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
+import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpRuntime
@@ -88,7 +89,7 @@ fun MoreScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .chargeVerticalScroll(rememberScrollState())
                 .padding(innerPadding)
                 .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
                 .padding(
@@ -133,9 +134,10 @@ fun MoreScreen(
                 xpCell = MoreInfoCell(label = t("android.more.info.xp"), value = xpValue, tone = xpTone),
                 onOpenXp = onOpenXp,
                 onOpenUpdates = onOpenUpdates,
+                onOpenDebug = onOpenDebug,
             )
 
-            ChargeSection(title = t("android.more.section.general")) {
+            ChargeSection(title = t("android.more.section.appearance")) {
                 ChargeListRow(
                     title = t("android.more.appearance"),
                     summary = t("android.more.appearance_summary"),
@@ -154,16 +156,9 @@ fun MoreScreen(
                     showChevron = true,
                     onClick = { languageDialog = true },
                 )
-                ChargeListRow(
-                    title = t("android.more.permissions.tiles"),
-                    summary = t("android.more.permissions.tiles_summary"),
-                    leadingIcon = Icons.Outlined.GridView,
-                    showChevron = true,
-                    onClick = { tileSheet = true },
-                )
             }
 
-            ChargeSection(title = t("android.more.toolbox")) {
+            ChargeSection(title = t("android.more.section.tools")) {
                 ChargeListRow(
                     title = t("android.more.profiles"),
                     summary = t("android.more.profiles_summary"),
@@ -178,25 +173,12 @@ fun MoreScreen(
                     showChevron = true,
                     onClick = onOpenUpdates,
                 )
-            }
-
-            ChargeSection(title = t("android.more.permissions.section")) {
                 ChargeListRow(
-                    title = t("android.xp.title"),
-                    summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
-                    leadingIcon = Icons.Outlined.Extension,
+                    title = t("android.more.permissions.tiles"),
+                    summary = t("android.more.permissions.tiles_summary"),
+                    leadingIcon = Icons.Outlined.GridView,
                     showChevron = true,
-                    onClick = onOpenXp,
-                )
-                ChargeListRow(
-                    title = t("android.more.permissions.redetect"),
-                    summary = permHint.ifBlank { t("android.more.permissions.summary") },
-                    leadingIcon = Icons.Outlined.Security,
-                    onClick = {
-                        vm.requestReOnboarding {
-                            snackbar.showSnackbar(t("android.more.permissions.onboarding_reset"))
-                        }
-                    },
+                    onClick = { tileSheet = true },
                 )
                 ChargeListRow(
                     title = t("android.more.debug_page.entry_title"),
@@ -218,6 +200,26 @@ fun MoreScreen(
                     },
                     showChevron = true,
                     onClick = onOpenDebug,
+                )
+            }
+
+            ChargeSection(title = t("android.more.permissions.section")) {
+                ChargeListRow(
+                    title = t("android.xp.title"),
+                    summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
+                    leadingIcon = Icons.Outlined.Extension,
+                    showChevron = true,
+                    onClick = onOpenXp,
+                )
+                ChargeListRow(
+                    title = t("android.more.permissions.redetect"),
+                    summary = permHint.ifBlank { t("android.more.permissions.summary") },
+                    leadingIcon = Icons.Outlined.Security,
+                    onClick = {
+                        vm.requestReOnboarding {
+                            snackbar.showSnackbar(t("android.more.permissions.onboarding_reset"))
+                        }
+                    },
                 )
             }
 
@@ -254,7 +256,7 @@ fun MoreScreen(
             }
             Text(
                 text = t("android.more.about_note"),
-                style = ChargeTheme.typography.caption,
+                style = chargeCaptionTextStyle(),
                 color = ChargeTheme.colors.muted,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -248,28 +248,53 @@ private fun ChargeCollapsibleSection(
     val isMiuix = LocalUiStyle.current == UiStyle.Miuix
 
     if (isMiuix) {
-        Card(
+        Column(
             modifier = modifier.fillMaxWidth(),
-            cornerRadius = 20.dp,
-            insideMargin = PaddingValues(0.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CollapsibleHeaderRow(
-                title = title,
-                expanded = expanded,
-                chevronDeg = chevronDeg,
-                badgeText = badgeText,
-                onResetSection = onResetSection,
-                onToggle = {
-                    haptics.tick()
-                    expandedState = !expandedState
-                },
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) {
+                        haptics.tick()
+                        expandedState = !expandedState
+                    }
+                    .semantics { heading() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SmallTitle(
+                    text = title,
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f),
+                )
+                if (!badgeText.isNullOrBlank() && !(expanded && onResetSection != null)) {
+                    ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Neutral)
+                }
+                if (expanded && onResetSection != null) {
+                    ChargeHeaderAction(text = t("android.common.reset"), onClick = onResetSection)
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = ChargeTheme.colors.muted,
+                    modifier = Modifier
+                        .padding(end = 14.dp)
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = chevronDeg },
+                )
+            }
             AnimatedVisibility(
                 visible = expanded,
                 enter = expandVertically(ChargeMotion.expressiveSpatial()) + fadeIn(ChargeMotion.effects()),
                 exit = shrinkVertically(tween(ChargeMotion.DURATION_SHORT + 50)) + fadeOut(tween(ChargeMotion.DURATION_SHORT)),
             ) {
-                Column(modifier = Modifier.fillMaxWidth(), content = content)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 20.dp,
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth(), content = content)
+                }
             }
         }
         return

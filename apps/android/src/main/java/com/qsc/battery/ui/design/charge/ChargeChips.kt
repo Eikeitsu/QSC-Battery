@@ -22,7 +22,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -215,7 +214,7 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
     }
 }
 
-/** 内容切换：MD3 SecondaryTabRow / HyperOS TabRowWithContour。 */
+/** 内容切换：MD3 PrimaryTabRow / HyperOS TabRowWithContour。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeTabs(
@@ -234,11 +233,10 @@ fun ChargeTabs(
         )
         return
     }
-    SecondaryTabRow(
+    PrimaryTabRow(
         selectedTabIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
         modifier = modifier.fillMaxWidth(),
-        containerColor = Color.Transparent,
-        divider = {},
+        containerColor = ChargeTheme.colors.background,
     ) {
         options.forEachIndexed { index, label ->
             Tab(

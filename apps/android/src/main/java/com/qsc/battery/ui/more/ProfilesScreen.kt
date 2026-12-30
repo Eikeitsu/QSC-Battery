@@ -40,59 +40,42 @@ fun ProfilesScreen(
     }
 
     ChargeScrollSubpage(title = t("android.profiles.title"), onBack = onBack) {
-        ChargeSection(title = t("android.profiles.section")) {
+        ChargeSection(title = t("android.profiles.name")) {
             ChargeListRow(
                 title = t("android.profiles.name"),
                 value = profileName.ifBlank { t("android.profiles.tap_to_fill") },
                 showChevron = true,
                 onClick = { editingName = true },
             )
-            profiles.forEach { name ->
-                ChargeListRow(
-                    title = name,
-                    summary = t("android.profiles.tap_to_apply"),
-                    onClick = {
-                        scope.launch {
-                            val ok = container.profilesRepository.applyProfile(name, container.configRepository)
-                            if (ok) {
-                                container.settingsRepository.setActiveConfigProfile(name)
-                            }
-                            snackbar.showSnackbar(
-                                if (ok) {
-                                    t("android.profiles.applied", mapOf("name" to name))
-                                } else {
-                                    t("android.profiles.apply_failed")
-                                },
-                            )
-                        }
-                    },
-                )
-            }
         }
 
-        ChargePrimaryButton(
-            text = t("android.profiles.save_current"),
-            enabled = profileName.isNotBlank(),
-            onClick = {
-                scope.launch {
-                    val conf = container.configRepository.loadConf()
-                    val current = container.root.readFile(ModulePaths.CURRENT)
-                    val name = profileName.trim()
-                    val ok = container.profilesRepository.saveProfile(name, conf, current)
-                    if (ok) container.settingsRepository.setActiveConfigProfile(name)
-                    profiles = container.profilesRepository.listNames()
-                    snackbar.showSnackbar(
-                        t(
-                            if (ok) {
-                                "android.profiles.saved"
-                            } else {
-                                "android.common.save_failed"
-                            },
-                        ),
+        ChargeSection(title = t("android.profiles.saved_section")) {
+            if (profiles.isEmpty()) {
+                ChargeListRow(title = t("android.common.no_data"))
+            } else {
+                profiles.forEach { name ->
+                    ChargeListRow(
+                        title = name,
+                        summary = t("android.profiles.tap_to_apply"),
+                        onClick = {
+                            scope.launch {
+                                val ok = container.profilesRepository.applyProfile(name, container.configRepository)
+                                if (ok) {
+                                    container.settingsRepository.setActiveConfigProfile(name)
+                                }
+                                snackbar.showSnackbar(
+                                    if (ok) {
+                                        t("android.profiles.applied", mapOf("name" to name))
+                                    } else {
+                                        t("android.profiles.apply_failed")
+                                    },
+                                )
+                            }
+                        },
                     )
                 }
-            },
-        )
+            }
+        }
 
         ChargeSection(title = t("android.profiles.import_export")) {
             ChargeListRow(
@@ -125,6 +108,30 @@ fun ProfilesScreen(
                 onClick = { editingBundle = true },
             )
         }
+
+        ChargePrimaryButton(
+            text = t("android.profiles.save_current"),
+            enabled = profileName.isNotBlank(),
+            onClick = {
+                scope.launch {
+                    val conf = container.configRepository.loadConf()
+                    val current = container.root.readFile(ModulePaths.CURRENT)
+                    val name = profileName.trim()
+                    val ok = container.profilesRepository.saveProfile(name, conf, current)
+                    if (ok) container.settingsRepository.setActiveConfigProfile(name)
+                    profiles = container.profilesRepository.listNames()
+                    snackbar.showSnackbar(
+                        t(
+                            if (ok) {
+                                "android.profiles.saved"
+                            } else {
+                                "android.common.save_failed"
+                            },
+                        ),
+                    )
+                }
+            },
+        )
 
         ChargeSecondaryButton(
             text = t("android.profiles.import"),

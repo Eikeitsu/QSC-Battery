@@ -111,20 +111,6 @@ fun DebugScreen(
                 },
             )
             ChargeListRow(
-                title = t("android.more.debug_page.su_paths"),
-                summary = ui.suPaths.ifBlank { "none" },
-                leadingIcon = Icons.Outlined.Terminal,
-                monoSummary = true,
-            )
-            if (ui.rootDiagRaw.isNotBlank()) {
-                ChargeListRow(
-                    title = t("android.more.debug_page.root_diag_raw"),
-                    summary = ui.rootDiagRaw,
-                    leadingIcon = Icons.Outlined.Description,
-                    monoSummary = true,
-                )
-            }
-            ChargeListRow(
                 title = t("android.more.debug_page.copy_env"),
                 summary = t("android.more.debug_page.copy_env_summary"),
                 leadingIcon = Icons.Outlined.ContentCopy,
@@ -145,6 +131,27 @@ fun DebugScreen(
                     }
                 },
             )
+        }
+
+        ChargeSection(
+            title = t("android.more.debug_page.diag_raw"),
+            collapsible = true,
+            initiallyExpanded = false,
+        ) {
+            ChargeListRow(
+                title = t("android.more.debug_page.su_paths"),
+                summary = ui.suPaths.ifBlank { "none" },
+                leadingIcon = Icons.Outlined.Terminal,
+                monoSummary = true,
+            )
+            if (ui.rootDiagRaw.isNotBlank()) {
+                ChargeListRow(
+                    title = t("android.more.debug_page.root_diag_raw"),
+                    summary = ui.rootDiagRaw,
+                    leadingIcon = Icons.Outlined.Description,
+                    monoSummary = true,
+                )
+            }
         }
 
         ChargeSection(title = t("android.more.debug_page.scope_section")) {

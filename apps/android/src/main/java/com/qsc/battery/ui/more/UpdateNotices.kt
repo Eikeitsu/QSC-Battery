@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -65,7 +66,7 @@ internal fun UpdateInlineNotice(
             )
             Text(
                 text = text,
-                style = ChargeTheme.typography.caption,
+                style = chargeCaptionTextStyle(),
                 color = fg,
                 modifier = Modifier
                     .weight(1f)

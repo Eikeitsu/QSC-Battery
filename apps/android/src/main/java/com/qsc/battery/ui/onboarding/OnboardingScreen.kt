@@ -21,15 +21,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
@@ -70,6 +72,7 @@ import com.qsc.battery.ui.design.charge.ChargeScaffold
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumeEffect
@@ -123,301 +126,368 @@ fun OnboardingScreen(
     ) { scope.launch { refresh() } }
 
     ChargeScaffold {
-        ChargePage(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .windowInsetsPadding(WindowInsets.navigationBars),
         ) {
-            Text(
-                text = t("app.name"),
-                style = ChargeTheme.typography.title,
-                color = ChargeTheme.colors.ink,
-                fontWeight = FontWeight.Bold,
-            )
-            StepDots(total = 5, current = step)
+            ChargePage(
+                modifier = Modifier
+                    .weight(1f)
+                    .chargeVerticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = t("app.name"),
+                    style = ChargeTheme.typography.title,
+                    color = ChargeTheme.colors.ink,
+                    fontWeight = FontWeight.Bold,
+                )
+                StepDots(total = 5, current = step)
 
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = {
-                    val forward = targetState > initialState
-                    val enter = slideInHorizontally(
-                        animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
-                        initialOffsetX = { if (forward) it / 4 else -it / 4 },
-                    ) + fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM, delayMillis = 60))
-                    val exit = slideOutHorizontally(
-                        animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedAccelerate),
-                        targetOffsetX = { if (forward) -it / 6 else it / 6 },
-                    ) + fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
-                    enter togetherWith exit
-                },
-                label = "onboardingStep",
-            ) { target ->
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
-                ) {
-                    when (target) {
-                        0 -> {
-                            Text(
-                                text = t("android.onboarding.welcome"),
-                                style = ChargeTheme.typography.headline,
-                                color = ChargeTheme.colors.ink,
-                            )
-                            ChargeBanner(
-                                text = t("android.onboarding.welcome_body"),
-                            )
-                            ChargePrimaryButton(t("android.onboarding.start"), onClick = { step = 1 })
-                        }
-
-                        1 -> {
-                            Text(
-                                text = t("android.onboarding.root_title"),
-                                style = ChargeTheme.typography.headline,
-                                color = ChargeTheme.colors.ink,
-                            )
-                            ChargeBanner(
-                                text = t("android.onboarding.root_body"),
-                            )
-                            val root = snap?.root
-                            val diagKind = container.root.lastDiagnostic()?.kind
-                            val badge = when {
-                                checking -> t("android.onboarding.checking") to ChargeChipTone.Update
-                                root == PermStatus.Ok -> t("android.onboarding.granted") to ChargeChipTone.Ok
-                                diagKind == RootFailureKind.SuHidden -> t("android.onboarding.badge.su_hidden") to ChargeChipTone.Warn
-                                diagKind == RootFailureKind.Timeout -> t("android.onboarding.badge.timeout") to ChargeChipTone.Caution
-                                diagKind == RootFailureKind.Rejected -> t("android.onboarding.badge.rejected") to ChargeChipTone.Warn
-                                else -> t("android.onboarding.badge.unauthorized") to ChargeChipTone.Caution
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = {
+                        val forward = targetState > initialState
+                        val enter = slideInHorizontally(
+                            animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
+                            initialOffsetX = { if (forward) it / 4 else -it / 4 },
+                        ) + fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM, delayMillis = 60))
+                        val exit = slideOutHorizontally(
+                            animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedAccelerate),
+                            targetOffsetX = { if (forward) -it / 6 else it / 6 },
+                        ) + fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
+                        enter togetherWith exit
+                    },
+                    label = "onboardingStep",
+                ) { target ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+                    ) {
+                        when (target) {
+                            0 -> {
+                                Text(
+                                    text = t("android.onboarding.welcome"),
+                                    style = ChargeTheme.typography.headline,
+                                    color = ChargeTheme.colors.ink,
+                                )
+                                ChargeBanner(
+                                    text = t("android.onboarding.welcome_body"),
+                                )
                             }
-                            StatusBlock(
-                                title = "Root",
-                                ok = root == PermStatus.Ok,
-                                checking = checking,
-                                caution = false,
-                                badge = badge,
-                                detail = when (root) {
-                                    PermStatus.Ok -> t("android.onboarding.granted")
 
-                                    else -> when (diagKind) {
-                                        RootFailureKind.SuHidden -> t("android.onboarding.root_su_hidden")
-                                        RootFailureKind.Timeout -> t("android.onboarding.root_timeout")
-                                        RootFailureKind.Rejected -> t("android.onboarding.root_rejected")
-                                        null -> t("android.onboarding.root_missing")
-                                    }
-                                },
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                if (root == PermStatus.Ok) {
-                                    ChargeSecondaryButton(
-                                        text = t("android.onboarding.redetect"),
-                                        equalHeight = true,
-                                        enabled = !checking,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { scope.launch { refresh(retryRoot = true) } },
-                                    )
-                                    ChargePrimaryButton(
-                                        text = t("android.common.next"),
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { step = 2 },
-                                    )
-                                } else {
-                                    ChargeSecondaryButton(
-                                        text = t("android.onboarding.skip"),
-                                        equalHeight = true,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { step = 2 },
-                                    )
-                                    ChargePrimaryButton(
-                                        text = t(
-                                            if (checking) {
-                                                "android.onboarding.checking"
-                                            } else {
-                                                "android.onboarding.request_root"
-                                            },
-                                        ),
-                                        enabled = !checking,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { scope.launch { refresh(retryRoot = true) } },
-                                    )
+                            1 -> {
+                                Text(
+                                    text = t("android.onboarding.root_title"),
+                                    style = ChargeTheme.typography.headline,
+                                    color = ChargeTheme.colors.ink,
+                                )
+                                ChargeBanner(
+                                    text = t("android.onboarding.root_body"),
+                                )
+                                val root = snap?.root
+                                val diagKind = container.root.lastDiagnostic()?.kind
+                                val badge = when {
+                                    checking -> t("android.onboarding.checking") to ChargeChipTone.Update
+                                    root == PermStatus.Ok -> t("android.onboarding.granted") to ChargeChipTone.Ok
+                                    diagKind == RootFailureKind.SuHidden -> t("android.onboarding.badge.su_hidden") to ChargeChipTone.Warn
+                                    diagKind == RootFailureKind.Timeout -> t("android.onboarding.badge.timeout") to ChargeChipTone.Caution
+                                    diagKind == RootFailureKind.Rejected -> t("android.onboarding.badge.rejected") to ChargeChipTone.Warn
+                                    else -> t("android.onboarding.badge.unauthorized") to ChargeChipTone.Caution
                                 }
-                            }
-                        }
+                                StatusBlock(
+                                    title = "Root",
+                                    ok = root == PermStatus.Ok,
+                                    checking = checking,
+                                    caution = false,
+                                    badge = badge,
+                                    detail = when (root) {
+                                        PermStatus.Ok -> t("android.onboarding.granted")
 
-                        2 -> {
-                            Text(
-                                text = t("android.onboarding.notification_title"),
-                                style = ChargeTheme.typography.headline,
-                                color = ChargeTheme.colors.ink,
-                            )
-                            ChargeBanner(
-                                text = t("android.onboarding.notification_body"),
-                            )
-                            val n = snap?.notifications
-                            val nOk = n == PermStatus.Ok
-                            StatusBlock(
-                                title = t("android.onboarding.send_notifications"),
-                                ok = nOk,
-                                checking = false,
-                                caution = true,
-                                badge = if (nOk) {
-                                    t("android.onboarding.granted") to ChargeChipTone.Ok
-                                } else {
-                                    t("android.onboarding.badge.optional") to ChargeChipTone.Neutral
-                                },
-                                detail = t(
-                                    if (nOk) {
-                                        "android.onboarding.granted"
-                                    } else {
-                                        "android.onboarding.notification_detail"
+                                        else -> when (diagKind) {
+                                            RootFailureKind.SuHidden -> t("android.onboarding.root_su_hidden")
+                                            RootFailureKind.Timeout -> t("android.onboarding.root_timeout")
+                                            RootFailureKind.Rejected -> t("android.onboarding.root_rejected")
+                                            null -> t("android.onboarding.root_missing")
+                                        }
                                     },
-                                ),
-                            )
-                            val requestNotify = {
-                                if (Build.VERSION.SDK_INT >= 33) {
-                                    notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    (context as? Activity)?.let { checker.requestNotifications(it) }
-                                }
+                                )
                             }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                if (nOk) {
-                                    ChargePrimaryButton(
-                                        text = t("android.common.next"),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = { step = 3 },
-                                    )
-                                } else {
-                                    ChargeSecondaryButton(
-                                        text = t("android.onboarding.skip"),
-                                        equalHeight = true,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { step = 3 },
-                                    )
-                                    ChargePrimaryButton(
-                                        text = t("android.onboarding.authorize"),
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { requestNotify() },
-                                    )
-                                }
-                            }
-                        }
 
-                        3 -> {
-                            Text(
-                                text = t("android.onboarding.install_title"),
-                                style = ChargeTheme.typography.headline,
-                                color = ChargeTheme.colors.ink,
-                            )
-                            ChargeBanner(
-                                text = t("android.onboarding.install_body"),
-                            )
-                            val i = snap?.installPackages
-                            val iOk = i == PermStatus.Ok
-                            StatusBlock(
-                                title = t("android.onboarding.install_unknown"),
-                                ok = iOk,
-                                checking = false,
-                                caution = true,
-                                badge = if (iOk) {
-                                    t("android.onboarding.allowed") to ChargeChipTone.Ok
-                                } else {
-                                    t("android.onboarding.badge.optional") to ChargeChipTone.Neutral
-                                },
-                                detail = t(
-                                    if (iOk) {
-                                        "android.onboarding.allowed"
+                            2 -> {
+                                Text(
+                                    text = t("android.onboarding.notification_title"),
+                                    style = ChargeTheme.typography.headline,
+                                    color = ChargeTheme.colors.ink,
+                                )
+                                ChargeBanner(
+                                    text = t("android.onboarding.notification_body"),
+                                )
+                                val n = snap?.notifications
+                                val nOk = n == PermStatus.Ok
+                                StatusBlock(
+                                    title = t("android.onboarding.send_notifications"),
+                                    ok = nOk,
+                                    checking = false,
+                                    caution = true,
+                                    badge = if (nOk) {
+                                        t("android.onboarding.granted") to ChargeChipTone.Ok
                                     } else {
-                                        "android.onboarding.install_detail"
+                                        t("android.onboarding.badge.optional") to ChargeChipTone.Neutral
                                     },
-                                ),
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                if (iOk) {
-                                    ChargePrimaryButton(
-                                        text = t("android.common.next"),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = { step = 4 },
-                                    )
-                                } else {
-                                    ChargeSecondaryButton(
-                                        text = t("android.onboarding.skip"),
-                                        equalHeight = true,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { step = 4 },
-                                    )
-                                    ChargePrimaryButton(
-                                        text = t("android.onboarding.open_settings"),
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { checker.openInstallPermissionSettings() },
-                                    )
-                                }
+                                    detail = t(
+                                        if (nOk) {
+                                            "android.onboarding.granted"
+                                        } else {
+                                            "android.onboarding.notification_detail"
+                                        },
+                                    ),
+                                )
                             }
-                        }
 
-                        else -> {
-                            Text(
-                                text = t("android.onboarding.xp_title"),
-                                style = ChargeTheme.typography.headline,
-                                color = ChargeTheme.colors.ink,
-                            )
-                            ChargeBanner(
-                                text = t("android.onboarding.xp_body"),
-                            )
-                            val status = xp
-                            val xpOk = status?.activated == true
-                            StatusBlock(
-                                title = when (status?.level) {
-                                    XpRuntime.Level.Active -> t("android.onboarding.xp_active")
-                                    XpRuntime.Level.Enabled -> t("android.onboarding.xp_enabled")
-                                    XpRuntime.Level.Framework -> t("android.onboarding.xp_framework")
-                                    XpRuntime.Level.ManagerOnly -> t("android.onboarding.xp_manager")
-                                    else -> t("android.onboarding.xp_missing")
-                                },
-                                ok = xpOk,
-                                checking = checking,
-                                caution = true,
-                                badge = if (xpOk) {
-                                    t("android.onboarding.granted") to ChargeChipTone.Ok
-                                } else {
-                                    t("android.onboarding.badge.optional") to ChargeChipTone.Neutral
-                                },
-                                detail = status?.detail
-                                    ?: t("android.onboarding.xp_detail"),
-                            )
-                            ChargeBanner(
-                                text = if (snap?.modulePresent == true) {
-                                    t("android.onboarding.module_active")
-                                } else {
-                                    t("android.onboarding.module_missing")
-                                },
-                                tone = if (snap?.modulePresent == true) BannerTone.Ok else BannerTone.Caution,
-                            )
-                            ChargePrimaryButton(
-                                text = t("android.onboarding.enter"),
-                                onClick = {
-                                    scope.launch {
-                                        container.settingsRepository.setOnboardingDone(true)
-                                        onFinished()
-                                    }
-                                },
-                            )
-                            ChargeSecondaryButton(
-                                text = t("android.onboarding.back_permissions"),
-                                equalHeight = true,
-                                onClick = { step = 1 },
-                            )
+                            3 -> {
+                                Text(
+                                    text = t("android.onboarding.install_title"),
+                                    style = ChargeTheme.typography.headline,
+                                    color = ChargeTheme.colors.ink,
+                                )
+                                ChargeBanner(
+                                    text = t("android.onboarding.install_body"),
+                                )
+                                val i = snap?.installPackages
+                                val iOk = i == PermStatus.Ok
+                                StatusBlock(
+                                    title = t("android.onboarding.install_unknown"),
+                                    ok = iOk,
+                                    checking = false,
+                                    caution = true,
+                                    badge = if (iOk) {
+                                        t("android.onboarding.allowed") to ChargeChipTone.Ok
+                                    } else {
+                                        t("android.onboarding.badge.optional") to ChargeChipTone.Neutral
+                                    },
+                                    detail = t(
+                                        if (iOk) {
+                                            "android.onboarding.allowed"
+                                        } else {
+                                            "android.onboarding.install_detail"
+                                        },
+                                    ),
+                                )
+                            }
+
+                            else -> {
+                                Text(
+                                    text = t("android.onboarding.xp_title"),
+                                    style = ChargeTheme.typography.headline,
+                                    color = ChargeTheme.colors.ink,
+                                )
+                                ChargeBanner(
+                                    text = t("android.onboarding.xp_body"),
+                                )
+                                val status = xp
+                                val xpOk = status?.activated == true
+                                StatusBlock(
+                                    title = when (status?.level) {
+                                        XpRuntime.Level.Active -> t("android.onboarding.xp_active")
+                                        XpRuntime.Level.Enabled -> t("android.onboarding.xp_enabled")
+                                        XpRuntime.Level.Framework -> t("android.onboarding.xp_framework")
+                                        XpRuntime.Level.ManagerOnly -> t("android.onboarding.xp_manager")
+                                        else -> t("android.onboarding.xp_missing")
+                                    },
+                                    ok = xpOk,
+                                    checking = checking,
+                                    caution = true,
+                                    badge = if (xpOk) {
+                                        t("android.onboarding.granted") to ChargeChipTone.Ok
+                                    } else {
+                                        t("android.onboarding.badge.optional") to ChargeChipTone.Neutral
+                                    },
+                                    detail = status?.detail
+                                        ?: t("android.onboarding.xp_detail"),
+                                )
+                                ChargeBanner(
+                                    text = if (snap?.modulePresent == true) {
+                                        t("android.onboarding.module_active")
+                                    } else {
+                                        t("android.onboarding.module_missing")
+                                    },
+                                    tone = if (snap?.modulePresent == true) BannerTone.Ok else BannerTone.Caution,
+                                )
+                            }
                         }
                     }
                 }
             }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
+                    .padding(bottom = ChargeTheme.dimens.sectionGap),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OnboardingActions(
+                    step = step,
+                    snap = snap,
+                    checking = checking,
+                    onStart = { step = 1 },
+                    onSkipRoot = { step = 2 },
+                    onNextRoot = { step = 2 },
+                    onRetryRoot = { scope.launch { refresh(retryRoot = true) } },
+                    onSkipNotify = { step = 3 },
+                    onNextNotify = { step = 3 },
+                    onAuthorizeNotify = {
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            (context as? Activity)?.let { checker.requestNotifications(it) }
+                        }
+                    },
+                    onSkipInstall = { step = 4 },
+                    onNextInstall = { step = 4 },
+                    onOpenInstallSettings = { checker.openInstallPermissionSettings() },
+                    onEnter = {
+                        scope.launch {
+                            container.settingsRepository.setOnboardingDone(true)
+                            onFinished()
+                        }
+                    },
+                    onBackPermissions = { step = 1 },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingActions(
+    step: Int,
+    snap: PermissionSnapshot?,
+    checking: Boolean,
+    onStart: () -> Unit,
+    onSkipRoot: () -> Unit,
+    onNextRoot: () -> Unit,
+    onRetryRoot: () -> Unit,
+    onSkipNotify: () -> Unit,
+    onNextNotify: () -> Unit,
+    onAuthorizeNotify: () -> Unit,
+    onSkipInstall: () -> Unit,
+    onNextInstall: () -> Unit,
+    onOpenInstallSettings: () -> Unit,
+    onEnter: () -> Unit,
+    onBackPermissions: () -> Unit,
+) {
+    when (step) {
+        0 -> ChargePrimaryButton(t("android.onboarding.start"), onClick = onStart)
+
+        1 -> {
+            val rootOk = snap?.root == PermStatus.Ok
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (rootOk) {
+                    ChargeSecondaryButton(
+                        text = t("android.onboarding.redetect"),
+                        equalHeight = true,
+                        enabled = !checking,
+                        modifier = Modifier.weight(1f),
+                        onClick = onRetryRoot,
+                    )
+                    ChargePrimaryButton(
+                        text = t("android.common.next"),
+                        modifier = Modifier.weight(1f),
+                        onClick = onNextRoot,
+                    )
+                } else {
+                    ChargeSecondaryButton(
+                        text = t("android.onboarding.skip"),
+                        equalHeight = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = onSkipRoot,
+                    )
+                    ChargePrimaryButton(
+                        text = t(
+                            if (checking) {
+                                "android.onboarding.checking"
+                            } else {
+                                "android.onboarding.request_root"
+                            },
+                        ),
+                        enabled = !checking,
+                        modifier = Modifier.weight(1f),
+                        onClick = onRetryRoot,
+                    )
+                }
+            }
+        }
+
+        2 -> {
+            val nOk = snap?.notifications == PermStatus.Ok
+            if (nOk) {
+                ChargePrimaryButton(
+                    text = t("android.common.next"),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onNextNotify,
+                )
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ChargeSecondaryButton(
+                        text = t("android.onboarding.skip"),
+                        equalHeight = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = onSkipNotify,
+                    )
+                    ChargePrimaryButton(
+                        text = t("android.onboarding.authorize"),
+                        modifier = Modifier.weight(1f),
+                        onClick = onAuthorizeNotify,
+                    )
+                }
+            }
+        }
+
+        3 -> {
+            val iOk = snap?.installPackages == PermStatus.Ok
+            if (iOk) {
+                ChargePrimaryButton(
+                    text = t("android.common.next"),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onNextInstall,
+                )
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ChargeSecondaryButton(
+                        text = t("android.onboarding.skip"),
+                        equalHeight = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = onSkipInstall,
+                    )
+                    ChargePrimaryButton(
+                        text = t("android.onboarding.open_settings"),
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenInstallSettings,
+                    )
+                }
+            }
+        }
+
+        else -> {
+            ChargePrimaryButton(
+                text = t("android.onboarding.enter"),
+                onClick = onEnter,
+            )
+            ChargeSecondaryButton(
+                text = t("android.onboarding.back_permissions"),
+                equalHeight = true,
+                onClick = onBackPermissions,
+            )
         }
     }
 }
@@ -547,7 +617,7 @@ private fun StatusBlock(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                containerColor = ChargeTheme.colors.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {

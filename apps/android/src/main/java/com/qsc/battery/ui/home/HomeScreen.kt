@@ -9,19 +9,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.ElectricMeter
-import androidx.compose.material.icons.outlined.FolderCopy
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,16 +43,13 @@ import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeHomeSkeleton
 import com.qsc.battery.ui.design.charge.ChargeIconButton
-import com.qsc.battery.ui.design.charge.ChargeListRow
-import com.qsc.battery.ui.design.charge.ChargeMetricCards
-import com.qsc.battery.ui.design.charge.ChargeMetricItem
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargeSection
-import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeThresholdBand
 import com.qsc.battery.ui.design.charge.MetricTone
+import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.design.charge.isActivelyCharging
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
@@ -68,6 +59,7 @@ import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumePollEffect
 import com.qsc.battery.xposed.XpRuntime
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
 
 private enum class HomePhase { Loading, RootMissing, ModuleMissing, Ready }
 
@@ -116,19 +108,99 @@ fun HomeScreen(
     val pullState = rememberPullToRefreshState()
     val phaseEnterOffset = with(LocalDensity.current) { 16.dp.roundToPx() }
     val bottomBarPad = LocalBottomBarPadding.current
+    val onPullRefresh = {
+        haptics.threshold()
+        vm.pullRefresh { haptics.confirm() }
+    }
+    val homeScroll: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .chargeVerticalScroll(rememberScrollState())
+                .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
+                .padding(top = 6.dp, bottom = bottomBarPad),
+        ) {
+            AnimatedContent(
+                targetState = phase,
+                transitionSpec = {
+                    val enter = fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM, delayMillis = 60)) +
+                        slideInVertically(
+                            animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
+                            initialOffsetY = { phaseEnterOffset },
+                        )
+                    enter togetherWith fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
+                },
+                label = "homePhase",
+            ) { current ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+                ) {
+                    when (current) {
+                        HomePhase.Loading -> ChargeHomeSkeleton()
+
+                        HomePhase.RootMissing -> {
+                            val diagKind = container.root.lastDiagnostic()?.kind
+                            val manager = ui.managerApp
+                            val detail = when (diagKind) {
+                                RootFailureKind.SuHidden -> t("android.onboarding.root_su_hidden")
+                                RootFailureKind.Timeout -> t("android.onboarding.root_timeout")
+                                RootFailureKind.Rejected -> t("android.onboarding.root_rejected")
+                                null -> t("android.home.root_required")
+                            }
+                            HomeActionStatusCard(
+                                title = t("android.home.card.root_missing_title"),
+                                detail = detail,
+                                envBadge = manager?.name,
+                                warn = true,
+                                primaryText = t(
+                                    if (ui.refreshing) "android.onboarding.checking" else "android.onboarding.request_root",
+                                ),
+                                primaryEnabled = !ui.refreshing,
+                                onPrimary = { vm.retryRoot() },
+                                secondaryText = manager?.let {
+                                    t("android.home.card.open_manager", mapOf("name" to it.name))
+                                },
+                                onSecondary = if (manager != null) {
+                                    { container.root.openManagerApp(context, manager) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+
+                        HomePhase.ModuleMissing -> {
+                            HomeActionStatusCard(
+                                title = t("android.home.install_module"),
+                                detail = t("android.home.module_missing"),
+                                envBadge = ui.rootEnv.ifBlank { null },
+                                warn = false,
+                                primaryText = t("android.home.card.go_updates"),
+                                onPrimary = onOpenUpdates,
+                                secondaryText = t("android.more.debug_page.title"),
+                                onSecondary = onOpenDebug,
+                            )
+                        }
+
+                        HomePhase.Ready -> HomeReadyContent(
+                            ui = ui,
+                            theme = theme,
+                            runState = runState,
+                            onOpenStrategy = onOpenStrategy,
+                            onOpenXp = onOpenXp,
+                            onOpenDebug = onOpenDebug,
+                            onOpenEvents = onOpenEvents,
+                            onOpenProfiles = { showProfileSheet = true },
+                            onToggleModule = { enabled -> vm.setModuleEnabled(enabled) },
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     ChargeTabScaffold(
-        title = t("app.name"),
-        titleTrailing = {
-            if (runState != null) {
-                val (label, tone) = when (runState) {
-                    HomeRunState.Running -> t("android.home.state.running") to ChargeChipTone.Ok
-                    HomeRunState.Paused -> t("android.home.state.paused") to ChargeChipTone.Neutral
-                    HomeRunState.Error -> t("android.home.state.error") to ChargeChipTone.Warn
-                }
-                ChargeStatusChip(text = label, tone = tone, showDot = true)
-            }
-        },
+        title = t("android.nav.home"),
         actions = {
             ChargeIconButton(
                 icon = Icons.Outlined.BugReport,
@@ -137,106 +209,32 @@ fun HomeScreen(
             )
         },
     ) { innerPadding ->
-        PullToRefreshBox(
-            isRefreshing = ui.pullRefreshing,
-            onRefresh = {
-                haptics.threshold()
-                vm.pullRefresh { haptics.confirm() }
-            },
-            state = pullState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            indicator = {
-                PullToRefreshDefaults.Indicator(
-                    state = pullState,
-                    isRefreshing = ui.pullRefreshing,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            },
-        ) {
-            Column(
+        if (LocalUiStyle.current == UiStyle.Miuix) {
+            MiuixPullToRefresh(
+                isRefreshing = ui.pullRefreshing,
+                onRefresh = onPullRefresh,
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-                    .padding(top = 6.dp, bottom = bottomBarPad),
+                    .padding(innerPadding),
+                content = homeScroll,
+            )
+        } else {
+            PullToRefreshBox(
+                isRefreshing = ui.pullRefreshing,
+                onRefresh = onPullRefresh,
+                state = pullState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = pullState,
+                        isRefreshing = ui.pullRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                },
             ) {
-                AnimatedContent(
-                    targetState = phase,
-                    transitionSpec = {
-                        val enter = fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM, delayMillis = 60)) +
-                            slideInVertically(
-                                animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
-                                initialOffsetY = { phaseEnterOffset },
-                            )
-                        enter togetherWith fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
-                    },
-                    label = "homePhase",
-                ) { current ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        when (current) {
-                            HomePhase.Loading -> ChargeHomeSkeleton()
-
-                            HomePhase.RootMissing -> {
-                                val diagKind = container.root.lastDiagnostic()?.kind
-                                val manager = ui.managerApp
-                                val detail = when (diagKind) {
-                                    RootFailureKind.SuHidden -> t("android.onboarding.root_su_hidden")
-                                    RootFailureKind.Timeout -> t("android.onboarding.root_timeout")
-                                    RootFailureKind.Rejected -> t("android.onboarding.root_rejected")
-                                    null -> t("android.home.root_required")
-                                }
-                                HomeActionStatusCard(
-                                    title = t("android.home.card.root_missing_title"),
-                                    detail = detail,
-                                    envBadge = manager?.name,
-                                    warn = true,
-                                    primaryText = t(
-                                        if (ui.refreshing) "android.onboarding.checking" else "android.onboarding.request_root",
-                                    ),
-                                    primaryEnabled = !ui.refreshing,
-                                    onPrimary = { vm.retryRoot() },
-                                    secondaryText = manager?.let {
-                                        t("android.home.card.open_manager", mapOf("name" to it.name))
-                                    },
-                                    onSecondary = if (manager != null) {
-                                        { container.root.openManagerApp(context, manager) }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
-
-                            HomePhase.ModuleMissing -> {
-                                HomeActionStatusCard(
-                                    title = t("android.home.install_module"),
-                                    detail = t("android.home.module_missing"),
-                                    envBadge = ui.rootEnv.ifBlank { null },
-                                    warn = false,
-                                    primaryText = t("android.home.card.go_updates"),
-                                    onPrimary = onOpenUpdates,
-                                    secondaryText = t("android.more.debug_page.title"),
-                                    onSecondary = onOpenDebug,
-                                )
-                            }
-
-                            HomePhase.Ready -> HomeReadyContent(
-                                ui = ui,
-                                theme = theme,
-                                onOpenStrategy = onOpenStrategy,
-                                onOpenXp = onOpenXp,
-                                onOpenDebug = onOpenDebug,
-                                onOpenEvents = onOpenEvents,
-                                onOpenProfiles = { showProfileSheet = true },
-                                onToggleModule = { enabled -> vm.setModuleEnabled(enabled) },
-                            )
-                        }
-                    }
-                }
+                homeScroll()
             }
         }
     }
@@ -257,6 +255,7 @@ fun HomeScreen(
 private fun HomeReadyContent(
     ui: HomeUiState,
     theme: ThemeSettings,
+    runState: HomeRunState?,
     onOpenStrategy: () -> Unit,
     onOpenXp: () -> Unit,
     onOpenDebug: () -> Unit,
@@ -336,6 +335,19 @@ private fun HomeReadyContent(
             modifier = Modifier.padding(horizontal = heroPad, vertical = heroPad),
             verticalArrangement = Arrangement.spacedBy(if (LocalUiStyle.current == UiStyle.Material) 16.dp else 12.dp),
         ) {
+            if (runState != null) {
+                val (label, tone) = when (runState) {
+                    HomeRunState.Running -> t("android.home.state.running") to ChargeChipTone.Ok
+                    HomeRunState.Paused -> t("android.home.state.paused") to ChargeChipTone.Neutral
+                    HomeRunState.Error -> t("android.home.state.error") to ChargeChipTone.Warn
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    HomeRunChip(label = label, tone = tone)
+                }
+            }
             ChargeHero(
                 levelText = levelText,
                 percent = levelInt?.div(100f),
@@ -360,7 +372,7 @@ private fun HomeReadyContent(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                containerColor = ChargeTheme.colors.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
@@ -376,13 +388,14 @@ private fun HomeReadyContent(
         }
     }
 
-    // 阈值已在上方区间条展示，这里只说明开关状态
     val masterSummary = t(if (status.moduleOff) "android.home.master.off_summary" else "android.home.master.on_summary")
-    HomeMasterSwitch(
-        enabled = !status.moduleOff,
-        summary = masterSummary,
-        onToggle = onToggleModule,
-    )
+    ChargeSection {
+        HomeMasterSwitch(
+            enabled = !status.moduleOff,
+            summary = masterSummary,
+            onToggle = onToggleModule,
+        )
+    }
 
     val tempC = parseTempC(snapshot.temp)
     val tempStopOn = conf["temperature_switch"] == "1"
@@ -398,80 +411,40 @@ private fun HomeReadyContent(
         charging -> t("android.home.metric.charging")
         else -> t("android.home.metric.discharging")
     }
-    ChargeMetricCards(
-        metrics = listOf(
-            ChargeMetricItem(
-                label = t("android.home.temperature"),
-                value = formatTempC(tempC),
-                sublabel = if (tempStopOn) {
-                    t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
-                } else {
-                    t("android.home.metric.temp_no_limit")
-                },
-                tone = tempTone,
-                icon = Icons.Outlined.Thermostat,
-            ),
-            ChargeMetricItem(
-                label = t("android.home.current"),
-                value = formatCurrentMa(currentMa),
-                sublabel = directionLabel,
-                tone = if (charging) MetricTone.Positive else MetricTone.Normal,
-                icon = Icons.Outlined.ElectricMeter,
-            ),
-            ChargeMetricItem(
-                label = t("android.home.metric.power"),
-                value = formatWatts(status.current, status.voltage),
-                sublabel = when {
-                    directionLabel == null -> null
-                    charging -> t("android.home.metric.power_in")
-                    else -> t("android.home.metric.power_out")
-                },
-                icon = Icons.Outlined.Bolt,
-            ),
-            ChargeMetricItem(
-                label = t("android.home.voltage"),
-                value = formatVoltage(status.voltage),
-                icon = Icons.Outlined.Speed,
-            ),
-        ),
-        columns = 2,
+    HomeLiveSummary(
+        tempValue = formatTempC(tempC),
+        tempSublabel = if (tempStopOn) {
+            t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
+        } else {
+            t("android.home.metric.temp_no_limit")
+        },
+        tempTone = tempTone,
+        currentValue = formatCurrentMa(currentMa),
+        currentSublabel = directionLabel,
+        powerValue = formatWatts(status.current, status.voltage),
+        powerSublabel = when {
+            directionLabel == null -> null
+            charging -> t("android.home.metric.power_in")
+            else -> t("android.home.metric.power_out")
+        },
+        voltageValue = formatVoltage(status.voltage),
+        stopValue = when {
+            !stopEnabled -> t("android.home.gauge.disabled")
+            resumeInt != null -> "$stopInt% / $resumeInt%"
+            else -> "$stopInt%"
+        },
+        tempStopValue = if (tempStopOn) {
+            val stopLabel = conf["temperature_switch_stop"] ?: "--"
+            val startLabel = conf["temperature_switch_start"] ?: "--"
+            "$stopLabel°C / $startLabel°C"
+        } else {
+            t("android.home.not_enabled")
+        },
+        profileVisible = theme.homeProfileSwitcher,
+        profileValue = theme.activeConfigProfile.ifBlank { t("android.home.profile.none") },
+        onOpenStrategy = onOpenStrategy,
+        onOpenProfiles = onOpenProfiles,
     )
 
-    ChargeSection(title = t("android.home.quick.title")) {
-        ChargeListRow(
-            title = t("android.home.quick.threshold"),
-            leadingIcon = Icons.Outlined.BatteryChargingFull,
-            value = when {
-                !stopEnabled -> t("android.home.gauge.disabled")
-                resumeInt != null -> "$stopInt% / $resumeInt%"
-                else -> "$stopInt%"
-            },
-            showChevron = true,
-            onClick = onOpenStrategy,
-        )
-        ChargeListRow(
-            title = t("android.home.temperature_stop"),
-            leadingIcon = Icons.Outlined.Thermostat,
-            value = if (tempStopOn) {
-                val stopLabel = conf["temperature_switch_stop"] ?: "--"
-                val startLabel = conf["temperature_switch_start"] ?: "--"
-                "$stopLabel°C / $startLabel°C"
-            } else {
-                t("android.home.not_enabled")
-            },
-            showChevron = true,
-            onClick = onOpenStrategy,
-        )
-        if (theme.homeProfileSwitcher) {
-            ChargeListRow(
-                title = t("android.home.profile.title"),
-                leadingIcon = Icons.Outlined.FolderCopy,
-                value = theme.activeConfigProfile.ifBlank { t("android.home.profile.none") },
-                showChevron = true,
-                onClick = onOpenProfiles,
-            )
-        }
-    }
-
-    HomeRecentEvents(events = ui.recentEvents, onViewAll = onOpenEvents)
+    HomeRecentEvents(events = ui.recentEvents.take(3), onViewAll = onOpenEvents)
 }

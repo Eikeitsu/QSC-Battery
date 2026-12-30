@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +46,7 @@ import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeConfigSkeleton
 import com.qsc.battery.ui.design.charge.ChargeDialog
 import com.qsc.battery.ui.design.charge.ChargeEditSheet
+import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargePageScaffold
@@ -55,6 +56,7 @@ import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
 
 private enum class ConfigPhase { Loading, RootMissing, ModuleMissing, Basic, Advanced }
@@ -73,6 +75,7 @@ fun ConfigScreen(
     var edit by remember { mutableStateOf<ConfigEditField?>(null) }
     var editNight by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var resetAllDialog by remember { mutableStateOf(false) }
 
     val conf = ui.conf
@@ -122,6 +125,17 @@ fun ConfigScreen(
     val tabBottomPad = LocalBottomBarPadding.current
 
     val topActions: @Composable RowScope.() -> Unit = {
+        if (canEdit) {
+            ChargeIconButton(
+                icon = Icons.Outlined.Search,
+                contentDescription = t("android.common.search"),
+                tinted = searchOpen || query.isNotBlank(),
+                onClick = {
+                    searchOpen = !searchOpen
+                    if (!searchOpen) query = ""
+                },
+            )
+        }
         if (canEdit && modifiedAny) {
             ChargeTextAction(
                 text = t("android.config.reset_all"),
@@ -134,7 +148,7 @@ fun ConfigScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .chargeVerticalScroll(rememberScrollState())
                 .padding(innerPadding)
                 .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
                 .padding(
@@ -167,11 +181,16 @@ fun ConfigScreen(
                         ConfigPhase.ModuleMissing -> ChargeBanner(t("android.config.module_missing"), BannerTone.Warn)
 
                         ConfigPhase.Basic -> {
-                            ChargeSearchBar(
-                                query = query,
-                                onQueryChange = { query = it },
-                                placeholder = t("android.config.search_placeholder"),
-                            )
+                            if (searchOpen || query.isNotBlank()) {
+                                ChargeSearchBar(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    placeholder = t("android.config.search_placeholder"),
+                                )
+                            }
+                            if (query.isBlank()) {
+                                ConfigWindowSection(conf)
+                            }
 
                             ConfigPowerSection(
                                 conf = conf,
@@ -223,11 +242,13 @@ fun ConfigScreen(
                         }
 
                         ConfigPhase.Advanced -> {
-                            ChargeSearchBar(
-                                query = query,
-                                onQueryChange = { query = it },
-                                placeholder = t("android.config.search_placeholder"),
-                            )
+                            if (searchOpen || query.isNotBlank()) {
+                                ChargeSearchBar(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    placeholder = t("android.config.search_placeholder"),
+                                )
+                            }
                             ConfigAdvancedSections(
                                 vm = vm,
                                 ui = ui,

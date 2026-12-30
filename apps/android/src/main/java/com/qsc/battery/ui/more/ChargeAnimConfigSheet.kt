@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +34,9 @@ import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeBottomSheet
 import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
+import com.qsc.battery.ui.design.charge.chargeLabelTextStyle
+import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.theme.BatteryFillStyle
 import com.qsc.battery.ui.theme.BatteryOrientation
 import com.qsc.battery.ui.theme.ChargeAnimConfig
@@ -159,13 +161,13 @@ fun ChargeAnimConfigSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxSheetH)
-                .verticalScroll(rememberScrollState())
+                .chargeVerticalScroll(rememberScrollState())
                 .alpha(contentAlpha.value),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
                 text = chargeAnimSummary(cfg),
-                style = ChargeTheme.typography.caption,
+                style = chargeCaptionTextStyle(),
                 color = ChargeTheme.colors.muted,
             )
 
@@ -202,7 +204,7 @@ fun ChargeAnimConfigSheet(
 
             Text(
                 text = t("android.appearance.anim.shape"),
-                style = ChargeTheme.typography.label,
+                style = chargeLabelTextStyle(),
                 color = ChargeTheme.colors.accent,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -233,7 +235,7 @@ fun ChargeAnimConfigSheet(
             if (cfg.shape == ChargeAnimShape.Battery) {
                 Text(
                     text = t("android.appearance.anim.orientation"),
-                    style = ChargeTheme.typography.label,
+                    style = chargeLabelTextStyle(),
                     color = ChargeTheme.colors.accent,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -264,7 +266,7 @@ fun ChargeAnimConfigSheet(
 
                 Text(
                     text = t("android.appearance.anim.fill_style"),
-                    style = ChargeTheme.typography.label,
+                    style = chargeLabelTextStyle(),
                     color = ChargeTheme.colors.accent,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -305,7 +307,7 @@ fun ChargeAnimConfigSheet(
             } else {
                 Text(
                     text = t("android.appearance.anim.ring_effect"),
-                    style = ChargeTheme.typography.label,
+                    style = chargeLabelTextStyle(),
                     color = ChargeTheme.colors.accent,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -387,13 +389,13 @@ private fun ShapeCard(
     ) {
         Text(
             text = title,
-            style = ChargeTheme.typography.label,
+            style = chargeLabelTextStyle(),
             color = ChargeTheme.colors.ink,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
         Text(
             text = summary,
-            style = ChargeTheme.typography.caption,
+            style = chargeCaptionTextStyle(),
             color = ChargeTheme.colors.muted,
         )
     }
@@ -427,7 +429,7 @@ private fun SegmentChip(
     ) {
         Text(
             text = label,
-            style = ChargeTheme.typography.label,
+            style = chargeLabelTextStyle(),
             color = ChargeTheme.colors.ink,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
@@ -469,20 +471,20 @@ private fun FillRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = ChargeTheme.typography.label,
+                style = chargeLabelTextStyle(),
                 color = if (enabled) ChargeTheme.colors.ink else ChargeTheme.colors.muted,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             )
             Text(
                 text = summary,
-                style = ChargeTheme.typography.caption,
+                style = chargeCaptionTextStyle(),
                 color = ChargeTheme.colors.muted,
             )
         }
         if (selected) {
             Text(
                 text = t("android.appearance.anim.in_use"),
-                style = ChargeTheme.typography.caption,
+                style = chargeCaptionTextStyle(),
                 color = ChargeTheme.colors.accent,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -519,13 +521,13 @@ private fun EffectCard(
     ) {
         Text(
             text = title,
-            style = ChargeTheme.typography.label,
+            style = chargeLabelTextStyle(),
             color = ChargeTheme.colors.ink,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
         Text(
             text = summary,
-            style = ChargeTheme.typography.caption,
+            style = chargeCaptionTextStyle(),
             color = ChargeTheme.colors.muted,
         )
     }

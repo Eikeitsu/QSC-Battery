@@ -75,6 +75,13 @@ fun AppearanceScreen(
     ) {
         AppearanceLivePreviewCard(settings = settings)
 
+        AppearanceUiStyleSection(
+            selected = settings.uiStyle,
+            onSelect = { style ->
+                scope.launch { container.settingsRepository.setUiStyle(style) }
+            },
+        )
+
         if (isMiuix) {
             AppearanceMiuixColorSection(
                 settings = settings,
@@ -124,13 +131,6 @@ fun AppearanceScreen(
                 },
             )
         }
-
-        AppearanceUiStyleSection(
-            selected = settings.uiStyle,
-            onSelect = { style ->
-                scope.launch { container.settingsRepository.setUiStyle(style) }
-            },
-        )
 
         AppearanceDisplaySection(
             uiScale = settings.uiScale,
@@ -216,7 +216,7 @@ private fun AppearanceMaterialColorSection(
     onPureBlackChange: (Boolean) -> Unit,
 ) {
     val wallpaperOn = settings.dynamicColor && wallpaperColorSupported
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChargeSectionHeader(
             title = t("android.appearance.palette_title"),
             note = when {
@@ -238,7 +238,7 @@ private fun AppearanceMaterialColorSection(
         ColorMode.LIGHT to t("android.appearance.mode.light"),
         ColorMode.DARK to t("android.appearance.mode.dark"),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChargeSectionHeader(title = t("android.appearance.color_mode"))
         ChargeSegmented(
             options = modes.map { it.second },
@@ -318,7 +318,7 @@ private fun AppearanceMiuixColorSection(
     }
 
     if (!wallpaperOn) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ChargeSectionHeader(title = t("android.appearance.palette_title"))
             PaletteSwatchRow(
                 settings = settings,

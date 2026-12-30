@@ -2,8 +2,7 @@
 
 package com.qsc.battery.ui.home
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,23 +12,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.LocalI18nMessages
@@ -37,27 +36,25 @@ import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeListLeading
-import com.qsc.battery.ui.design.charge.ChargeMotion
+import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.cardContainerColor
+import com.qsc.battery.ui.design.charge.ChargeToggleRow
+import com.qsc.battery.ui.design.charge.MetricTone
 import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
 import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.ui.design.charge.chargeSegmentedColors
-import com.qsc.battery.ui.design.charge.chargeSwitchColors
-import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
-import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 @Composable
 internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
@@ -138,104 +135,169 @@ internal fun HomeMasterSwitch(
     summary: String,
     onToggle: (Boolean) -> Unit,
 ) {
-    val colors = ChargeTheme.colors
-    val haptics = rememberChargeHaptics()
+    ChargeToggleRow(
+        title = t("android.home.master.auto_stop"),
+        checked = enabled,
+        summary = summary,
+        leadingIcon = Icons.Outlined.PowerSettingsNew,
+        onCheckedChange = onToggle,
+    )
+}
+
+@Composable
+internal fun HomeRunChip(label: String, tone: ChargeChipTone) {
+    ChargeStatusChip(text = label, tone = tone, showDot = true)
+}
+
+@Composable
+internal fun HomeLiveSummary(
+    tempValue: String,
+    tempSublabel: String,
+    tempTone: MetricTone,
+    currentValue: String,
+    currentSublabel: String?,
+    powerValue: String,
+    powerSublabel: String?,
+    voltageValue: String,
+    stopValue: String,
+    tempStopValue: String,
+    profileVisible: Boolean,
+    profileValue: String,
+    onOpenStrategy: () -> Unit,
+    onOpenProfiles: () -> Unit,
+) {
     val material = LocalUiStyle.current == UiStyle.Material
-    val container by animateColorAsState(
-        targetValue = when {
-            material -> MaterialTheme.colorScheme.surfaceBright
-            enabled -> colors.accentContainer
-            else -> cardContainerColor()
-        },
-        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
-        label = "masterBg",
-    )
-    val content by animateColorAsState(
-        targetValue = when {
-            material -> MaterialTheme.colorScheme.onSurface
-            enabled -> colors.onAccentContainer
-            else -> colors.ink
-        },
-        animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
-        label = "masterFg",
-    )
-    val toggle: (Boolean) -> Unit = { on ->
-        haptics.toggle(on)
-        onToggle(on)
-    }
-    val masterBody: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = if (material) 16.dp else 18.dp,
-                vertical = 16.dp,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (material) 16.dp else 14.dp),
+    val summaryBody: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ChargeListLeading(
-                icon = Icons.Outlined.PowerSettingsNew,
-                tint = when {
-                    material && enabled -> MaterialTheme.colorScheme.primary
-                    material -> MaterialTheme.colorScheme.onSurfaceVariant
-                    enabled -> colors.onAccentContainer
-                    else -> colors.muted
-                },
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = t("android.home.master.auto_stop"),
-                    style = if (material) MaterialTheme.typography.bodyLarge else ChargeTheme.typography.headline,
-                    color = content,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenStrategy)
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                HomeSummaryMetric(
+                    label = t("android.home.temperature"),
+                    value = tempValue,
+                    sublabel = tempSublabel,
+                    tone = tempTone,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = summary,
-                    style = if (material) MaterialTheme.typography.bodyMedium else ChargeTheme.typography.caption,
-                    color = content.copy(alpha = 0.78f),
+                HomeSummaryMetric(
+                    label = t("android.home.current"),
+                    value = currentValue,
+                    sublabel = currentSublabel,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-            if (LocalUiStyle.current == UiStyle.Miuix) {
-                MiuixSwitch(
-                    checked = enabled,
-                    onCheckedChange = toggle,
+                HomeSummaryMetric(
+                    label = t("android.home.metric.power"),
+                    value = powerValue,
+                    sublabel = powerSublabel,
+                    modifier = Modifier.weight(1f),
                 )
-            } else {
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = toggle,
-                    colors = chargeSwitchColors(),
-                    thumbContent = if (enabled) {
-                        {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        }
-                    } else {
-                        null
-                    },
+                HomeSummaryMetric(
+                    label = t("android.home.voltage"),
+                    value = voltageValue,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
     }
-    if (LocalUiStyle.current == UiStyle.Material) {
+    if (material) {
         Card(
-            onClick = { toggle(!enabled) },
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+            colors = CardDefaults.cardColors(
+                containerColor = ChargeTheme.colors.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
         ) {
-            masterBody()
+            summaryBody()
         }
-        return
+    } else {
+        MiuixCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            summaryBody()
+        }
     }
-    MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = ChargeTheme.dimens.radiusLg,
-        insideMargin = PaddingValues(0.dp),
-        colors = MiuixCardDefaults.defaultColors(color = container, contentColor = content),
-        onClick = { toggle(!enabled) },
-    ) {
-        masterBody()
+
+    ChargeSection {
+        ChargeListRow(
+            title = t("android.home.quick.threshold"),
+            leadingIcon = Icons.Outlined.BatteryChargingFull,
+            value = stopValue,
+            showChevron = true,
+            onClick = onOpenStrategy,
+        )
+        ChargeListRow(
+            title = t("android.home.temperature_stop"),
+            leadingIcon = Icons.Outlined.Thermostat,
+            value = tempStopValue,
+            showChevron = true,
+            onClick = onOpenStrategy,
+        )
+        if (profileVisible) {
+            ChargeListRow(
+                title = t("android.home.profile.title"),
+                leadingIcon = Icons.Outlined.FolderCopy,
+                value = profileValue,
+                showChevron = true,
+                onClick = onOpenProfiles,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeSummaryMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    sublabel: String? = null,
+    tone: MetricTone = MetricTone.Normal,
+) {
+    val material = LocalUiStyle.current == UiStyle.Material
+    val colors = ChargeTheme.colors
+    val valueColor = when (tone) {
+        MetricTone.Danger -> if (material) MaterialTheme.colorScheme.error else colors.danger
+        MetricTone.Caution -> if (material) MaterialTheme.colorScheme.tertiary else colors.warn
+        MetricTone.Positive -> if (material) MaterialTheme.colorScheme.primary else colors.accent
+        MetricTone.Normal -> if (material) MaterialTheme.colorScheme.onSurface else colors.ink
+    }
+    val muted = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = if (material) MaterialTheme.typography.labelMedium else ChargeTheme.typography.caption,
+            color = muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = if (material) {
+                MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            } else {
+                ChargeTheme.typography.body.copy(fontWeight = FontWeight.SemiBold)
+            },
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!sublabel.isNullOrBlank()) {
+            Text(
+                text = sublabel,
+                style = if (material) MaterialTheme.typography.bodySmall else ChargeTheme.typography.caption,
+                color = if (tone == MetricTone.Normal) muted else valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -430,7 +492,7 @@ internal fun HomeActionStatusCard(
                 containerColor = if (warn) {
                     MaterialTheme.colorScheme.errorContainer
                 } else {
-                    MaterialTheme.colorScheme.surfaceBright
+                    ChargeTheme.colors.surface
                 },
                 contentColor = if (warn) {
                     MaterialTheme.colorScheme.onErrorContainer

@@ -1,18 +1,22 @@
 package com.qsc.battery.ui.design.charge
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.theme.Colors
 
 /**
@@ -82,23 +86,25 @@ data class ChargeDimens(
 
 /**
  * MD3 配色角色 → 业务语义色。
- * 浅色页面用带色调的 surfaceContainer，卡片用更亮的近白色，
- * 卡片内的次级容器回到 surfaceContainer，浮层用 surfaceContainerHigh 以便衬出内部卡片。
- * 深色页面仍用 surfaceContainerLowest，卡片逐级提亮。
+ * 浅色页面用更深的 surfaceDim，卡片用近白 surfaceBright，拉开底和卡片的明度差。
+ * 卡片内的次级容器用 surfaceContainerLow，浮层用 surfaceContainerHigh。
+ * 深色页面用 surfaceContainerLowest，卡片逐级提亮。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
         dark && amoled -> Color.Black
-        else -> scheme.surfaceContainer
+        dark -> scheme.surfaceContainerLowest
+        else -> scheme.surfaceDim
     }
     val surface = when {
         dark && amoled -> scheme.surfaceContainerLow
+        dark -> scheme.surfaceContainer
         else -> scheme.surfaceBright
     }
     val surfaceHigh = when {
         dark && amoled -> scheme.surfaceContainer
-        !dark -> scheme.surfaceContainer
-        else -> scheme.surfaceContainerHigh
+        dark -> scheme.surfaceContainerHigh
+        else -> scheme.surfaceContainerLow
     }
     val overlay = if (dark && amoled) scheme.surfaceContainer else scheme.surfaceContainerHigh
     val surfaceStrong = when {
@@ -143,7 +149,11 @@ fun miuixSurfaceTones(miuix: Colors, dark: Boolean, amoled: Boolean): Colors {
             surfaceContainerHighest = Color(0xFF171717),
         )
     }
-    val page = miuix.surfaceContainer
+    val page = if (dark) {
+        miuix.surfaceContainer
+    } else {
+        lerp(miuix.surfaceContainer, Color.Black, 0.05f)
+    }
     val card = if (dark) miuix.surfaceContainerHighest else miuix.surface
     return miuix.copy(
         background = page,
@@ -230,7 +240,14 @@ val LocalChargeDimens = staticCompositionLocalOf { ChargeDimens() }
 fun chargeDimensFor(miuix: Boolean) = if (miuix) {
     ChargeDimens(pageHorizontal = 12.dp, sectionGap = 12.dp, radiusLg = 20.dp, radiusXl = 24.dp)
 } else {
-    ChargeDimens(sectionGap = 24.dp, radiusXl = 28.dp, radiusLg = 16.dp, radiusMd = 12.dp, radiusSm = 8.dp)
+    ChargeDimens(
+        pageHorizontal = 16.dp,
+        sectionGap = 16.dp,
+        radiusXl = 28.dp,
+        radiusLg = 16.dp,
+        radiusMd = 12.dp,
+        radiusSm = 8.dp,
+    )
 }
 
 object ChargeTheme {
@@ -240,4 +257,36 @@ object ChargeTheme {
         @Composable get() = LocalChargeTypography.current
     val dimens: ChargeDimens
         @Composable get() = LocalChargeDimens.current
+}
+
+/** Material 3 用系统标题字号，HyperOS 用业务标题字号。 */
+@Composable
+fun chargeTitleTextStyle(): TextStyle = if (LocalUiStyle.current == UiStyle.Material) {
+    MaterialTheme.typography.titleLarge
+} else {
+    ChargeTheme.typography.title
+}
+
+/** Material 3 用系统正文字号，HyperOS 用业务正文字号。 */
+@Composable
+fun chargeBodyTextStyle(): TextStyle = if (LocalUiStyle.current == UiStyle.Material) {
+    MaterialTheme.typography.bodyLarge
+} else {
+    ChargeTheme.typography.body
+}
+
+/** Material 3 用系统标签字号，HyperOS 用业务标签字号。 */
+@Composable
+fun chargeLabelTextStyle(): TextStyle = if (LocalUiStyle.current == UiStyle.Material) {
+    MaterialTheme.typography.labelLarge
+} else {
+    ChargeTheme.typography.label
+}
+
+/** Material 3 用系统辅助字号，HyperOS 用业务说明字号。 */
+@Composable
+fun chargeCaptionTextStyle(): TextStyle = if (LocalUiStyle.current == UiStyle.Material) {
+    MaterialTheme.typography.bodyMedium
+} else {
+    ChargeTheme.typography.caption
 }

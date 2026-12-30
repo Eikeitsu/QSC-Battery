@@ -190,20 +190,28 @@ data class ChargeMetricItem(
 
 /** 指标卡片网格：每行 [columns] 个，同行等高。 */
 @Composable
-fun ChargeMetricCards(metrics: List<ChargeMetricItem>, columns: Int = 3) {
+fun ChargeMetricCards(
+    metrics: List<ChargeMetricItem>,
+    columns: Int = 3,
+    compact: Boolean = false,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
     ) {
         metrics.chunked(columns.coerceAtLeast(1)).forEach { row ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
             ) {
                 row.forEach { item ->
-                    ChargeMetricTile(item = item, modifier = Modifier.weight(1f).fillMaxHeight())
+                    ChargeMetricTile(
+                        item = item,
+                        compact = compact,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
                 }
                 repeat(columns - row.size) {
                     Spacer(modifier = Modifier.weight(1f))
@@ -214,32 +222,30 @@ fun ChargeMetricCards(metrics: List<ChargeMetricItem>, columns: Int = 3) {
 }
 
 @Composable
-private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifier) {
+private fun ChargeMetricTile(
+    item: ChargeMetricItem,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val colors = ChargeTheme.colors
     val targetContainer = when (item.tone) {
         MetricTone.Danger -> colors.dangerContainer
-
         MetricTone.Caution -> colors.warn.copy(alpha = 0.16f).compositeOver(colors.surface)
-
-        MetricTone.Positive -> if (LocalUiStyle.current == UiStyle.Material) {
-            cardContainerColor()
-        } else {
-            colors.accentContainer
-        }
-
-        MetricTone.Normal -> cardContainerColor()
+        MetricTone.Positive, MetricTone.Normal -> cardContainerColor()
     }
     val targetValue = when (item.tone) {
         MetricTone.Danger -> colors.onDangerContainer
         MetricTone.Caution -> colors.warn
-        MetricTone.Positive -> if (LocalUiStyle.current == UiStyle.Material) colors.ink else colors.onAccentContainer
-        MetricTone.Normal -> colors.ink
+        MetricTone.Positive, MetricTone.Normal -> colors.ink
     }
     val container by animateColorAsState(targetContainer, tween(280), label = "metricBg")
     val valueColor by animateColorAsState(targetValue, tween(280), label = "metricVal")
     val tileContent: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(
+                horizontal = if (compact) 12.dp else 16.dp,
+                vertical = if (compact) 10.dp else 14.dp,
+            ),
             verticalArrangement = Arrangement.Top,
         ) {
             Row(
@@ -283,7 +289,13 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
             ChargeRollingText(value = item.value) { shown ->
                 Text(
                     text = shown,
-                    style = if (LocalUiStyle.current == UiStyle.Material) {
+                    style = if (compact) {
+                        if (LocalUiStyle.current == UiStyle.Material) {
+                            MaterialTheme.typography.titleMedium
+                        } else {
+                            ChargeTheme.typography.headline
+                        }
+                    } else if (LocalUiStyle.current == UiStyle.Material) {
                         MaterialTheme.typography.titleLarge
                     } else {
                         ChargeTheme.typography.title

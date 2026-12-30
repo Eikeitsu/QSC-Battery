@@ -5,7 +5,8 @@
 
 package com.qsc.battery.ui.design.charge
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -91,8 +94,8 @@ fun ChargeThemeProvider(
 }
 
 /**
- * 根导航外壳：同时支持常规贴底（Docked）与悬浮胶囊（Floating）两种底栏，
- * 并在 Material 3 与 HyperOS 风格下自动切换对应的底栏实现与内容底部安全留白。
+ * 根导航外壳：底栏交给 Material 3 / HyperOS 各自的 Scaffold 槽位，
+ * 同时支持常规贴底与悬浮胶囊两种底栏，页面只再留一小段额外空隙。
  */
 @Composable
 fun ChargeScaffold(
@@ -104,51 +107,24 @@ fun ChargeScaffold(
 ) {
     val uiStyle = LocalUiStyle.current
     val barStyle = LocalBottomBarStyle.current
-    val floating = showBottomBar && barStyle == BottomBarStyle.Floating
-    val docked = showBottomBar && barStyle == BottomBarStyle.Docked
+    val showBar = showBottomBar && navItems.isNotEmpty()
+    val floating = showBar && barStyle == BottomBarStyle.Floating
+    val docked = showBar && barStyle == BottomBarStyle.Docked
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val contentBottomPadding = when {
-        floating && uiStyle == UiStyle.Miuix -> 100.dp + navBottomInset
-        floating -> 94.dp + navBottomInset
-        docked -> 20.dp
-        else -> 24.dp + navBottomInset
-    }
+    val contentBottomPadding = if (showBar) 20.dp else 24.dp + navBottomInset
 
     val backdrop = rememberChargeBackdrop()
-    val barTint = if (uiStyle == UiStyle.Material) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        ChargeTheme.colors.background
+    val barTint = ChargeTheme.colors.background
+    val snackbarHost: @Composable () -> Unit = {
+        snackbarHostState?.let { SnackbarHost(hostState = it) }
     }
-
-    CompositionLocalProvider(LocalBottomBarPadding provides contentBottomPadding) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(barTint),
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .chargeBackdropSource(backdrop),
-                ) {
-                    content()
-                    snackbarHostState?.let {
-                        SnackbarHost(
-                            hostState = it,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = if (floating) 84.dp else 16.dp)
-                                .then(
-                                    if (docked) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-                                ),
-                        )
-                    }
-                }
-                if (docked && navItems.isNotEmpty()) {
+    val bottomBar: @Composable () -> Unit = {
+        if (showBar) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                if (docked) {
                     Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
                         ChargeDockedBottomBar(
                             items = navItems,
@@ -156,15 +132,7 @@ fun ChargeScaffold(
                             translucent = backdrop != null,
                         )
                     }
-                }
-            }
-            if (floating && navItems.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
+                } else if (floating) {
                     ChargeFloatingBottomBar(
                         items = navItems,
                         uiStyle = uiStyle,
@@ -173,6 +141,39 @@ fun ChargeScaffold(
                     )
                 }
             }
+        }
+    }
+    val scaffoldContent: @Composable (PaddingValues) -> Unit = { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .chargeBackdropSource(backdrop),
+        ) {
+            content()
+        }
+    }
+
+    CompositionLocalProvider(LocalBottomBarPadding provides contentBottomPadding) {
+        if (uiStyle == UiStyle.Miuix) {
+            MiuixScaffold(
+                modifier = modifier.fillMaxSize(),
+                containerColor = barTint,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = bottomBar,
+                snackbarHost = snackbarHost,
+                content = scaffoldContent,
+            )
+        } else {
+            Scaffold(
+                modifier = modifier.fillMaxSize(),
+                containerColor = barTint,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = bottomBar,
+                snackbarHost = snackbarHost,
+                content = scaffoldContent,
+            )
         }
     }
 }
@@ -276,6 +277,7 @@ private fun ChargeFloatingBottomBar(
 
 /**
  * 四个主 Tab（以及不折叠顶栏的控制台页）统一使用的页面骨架：
+ * 顶栏只放页名和必要操作，状态信息放进页面内容。
  * 保持一致的 64dp 顶栏高度与标题基线，彻底消除切换 Tab 时的顶栏跳高。
  */
 @Composable
@@ -289,11 +291,7 @@ fun ChargeTabScaffold(
 ) {
     val colors = ChargeTheme.colors
     val backdrop = rememberChargeBackdrop()
-    val barTint = if (LocalUiStyle.current == UiStyle.Material) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        colors.background
-    }
+    val barTint = colors.background
     val barColor = if (backdrop != null) Color.Transparent else barTint
     if (LocalUiStyle.current == UiStyle.Miuix) {
         MiuixScaffold(
@@ -334,7 +332,7 @@ fun ChargeTabScaffold(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = colors.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
@@ -369,7 +367,7 @@ fun ChargeTabScaffold(
                         scrolledContainerColor = if (backdrop != null) {
                             Color.Transparent
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            colors.background
                         },
                     ),
                     scrollBehavior = scrollBehavior,
@@ -399,11 +397,7 @@ fun ChargePageScaffold(
 ) {
     val colors = ChargeTheme.colors
     val backdrop = rememberChargeBackdrop()
-    val barTint = if (LocalUiStyle.current == UiStyle.Material) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        colors.background
-    }
+    val barTint = colors.background
     val barColor = if (backdrop != null) Color.Transparent else barTint
     if (LocalUiStyle.current == UiStyle.Miuix) {
         val scrollBehavior = MiuixScrollBehavior()
@@ -435,8 +429,7 @@ fun ChargePageScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .chargeBackdropSource(backdrop)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .overScrollVertical(),
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
                 content(innerPadding)
             }
@@ -449,7 +442,7 @@ fun ChargePageScaffold(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = colors.background,
         contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
             Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
@@ -483,7 +476,7 @@ fun ChargePageScaffold(
                         scrolledContainerColor = if (backdrop != null) {
                             Color.Transparent
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            colors.background
                         },
                     ),
                     scrollBehavior = scrollBehavior,
@@ -517,7 +510,7 @@ fun ChargeScrollSubpage(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .chargeVerticalScroll(rememberScrollState())
                 .padding(innerPadding)
                 .padding(
                     start = ChargeTheme.dimens.pageHorizontal,
@@ -550,4 +543,22 @@ fun ChargePage(
         Spacer(modifier = Modifier.height(0.dp))
         content()
     }
+}
+
+/** HyperOS 纵向回弹加在实际滚动容器上，并关掉系统默认回弹以免叠两层。 */
+@Composable
+fun Modifier.chargeVerticalScroll(state: ScrollState): Modifier = if (LocalUiStyle.current == UiStyle.Miuix) {
+    overScrollVertical().verticalScroll(state = state, overscrollEffect = null)
+} else {
+    verticalScroll(state)
+}
+
+@Composable
+fun Modifier.chargeLazyOverscroll(): Modifier = if (LocalUiStyle.current == UiStyle.Miuix) overScrollVertical() else this
+
+@Composable
+fun chargeLazyOverscrollEffect(): OverscrollEffect? = if (LocalUiStyle.current == UiStyle.Miuix) {
+    null
+} else {
+    rememberOverscrollEffect()
 }

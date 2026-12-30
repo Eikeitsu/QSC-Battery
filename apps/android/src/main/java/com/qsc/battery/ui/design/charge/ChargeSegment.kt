@@ -68,6 +68,8 @@ fun ChargeSegmentGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = remember { ChargeSegmentState() }
+    // 子项离组时会改 revision；容器要跟着重组，才能在收起动画结束后重算圆角。
+    state.revision.intValue
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -103,8 +105,8 @@ fun rememberChargeSegmentShapes(): ListItemShapes {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun chargeSegmentedColors(): ListItemColors = ListItemDefaults.segmentedColors(
-    containerColor = MaterialTheme.colorScheme.surfaceBright,
-    disabledContainerColor = MaterialTheme.colorScheme.surfaceBright,
+    containerColor = ChargeTheme.colors.surface,
+    disabledContainerColor = ChargeTheme.colors.surface,
     supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
     selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -124,7 +126,7 @@ fun ChargeSegmentContainer(
         Surface(
             modifier = modifier.fillMaxWidth(),
             shape = shapes.shape,
-            color = MaterialTheme.colorScheme.surfaceBright,
+            color = ChargeTheme.colors.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)

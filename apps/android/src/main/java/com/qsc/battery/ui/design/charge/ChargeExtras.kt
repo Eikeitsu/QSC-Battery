@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
@@ -25,15 +28,20 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 
 data class ChargeChip(
@@ -232,83 +241,105 @@ fun ChargeChoiceRow(
     onReset: (() -> Unit)? = null,
     onCustom: (() -> Unit)? = null,
 ) {
+    val haptics = rememberChargeHaptics()
+    val customText = t(customLabel)
     val isCustom = onCustom != null && chips.none { it.id == selectedId }
-    val all = if (onCustom != null) {
-        // 自定义值直接显示在芯片上，否则选了预设之外的数值就看不出当前是多少
-        val shown = if (isCustom && !customValue.isNullOrBlank()) {
-            ChargeChip("__custom__", customValue, editable = true)
-        } else {
-            ChargeChip("__custom__", customLabel)
-        }
-        chips + shown
+    val optionIds = chips.map { it.id } + if (onCustom != null) listOf("__custom__") else emptyList()
+    val optionLabels = chips.map { t(it.label) } + if (onCustom != null) {
+        listOf(if (isCustom && !customValue.isNullOrBlank()) customValue else customText)
     } else {
-        chips
+        emptyList()
     }
-    val chipBlock: @Composable () -> Unit = {
-        ChargeChipGroup(
-            chips = all,
-            edgePadding = if (LocalUiStyle.current == UiStyle.Material) 0.dp else 16.dp,
-            scrollable = false,
-            selectedId = if (isCustom) "__custom__" else selectedId,
-            onSelect = { id ->
-                if (id == "__custom__") onCustom?.invoke() else onSelect(id)
-            },
-        )
+    val currentValue = when {
+        isCustom && !customValue.isNullOrBlank() -> customValue
+        isCustom -> customText
+        else -> chips.firstOrNull { it.id == selectedId }?.let { t(it.label) }.orEmpty()
     }
-    if (LocalUiStyle.current == UiStyle.Material) {
-        SegmentedListItem(
-            shapes = rememberChargeSegmentShapes(),
-            colors = chargeSegmentedColors(),
-            trailingContent = if (modified && onReset != null) {
-                { ChargeResetIconButton(onReset) }
-            } else {
-                null
-            },
-            supportingContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!summary.isNullOrBlank()) {
-                        Text(text = summary)
-                    }
-                    chipBlock()
-                }
-            },
-            content = { ChargeModifiedTitle(title = title, modified = modified) },
-        )
-        return
+    val selectedIndex = when {
+        isCustom -> optionIds.lastIndex.coerceAtLeast(0)
+        else -> optionIds.indexOf(selectedId).coerceAtLeast(0)
     }
-    Column(
-        modifier = Modifier
-            .chargeSectionItem()
-            .padding(top = 10.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val selectIndex: (Int) -> Unit = { index ->
+        val id = optionIds.getOrNull(index)
+        when {
+            id == null -> Unit
+            id == "__custom__" -> onCustom?.invoke()
+            id != selectedId -> onSelect(id)
+        }
+    }
+    val useDropdown = LocalUiStyle.current == UiStyle.Miuix && optionIds.size <= 6
+    if (useDropdown) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 32.dp)
-                .padding(start = 16.dp, end = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
+            OverlayDropdownPreference(
+                items = optionLabels,
+                selectedIndex = selectedIndex,
+                title = if (modified) "$title •" else title,
+                summary = summary,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                ChargeModifiedTitle(title = title, modified = modified)
-                if (!summary.isNullOrBlank()) {
-                    Text(
-                        text = summary,
-                        style = ChargeTheme.typography.caption,
-                        color = ChargeTheme.colors.muted,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                }
-            }
+                maxHeight = 420.dp,
+                renderInRootScaffold = false,
+                onSelectedIndexChange = { index ->
+                    if (index != selectedIndex || optionIds.getOrNull(index) == "__custom__") {
+                        haptics.tick()
+                    }
+                    selectIndex(index)
+                },
+            )
             if (modified && onReset != null) {
                 ChargeResetIconButton(onReset)
             }
         }
-        chipBlock()
+        return
+    }
+
+    var open by remember { mutableStateOf(false) }
+    ChargeListRow(
+        title = title,
+        summary = summary,
+        value = currentValue,
+        modified = modified,
+        onReset = onReset,
+        showChevron = true,
+        onClick = { open = true },
+    )
+    ChargeBottomSheet(show = open, onDismissRequest = { open = false }, title = title) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .chargeVerticalScroll(rememberScrollState())
+                .selectableGroup(),
+        ) {
+            ChargeSection {
+                chips.forEach { chip ->
+                    ChargeRadioRow(
+                        title = t(chip.label),
+                        selected = !isCustom && chip.id == selectedId,
+                        onClick = {
+                            open = false
+                            if (chip.id != selectedId) onSelect(chip.id)
+                        },
+                    )
+                }
+                if (onCustom != null) {
+                    ChargeRadioRow(
+                        title = if (isCustom && !customValue.isNullOrBlank()) {
+                            "$customText · $customValue"
+                        } else {
+                            customText
+                        },
+                        selected = isCustom,
+                        onClick = {
+                            open = false
+                            onCustom()
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -354,26 +385,46 @@ fun ChargeSearchBar(
         )
         return
     }
-    TextField(
-        value = query,
-        onValueChange = onQueryChange,
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { text ->
+            if (text != latestQuery) latestOnQueryChange(text)
+        }
+    }
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        singleLine = true,
-        placeholder = { Text(text = placeholder) },
-        leadingIcon = {
-            Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
-        },
-        trailingIcon = if (query.isNotEmpty()) {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = t("android.common.clear"),
-                    )
+        shape = SearchBarDefaults.inputFieldShape,
+        color = SearchBarDefaults.colors().containerColor,
+    ) {
+        SearchBarDefaults.InputField(
+            textFieldState = textFieldState,
+            searchBarState = searchBarState,
+            onSearch = {},
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(text = placeholder) },
+            leadingIcon = {
+                Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
+            },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = t("android.common.clear"),
+                        )
+                    }
                 }
-            }
-        } else {
-            null
-        },
-    )
+            } else {
+                null
+            },
+        )
+    }
 }

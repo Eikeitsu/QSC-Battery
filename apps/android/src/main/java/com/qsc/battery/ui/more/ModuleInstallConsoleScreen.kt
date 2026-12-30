@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -267,7 +267,7 @@ fun ModuleInstallConsoleScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(scroll),
+                            .chargeVerticalScroll(scroll),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         if (lines.isEmpty()) {
@@ -321,6 +321,7 @@ fun ModuleInstallConsoleScreen(
                         ChargeSecondaryButton(
                             text = t("android.module_install.cancel"),
                             enabled = !running,
+                            modifier = Modifier.fillMaxWidth(),
                             onClick = onBack,
                         )
                     }

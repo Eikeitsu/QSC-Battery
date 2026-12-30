@@ -31,6 +31,9 @@ import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeTonalButton
+import com.qsc.battery.ui.design.charge.chargeBodyTextStyle
+import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
+import com.qsc.battery.ui.design.charge.chargeLabelTextStyle
 import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.update.UpdateTarget
 import com.qsc.battery.update.UpdateWork
@@ -126,13 +129,13 @@ internal fun UpdateProductRow(
             ) {
                 Text(
                     text = title,
-                    style = ChargeTheme.typography.body,
+                    style = chargeBodyTextStyle(),
                     color = colors.ink,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
                     text = updateVersionLine(localText, remoteText),
-                    style = ChargeTheme.typography.caption,
+                    style = chargeCaptionTextStyle(),
                     color = if (emphasized) colors.accent else colors.muted,
                     fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
                     modifier = Modifier.padding(top = 2.dp),
@@ -150,7 +153,7 @@ internal fun UpdateProductRow(
                     ) {
                         Text(
                             text = t("android.updates.changelog_action"),
-                            style = ChargeTheme.typography.label,
+                            style = chargeLabelTextStyle(),
                             color = colors.accent,
                             maxLines = 1,
                         )
@@ -182,7 +185,7 @@ internal fun UpdateProductRow(
             ) {
                 Text(
                     text = progressLabel,
-                    style = ChargeTheme.typography.caption,
+                    style = chargeCaptionTextStyle(),
                     color = colors.accent,
                     fontWeight = FontWeight.Medium,
                 )
@@ -209,7 +212,7 @@ internal fun UpdateProductRow(
         if (!rowError.isNullOrBlank()) {
             Text(
                 text = rowError,
-                style = ChargeTheme.typography.caption,
+                style = chargeCaptionTextStyle(),
                 color = colors.danger,
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -21,6 +21,7 @@ import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeTextAction
 import com.qsc.battery.ui.design.charge.ChargeTextField
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
 
 private val RANGE_RE = Regex("""^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$""")
 
@@ -88,12 +89,12 @@ internal fun ChargeScheduleSheet(
         show = show,
         onDismissRequest = onDismiss,
     ) {
-        Text(text = resolvedHint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
+        Text(text = resolvedHint, style = chargeCaptionTextStyle(), color = ChargeTheme.colors.muted)
 
         if (draft.isEmpty()) {
             Text(
                 text = t("android.config.schedule.empty"),
-                style = ChargeTheme.typography.caption,
+                style = chargeCaptionTextStyle(),
                 color = ChargeTheme.colors.muted,
             )
         }
@@ -135,7 +136,7 @@ internal fun ChargeScheduleSheet(
                 )
             }
             if (error != null) {
-                Text(text = error!!, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.danger)
+                Text(text = error!!, style = chargeCaptionTextStyle(), color = ChargeTheme.colors.danger)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ChargeSecondaryButton(
