@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,12 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +43,8 @@ import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.RingEffect
 import com.qsc.battery.ui.theme.UiStyle
 import kotlin.math.abs
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
 /**
  * 首页电量 Hero。由 [ChargeAnimConfig] 配置电池/圆环及填充效果。
@@ -287,11 +288,11 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
             tileContent()
         }
     } else {
-        Surface(
+        MiuixCard(
             modifier = modifier,
-            shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
-            color = container,
-            contentColor = colors.ink,
+            cornerRadius = ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
+            colors = MiuixCardDefaults.defaultColors(color = container, contentColor = colors.ink),
         ) {
             tileContent()
         }

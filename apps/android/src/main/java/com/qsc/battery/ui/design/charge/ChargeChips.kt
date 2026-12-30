@@ -5,12 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
 enum class ChargeChipTone { Neutral, Ok, Update, Caution, Warn }
 
@@ -194,11 +195,11 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
         }
         return
     }
-    Surface(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
-        color = bg,
-        contentColor = fg,
+        cornerRadius = ChargeTheme.dimens.radiusLg,
+        insideMargin = PaddingValues(0.dp),
+        colors = MiuixCardDefaults.defaultColors(color = bg, contentColor = fg),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),

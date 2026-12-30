@@ -44,6 +44,19 @@ import com.qsc.battery.ui.theme.BottomBarStyle
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.UiStyle
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+
+private fun previewGroupShape(index: Int, count: Int, isMiuix: Boolean): Shape {
+    val outer = if (isMiuix) 20.dp else 16.dp
+    val inner = if (isMiuix) 0.dp else 4.dp
+    return RoundedCornerShape(
+        topStart = if (index == 0) outer else inner,
+        topEnd = if (index == 0) outer else inner,
+        bottomStart = if (index == count - 1) outer else inner,
+        bottomEnd = if (index == count - 1) outer else inner,
+    )
+}
 
 @Composable
 private fun PreviewBar(width: Dp, color: Color, height: Dp = 6.dp) {
@@ -85,8 +98,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
     val description = t("android.appearance.preview_label")
     val stage = colors.accent.copy(alpha = 0.10f).compositeOver(colors.surfaceStrong)
     val gap = if (isMiuix) 0.dp else 2.dp
-    val innerShape: Shape = RoundedCornerShape(if (isMiuix) 0.dp else 3.dp)
-    val outerShape = RoundedCornerShape(12.dp)
+    val cardShape = RoundedCornerShape(if (isMiuix) 20.dp else 16.dp)
 
     Box(
         modifier = Modifier
@@ -112,7 +124,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(outerShape)
+                            .clip(cardShape)
                             .background(colors.surface)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -142,7 +154,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(outerShape)
+                            .clip(cardShape)
                             .background(colors.accentContainer)
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -152,9 +164,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                         PreviewSwitch()
                     }
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(outerShape),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(gap),
                     ) {
                         repeat(2) { idx ->
@@ -162,7 +172,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(28.dp)
-                                    .clip(innerShape)
+                                    .clip(previewGroupShape(idx, 2, isMiuix))
                                     .background(colors.surface)
                                     .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -305,11 +315,13 @@ internal fun UiStyleOptionCard(
         }
         return
     }
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
-            .background(if (selected) colors.accentContainer else colors.surface)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    MiuixCard(
+        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        cornerRadius = ChargeTheme.dimens.radiusLg,
+        colors = MiuixCardDefaults.defaultColors(
+            color = if (selected) colors.accentContainer else colors.surface,
+            contentColor = if (selected) colors.onAccentContainer else colors.ink,
+        ),
     ) {
         optionBody()
     }

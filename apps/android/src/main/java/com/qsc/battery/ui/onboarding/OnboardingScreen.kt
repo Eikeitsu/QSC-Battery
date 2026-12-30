@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,14 +29,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,9 +70,12 @@ import com.qsc.battery.ui.design.charge.ChargeScaffold
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpRuntime
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @Composable
 fun OnboardingScreen(
@@ -467,75 +473,93 @@ private fun StatusBlock(
         caution -> ChargeTheme.colors.warn
         else -> ChargeTheme.colors.danger
     }
-    val shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(ChargeTheme.colors.surface)
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
+    val body: @Composable () -> Unit = {
+        Row(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(toneColor.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            when {
-                checking -> CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = ChargeTheme.colors.accent,
-                )
-
-                ok -> Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = toneColor,
-                    modifier = Modifier.size(20.dp),
-                )
-
-                caution -> Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = toneColor,
-                    modifier = Modifier.size(20.dp),
-                )
-
-                else -> Icon(
-                    imageVector = Icons.Outlined.Warning,
-                    contentDescription = null,
-                    tint = toneColor,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(toneColor.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = title,
-                    style = ChargeTheme.typography.body,
-                    color = ChargeTheme.colors.ink,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                badge?.let { (label, tone) ->
-                    ChargeStatusChip(text = label, tone = tone)
+                when {
+                    checking -> CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = ChargeTheme.colors.accent,
+                    )
+
+                    ok -> Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = toneColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+
+                    caution -> Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = toneColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+
+                    else -> Icon(
+                        imageVector = Icons.Outlined.Warning,
+                        contentDescription = null,
+                        tint = toneColor,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = detail,
-                style = ChargeTheme.typography.caption,
-                color = ChargeTheme.colors.muted,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = ChargeTheme.typography.body,
+                        color = ChargeTheme.colors.ink,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    badge?.let { (label, tone) ->
+                        ChargeStatusChip(text = label, tone = tone)
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = detail,
+                    style = ChargeTheme.typography.caption,
+                    color = ChargeTheme.colors.muted,
+                )
+            }
         }
+    }
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            body()
+        }
+        return
+    }
+    MiuixCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = ChargeTheme.dimens.radiusLg,
+        insideMargin = PaddingValues(0.dp),
+    ) {
+        body()
     }
 }

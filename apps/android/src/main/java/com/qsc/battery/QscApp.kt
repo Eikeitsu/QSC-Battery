@@ -2,6 +2,7 @@ package com.qsc.battery
 
 import android.app.Application
 import com.qsc.battery.data.AppContainer
+import com.qsc.battery.ui.theme.PredictiveBackController
 import com.qsc.battery.xposed.XpServiceHolder
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
@@ -26,8 +27,10 @@ class QscApp : Application() {
                 .setTimeout(20),
         )
         container = AppContainer(this)
+        PredictiveBackController.apply(this)
         appScope.launch {
             runCatching { container.settingsRepository.syncLauncherIcon() }
+            runCatching { container.settingsRepository.syncPredictiveBackMirror() }
         }
     }
 }

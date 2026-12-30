@@ -8,11 +8,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
@@ -26,7 +26,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -60,7 +59,6 @@ import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeThresholdBand
 import com.qsc.battery.ui.design.charge.MetricTone
-import com.qsc.battery.ui.design.charge.cardContainerColor
 import com.qsc.battery.ui.design.charge.isActivelyCharging
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
@@ -69,6 +67,7 @@ import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumePollEffect
 import com.qsc.battery.xposed.XpRuntime
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 private enum class HomePhase { Loading, RootMissing, ModuleMissing, Ready }
 
@@ -368,11 +367,10 @@ private fun HomeReadyContent(
             heroContent()
         }
     } else {
-        Surface(
+        MiuixCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-            color = cardContainerColor(),
-            contentColor = ChargeTheme.colors.ink,
+            cornerRadius = ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
         ) {
             heroContent()
         }

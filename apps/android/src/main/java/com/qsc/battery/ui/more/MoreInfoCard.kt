@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +23,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,6 +36,7 @@ import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 internal data class MoreInfoCell(
     val label: String,
@@ -144,11 +145,10 @@ internal fun MoreInfoCard(
             infoBody()
         }
     } else {
-        Surface(
+        MiuixCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-            color = colors.surface,
-            contentColor = colors.ink,
+            cornerRadius = ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
         ) {
             infoBody()
         }

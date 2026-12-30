@@ -6,11 +6,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -21,11 +21,8 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -33,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.LocalI18nMessages
@@ -58,6 +54,8 @@ import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 @Composable
@@ -102,12 +100,12 @@ internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
         }
         return
     }
-    Surface(
-        onClick = onClick,
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusLg),
-        color = container,
-        contentColor = content,
+        cornerRadius = ChargeTheme.dimens.radiusLg,
+        insideMargin = PaddingValues(0.dp),
+        colors = MiuixCardDefaults.defaultColors(color = container, contentColor = content),
+        onClick = onClick,
     ) {
         alertBody()
     }
@@ -191,12 +189,12 @@ internal fun HomeMasterSwitch(
         }
         return
     }
-    Surface(
-        onClick = { toggle(!enabled) },
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-        color = container,
-        contentColor = content,
+        cornerRadius = ChargeTheme.dimens.radiusLg,
+        insideMargin = PaddingValues(0.dp),
+        colors = MiuixCardDefaults.defaultColors(color = container, contentColor = content),
+        onClick = { toggle(!enabled) },
     ) {
         masterBody()
     }
@@ -261,43 +259,38 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                         content = { Text(text = chargeEventTypeLabel(event.type, messages)) },
                     )
                 } else {
-                    ListItem(
-                        modifier = Modifier.chargeSectionItem(),
-                        supportingContent = if (meta.isNotBlank()) {
-                            {
+                    Row(
+                        modifier = Modifier
+                            .chargeSectionItem()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ChargeIconTile(
+                            icon = chargeEventIcon(event.type),
+                            tint = chargeEventTint(event.type),
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = chargeEventTypeLabel(event.type, messages),
+                                style = ChargeTheme.typography.body,
+                                color = ChargeTheme.colors.ink,
+                            )
+                            if (meta.isNotBlank()) {
                                 Text(
                                     text = meta,
                                     style = ChargeTheme.typography.caption,
+                                    color = ChargeTheme.colors.muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                        } else {
-                            null
-                        },
-                        leadingContent = {
-                            ChargeIconTile(
-                                icon = chargeEventIcon(event.type),
-                                tint = chargeEventTint(event.type),
-                            )
-                        },
-                        trailingContent = {
-                            Text(
-                                text = shortWhen,
-                                style = ChargeTheme.typography.caption,
-                                color = ChargeTheme.colors.muted,
-                                maxLines = 1,
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = Color.Transparent,
-                            headlineColor = ChargeTheme.colors.ink,
-                            supportingColor = ChargeTheme.colors.muted,
-                        ),
-                    ) {
+                        }
                         Text(
-                            text = chargeEventTypeLabel(event.type, messages),
-                            style = ChargeTheme.typography.body,
+                            text = shortWhen,
+                            style = ChargeTheme.typography.caption,
+                            color = ChargeTheme.colors.muted,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -391,11 +384,14 @@ internal fun HomeActionStatusCard(
             statusBody()
         }
     } else {
-        Surface(
+        MiuixCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(ChargeTheme.dimens.radiusXl),
-            color = if (warn) colors.dangerContainer else colors.surface,
-            contentColor = if (warn) colors.onDangerContainer else colors.ink,
+            cornerRadius = ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
+            colors = MiuixCardDefaults.defaultColors(
+                color = if (warn) colors.dangerContainer else colors.surface,
+                contentColor = if (warn) colors.onDangerContainer else colors.ink,
+            ),
         ) {
             statusBody()
         }

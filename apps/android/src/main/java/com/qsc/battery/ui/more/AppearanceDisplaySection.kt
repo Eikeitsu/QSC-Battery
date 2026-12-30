@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.Icon
@@ -36,11 +37,23 @@ import kotlin.math.roundToInt
 internal fun AppearanceDisplaySection(
     uiScale: Float,
     alternativeIcon: Boolean,
+    enableBlur: Boolean,
+    showBlur: Boolean,
     onUiScaleChange: (Float) -> Unit,
     onAlternativeIconChange: (Boolean) -> Unit,
+    onEnableBlurChange: (Boolean) -> Unit,
 ) {
     ChargeSection(title = t("android.appearance.display_section")) {
         UiScaleItem(scale = uiScale, onCommit = onUiScaleChange)
+        if (showBlur) {
+            ChargeToggleRow(
+                title = t("android.appearance.blur"),
+                leadingIcon = Icons.Outlined.BlurOn,
+                checked = enableBlur,
+                summary = t("android.appearance.blur_summary"),
+                onCheckedChange = onEnableBlurChange,
+            )
+        }
         ChargeToggleRow(
             title = t("android.appearance.alternative_icon"),
             leadingIcon = Icons.Outlined.RadioButtonChecked,

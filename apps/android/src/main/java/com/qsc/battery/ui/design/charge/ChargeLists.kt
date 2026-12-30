@@ -68,13 +68,9 @@ fun Modifier.chargeSectionItem(): Modifier = if (LocalUiStyle.current == UiStyle
     this.fillMaxWidth()
 }
 
-/** 独立卡片底色：Material 与分段列表一致，HyperOS 保持原有层次。 */
+/** 独立卡片底色：与页面底色拉开层次。 */
 @Composable
-fun cardContainerColor(): Color = if (LocalUiStyle.current == UiStyle.Material) {
-    ChargeTheme.colors.surface
-} else {
-    ChargeTheme.colors.surfaceHigh
-}
+fun cardContainerColor(): Color = ChargeTheme.colors.surface
 
 /** 分区标题右侧的紧凑文字操作，不撑高标题行。 */
 @Composable
@@ -200,7 +196,7 @@ fun ChargeSection(
         if (isMiuix) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
+                cornerRadius = 20.dp,
                 insideMargin = PaddingValues(0.dp),
                 content = content,
             )
@@ -233,7 +229,7 @@ private fun ChargeCollapsibleSection(
     if (isMiuix) {
         Card(
             modifier = modifier.fillMaxWidth(),
-            cornerRadius = 16.dp,
+            cornerRadius = 20.dp,
             insideMargin = PaddingValues(0.dp),
         ) {
             CollapsibleHeaderRow(

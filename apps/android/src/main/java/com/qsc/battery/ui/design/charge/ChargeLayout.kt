@@ -26,10 +26,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,11 +80,12 @@ fun ChargeThemeProvider(
     colors: ChargeColors,
     content: @Composable () -> Unit,
     typography: ChargeTypography = chargeTypography(MaterialTheme.typography),
+    dimens: ChargeDimens = ChargeDimens(),
 ) {
     CompositionLocalProvider(
         LocalChargeColors provides colors,
         LocalChargeTypography provides typography,
-        LocalChargeDimens provides ChargeDimens(),
+        LocalChargeDimens provides dimens,
         content = content,
     )
 }
@@ -110,20 +114,26 @@ fun ChargeScaffold(
         else -> 24.dp + navBottomInset
     }
 
+    val backdrop = rememberChargeBackdrop()
+    val barTint = if (uiStyle == UiStyle.Material) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        ChargeTheme.colors.background
+    }
+
     CompositionLocalProvider(LocalBottomBarPadding provides contentBottomPadding) {
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(
-                    if (uiStyle == UiStyle.Material) {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    } else {
-                        ChargeTheme.colors.background
-                    },
-                ),
+                .background(barTint),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .chargeBackdropSource(backdrop),
+                ) {
                     content()
                     snackbarHostState?.let {
                         SnackbarHost(
@@ -139,7 +149,13 @@ fun ChargeScaffold(
                     }
                 }
                 if (docked && navItems.isNotEmpty()) {
-                    ChargeDockedBottomBar(items = navItems, uiStyle = uiStyle)
+                    Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
+                        ChargeDockedBottomBar(
+                            items = navItems,
+                            uiStyle = uiStyle,
+                            translucent = backdrop != null,
+                        )
+                    }
                 }
             }
             if (floating && navItems.isNotEmpty()) {
@@ -149,7 +165,12 @@ fun ChargeScaffold(
                         .fillMaxWidth(),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    ChargeFloatingBottomBar(items = navItems, uiStyle = uiStyle)
+                    ChargeFloatingBottomBar(
+                        items = navItems,
+                        uiStyle = uiStyle,
+                        backdrop = backdrop,
+                        tint = barTint,
+                    )
                 }
             }
         }
@@ -160,10 +181,13 @@ fun ChargeScaffold(
 private fun ChargeDockedBottomBar(
     items: List<ChargeNavTabItem>,
     uiStyle: UiStyle,
+    translucent: Boolean,
 ) {
     val haptics = rememberChargeHaptics()
     if (uiStyle == UiStyle.Miuix) {
-        MiuixNavigationBar(color = MiuixTheme.colorScheme.surface) {
+        MiuixNavigationBar(
+            color = if (translucent) Color.Transparent else MiuixTheme.colorScheme.surface,
+        ) {
             items.forEach { item ->
                 MiuixNavigationBarItem(
                     selected = item.selected,
@@ -178,7 +202,9 @@ private fun ChargeDockedBottomBar(
         }
         return
     }
-    ShortNavigationBar {
+    ShortNavigationBar(
+        containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         items.forEach { item ->
             ChargeNavItem(
                 selected = item.selected,
@@ -195,35 +221,53 @@ private fun ChargeDockedBottomBar(
 private fun ChargeFloatingBottomBar(
     items: List<ChargeNavTabItem>,
     uiStyle: UiStyle,
+    backdrop: ChargeBackdrop?,
+    tint: Color,
 ) {
     val haptics = rememberChargeHaptics()
+    val translucent = backdrop != null
     if (uiStyle == UiStyle.Miuix) {
-        FloatingNavigationBar(
-            color = MiuixTheme.colorScheme.surfaceContainer,
-            showDivider = true,
+        Box(
+            modifier = Modifier.chargeBlurBar(
+                backdrop = backdrop,
+                tint = tint,
+                shape = RoundedCornerShape(50),
+            ),
         ) {
-            items.forEach { item ->
-                FloatingNavigationBarItem(
-                    selected = item.selected,
-                    onClick = {
-                        if (!item.selected) haptics.tick()
-                        item.onClick()
-                    },
-                    icon = if (item.selected) item.selectedIcon else item.icon,
-                    label = item.label,
-                )
+            FloatingNavigationBar(
+                color = if (translucent) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
+                showDivider = !translucent,
+            ) {
+                items.forEach { item ->
+                    FloatingNavigationBarItem(
+                        selected = item.selected,
+                        onClick = {
+                            if (!item.selected) haptics.tick()
+                            item.onClick()
+                        },
+                        icon = if (item.selected) item.selectedIcon else item.icon,
+                        label = item.label,
+                    )
+                }
             }
         }
         return
     }
+    val floatingShape = RoundedCornerShape(28.dp)
     Card(
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .chargeBlurBar(backdrop, tint, floatingShape),
+        shape = floatingShape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.surface,
+        ),
     ) {
         ShortNavigationBar(
             windowInsets = WindowInsets(0, 0, 0, 0),
+            containerColor = Color.Transparent,
         ) {
             items.forEach { item ->
                 ChargeNavItem(
@@ -252,32 +296,44 @@ fun ChargeTabScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val colors = ChargeTheme.colors
+    val backdrop = rememberChargeBackdrop()
+    val barTint = if (LocalUiStyle.current == UiStyle.Material) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        colors.background
+    }
+    val barColor = if (backdrop != null) Color.Transparent else barTint
     if (LocalUiStyle.current == UiStyle.Miuix) {
         MiuixScaffold(
             modifier = modifier.fillMaxSize(),
             containerColor = colors.background,
             contentWindowInsets = WindowInsets.statusBars,
             topBar = {
-                SmallTopAppBar(
-                    title = title,
-                    color = colors.background,
-                    navigationIcon = {
-                        if (onBack != null) {
-                            ChargeIconButton(
-                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = t("android.common.back"),
-                                onClick = onBack,
-                            )
-                        }
-                    },
-                    actions = {
-                        titleTrailing?.invoke(this)
-                        actions()
-                    },
-                )
+                Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
+                    SmallTopAppBar(
+                        title = title,
+                        color = barColor,
+                        navigationIcon = {
+                            if (onBack != null) {
+                                ChargeIconButton(
+                                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = t("android.common.back"),
+                                    onClick = onBack,
+                                )
+                            }
+                        },
+                        actions = {
+                            titleTrailing?.invoke(this)
+                            actions()
+                        },
+                    )
+                }
             },
-            content = content,
-        )
+        ) { padding ->
+            Box(modifier = Modifier.fillMaxSize().chargeBackdropSource(backdrop)) {
+                content(padding)
+            }
+        }
         return
     }
 
@@ -289,41 +345,50 @@ fun ChargeTabScaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        titleTrailing?.invoke(this)
-                    }
-                },
-                navigationIcon = {
-                    if (onBack != null) {
-                        ChargeIconButton(
-                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = t("android.common.back"),
-                            onClick = onBack,
-                        )
-                    }
-                },
-                actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
-                scrollBehavior = scrollBehavior,
-            )
+            Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            titleTrailing?.invoke(this)
+                        }
+                    },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            ChargeIconButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = t("android.common.back"),
+                                onClick = onBack,
+                            )
+                        }
+                    },
+                    actions = actions,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = barColor,
+                        scrolledContainerColor = if (backdrop != null) {
+                            Color.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                    ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
-        content = content,
-    )
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().chargeBackdropSource(backdrop)) {
+            content(padding)
+        }
+    }
 }
 
 /**
@@ -341,6 +406,13 @@ fun ChargePageScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val colors = ChargeTheme.colors
+    val backdrop = rememberChargeBackdrop()
+    val barTint = if (LocalUiStyle.current == UiStyle.Material) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        colors.background
+    }
+    val barColor = if (backdrop != null) Color.Transparent else barTint
     if (LocalUiStyle.current == UiStyle.Miuix) {
         val scrollBehavior = MiuixScrollBehavior()
         MiuixScaffold(
@@ -348,26 +420,29 @@ fun ChargePageScaffold(
             containerColor = colors.background,
             contentWindowInsets = WindowInsets.systemBars,
             topBar = {
-                MiuixLargeTopAppBar(
-                    title = title,
-                    largeTitle = title,
-                    subtitle = subtitle.orEmpty(),
-                    color = colors.background,
-                    navigationIcon = {
-                        ChargeIconButton(
-                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = t("android.common.back"),
-                            onClick = onBack,
-                        )
-                    },
-                    actions = actions,
-                    scrollBehavior = scrollBehavior,
-                )
+                Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
+                    MiuixLargeTopAppBar(
+                        title = title,
+                        largeTitle = title,
+                        subtitle = subtitle.orEmpty(),
+                        color = barColor,
+                        navigationIcon = {
+                            ChargeIconButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = t("android.common.back"),
+                                onClick = onBack,
+                            )
+                        },
+                        actions = actions,
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             },
         ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .chargeBackdropSource(backdrop)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .overScrollVertical(),
             ) {
@@ -385,40 +460,49 @@ fun ChargePageScaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                subtitle = subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
-                    {
+            Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
+                LargeFlexibleTopAppBar(
+                    title = {
                         Text(
-                            text = sub,
+                            text = title,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                    }
-                },
-                navigationIcon = {
-                    ChargeIconButton(
-                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = t("android.common.back"),
-                        onClick = onBack,
-                    )
-                },
-                actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
-                scrollBehavior = scrollBehavior,
-            )
+                    },
+                    subtitle = subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                        {
+                            Text(
+                                text = sub,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        ChargeIconButton(
+                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = t("android.common.back"),
+                            onClick = onBack,
+                        )
+                    },
+                    actions = actions,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = barColor,
+                        scrolledContainerColor = if (backdrop != null) {
+                            Color.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                    ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
-        content = content,
-    )
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().chargeBackdropSource(backdrop)) {
+            content(padding)
+        }
+    }
 }
 
 /** 带标准纵向滚动与页面边距的二级页面容器。 */

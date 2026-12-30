@@ -196,6 +196,10 @@ data class ThemeSettings(
     val activeConfigProfile: String = "",
     /** 首页充电动画配置 */
     val chargeAnim: ChargeAnimConfig = ChargeAnimConfig.Default,
+    /** 顶栏、底栏使用半透明模糊 */
+    val enableBlur: Boolean = true,
+    /** Android 14+ 预测性返回动画 */
+    val enablePredictiveBack: Boolean = true,
 )
 
 /** 界面缩放：按倍率整体放大或缩小 dp 与 sp，不改动系统显示大小。 */
@@ -217,6 +221,7 @@ object UiScale {
 
 val LocalUiStyle = staticCompositionLocalOf { UiStyle.Material }
 val LocalBottomBarStyle = staticCompositionLocalOf { BottomBarStyle.Docked }
+val LocalEnableBlur = staticCompositionLocalOf { false }
 
 /** 主 Tab 页底部需要预留的间距（常规底栏仅需普通留白，悬浮胶囊底栏需避开浮层高度 + 手势条）。 */
 val LocalBottomBarPadding = compositionLocalOf { 20.dp }

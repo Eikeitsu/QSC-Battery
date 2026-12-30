@@ -23,7 +23,9 @@ import com.materialkolor.rememberDynamicColorScheme
 import com.qsc.battery.ui.design.charge.ChargeThemeProvider
 import com.qsc.battery.ui.design.charge.chargeColorsFromMiuix
 import com.qsc.battery.ui.design.charge.chargeColorsFromScheme
+import com.qsc.battery.ui.design.charge.chargeDimensFor
 import com.qsc.battery.ui.design.charge.chargeTypographyFromMaterial
+import com.qsc.battery.ui.design.charge.miuixSurfaceTones
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -107,6 +109,7 @@ fun QscTheme(
         LocalColorMode provides mode,
         LocalUiStyle provides settings.uiStyle,
         LocalBottomBarStyle provides settings.bottomBarStyle,
+        LocalEnableBlur provides (settings.enableBlur && settings.uiStyle == UiStyle.Miuix),
     ) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
@@ -118,6 +121,7 @@ fun QscTheme(
                     ChargeThemeProvider(
                         colors = colors,
                         typography = chargeTypographyFromMaterial(MaterialTheme.typography),
+                        dimens = chargeDimensFor(miuix = false),
                         content = content,
                     )
                 }
@@ -168,16 +172,14 @@ private fun MiuixThemeBranch(
         )
     }
     MiuixTheme(controller = controller) {
-        val raw = MiuixTheme.colorScheme
-        if (amoled) {
-            val pureBlackColors = raw.copy(background = Color.Black, surface = Color.Black)
-            val chargeColors = chargeColorsFromMiuix(pureBlackColors, dark = dark, amoled = true)
-            MiuixTheme(colors = pureBlackColors) {
-                ChargeThemeProvider(colors = chargeColors, content = content)
-            }
-        } else {
-            val chargeColors = chargeColorsFromMiuix(raw, dark = dark, amoled = false)
-            ChargeThemeProvider(colors = chargeColors, content = content)
+        val themed = miuixSurfaceTones(MiuixTheme.colorScheme, dark = dark, amoled = amoled)
+        val chargeColors = chargeColorsFromMiuix(themed, dark = dark, amoled = amoled)
+        MiuixTheme(colors = themed) {
+            ChargeThemeProvider(
+                colors = chargeColors,
+                dimens = chargeDimensFor(miuix = true),
+                content = content,
+            )
         }
     }
 }

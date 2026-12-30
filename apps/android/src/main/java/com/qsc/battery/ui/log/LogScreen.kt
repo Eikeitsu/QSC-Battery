@@ -352,7 +352,7 @@ private fun <T> groupConsecutive(items: List<T>, keyOf: (T) -> String): List<Pai
 
 @Composable
 private fun groupShape(index: Int, count: Int, isMiuix: Boolean): Shape {
-    val big = if (isMiuix) 16.dp else ChargeTheme.dimens.radiusLg
+    val big = if (isMiuix) 20.dp else ChargeTheme.dimens.radiusLg
     val small = if (isMiuix) 0.dp else 4.dp
     return RoundedCornerShape(
         topStart = if (index == 0) big else small,

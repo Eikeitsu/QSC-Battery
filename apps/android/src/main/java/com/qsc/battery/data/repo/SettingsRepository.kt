@@ -18,6 +18,7 @@ import com.qsc.battery.ui.theme.ChargeAnimConfig
 import com.qsc.battery.ui.theme.ChargeAnimShape
 import com.qsc.battery.ui.theme.ColorMode
 import com.qsc.battery.ui.theme.PaletteStyleName
+import com.qsc.battery.ui.theme.PredictiveBackController
 import com.qsc.battery.ui.theme.RingEffect
 import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.UiScale
@@ -48,6 +49,8 @@ class SettingsRepository(private val context: Context) {
         val batteryOrient = stringPreferencesKey("battery_orient")
         val batteryFill = stringPreferencesKey("battery_fill")
         val ringEffect = stringPreferencesKey("ring_effect")
+        val enableBlur = booleanPreferencesKey("enable_blur")
+        val enablePredictiveBack = booleanPreferencesKey("enable_predictive_back")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val updateChannel = stringPreferencesKey("update_channel")
 
@@ -73,6 +76,8 @@ class SettingsRepository(private val context: Context) {
             homeProfileSwitcher = prefs[Keys.homeProfileSwitcher] ?: false,
             activeConfigProfile = prefs[Keys.activeConfigProfile].orEmpty(),
             chargeAnim = readChargeAnim(prefs),
+            enableBlur = prefs[Keys.enableBlur] ?: true,
+            enablePredictiveBack = prefs[Keys.enablePredictiveBack] ?: true,
         )
     }
 
@@ -178,6 +183,22 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setActiveConfigProfile(name: String) {
         context.settingsStore.edit { it[Keys.activeConfigProfile] = name }
+    }
+
+    suspend fun setEnableBlur(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.enableBlur] = enabled }
+    }
+
+    suspend fun setEnablePredictiveBack(enabled: Boolean) {
+        context.settingsStore.edit { it[Keys.enablePredictiveBack] = enabled }
+        PredictiveBackController.persist(context, enabled)
+        PredictiveBackController.applyFlag(context, enabled)
+    }
+
+    suspend fun syncPredictiveBackMirror() {
+        val enabled = context.settingsStore.data.first()[Keys.enablePredictiveBack] ?: true
+        PredictiveBackController.persist(context, enabled)
+        PredictiveBackController.applyFlag(context, enabled)
     }
 
     suspend fun setChargeAnim(config: ChargeAnimConfig) {

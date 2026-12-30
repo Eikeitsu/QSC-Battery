@@ -71,7 +71,7 @@ data class ChargeDimens(
     val pageContentTop: Dp = 8.dp,
     val bottomBarContentGap: Dp = 20.dp,
     val radiusXl: Dp = 28.dp,
-    val radiusLg: Dp = 20.dp,
+    val radiusLg: Dp = 16.dp,
     val radiusMd: Dp = 12.dp,
     val radiusSm: Dp = 8.dp,
     val primaryButton: Dp = 48.dp,
@@ -131,7 +131,28 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
     )
 }
 
-/** HyperOS（miuix）配色方案 → 业务语义色。 */
+/** HyperOS 页面与卡片拉开层次：浅色卡片更亮，深色卡片逐级提亮。 */
+fun miuixSurfaceTones(miuix: Colors, dark: Boolean, amoled: Boolean): Colors {
+    if (amoled) {
+        return miuix.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceVariant = Color(0xFF050505),
+            surfaceContainer = Color(0xFF0C0C0C),
+            surfaceContainerHigh = Color(0xFF111111),
+            surfaceContainerHighest = Color(0xFF171717),
+        )
+    }
+    val page = miuix.surfaceContainer
+    val card = if (dark) miuix.surfaceContainerHighest else miuix.surface
+    return miuix.copy(
+        background = page,
+        surface = page,
+        surfaceContainer = card,
+    )
+}
+
+/** HyperOS（miuix）配色方案 → 业务语义色。调用前应先套 [miuixSurfaceTones]。 */
 fun chargeColorsFromMiuix(miuix: Colors, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = if (dark && amoled) Color.Black else miuix.background
     return ChargeColors(
@@ -204,6 +225,13 @@ val LocalChargeColors = staticCompositionLocalOf {
 }
 val LocalChargeTypography = staticCompositionLocalOf { chargeTypography() }
 val LocalChargeDimens = staticCompositionLocalOf { ChargeDimens() }
+
+/** HyperOS 页边距更紧，卡片圆角更大。 */
+fun chargeDimensFor(miuix: Boolean) = if (miuix) {
+    ChargeDimens(pageHorizontal = 12.dp, radiusLg = 20.dp, radiusXl = 24.dp)
+} else {
+    ChargeDimens(radiusXl = 28.dp, radiusLg = 16.dp, radiusMd = 12.dp, radiusSm = 8.dp)
+}
 
 object ChargeTheme {
     val colors: ChargeColors

@@ -1,8 +1,8 @@
 package com.qsc.battery.ui.more
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.AppContainer
@@ -36,8 +37,11 @@ import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargePageScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.theme.LocalUiStyle
+import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.update.UpdateTarget
 import com.qsc.battery.update.UpdateWork
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @Composable
 fun UpdatesScreen(
@@ -157,26 +161,44 @@ fun UpdatesScreen(
                 }
 
                 if (result == null && checking) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
-                            .background(ChargeTheme.colors.surface)
-                            .padding(horizontal = 16.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = ChargeTheme.colors.accent,
-                        )
-                        Text(
-                            text = t("android.updates.checking"),
-                            style = ChargeTheme.typography.caption,
-                            color = ChargeTheme.colors.muted,
-                            modifier = Modifier.padding(start = 10.dp),
-                        )
+                    val checkingBody: @Composable () -> Unit = {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = ChargeTheme.colors.accent,
+                            )
+                            Text(
+                                text = t("android.updates.checking"),
+                                style = ChargeTheme.typography.caption,
+                                color = ChargeTheme.colors.muted,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                    }
+                    if (LocalUiStyle.current == UiStyle.Material) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                            ),
+                        ) {
+                            checkingBody()
+                        }
+                    } else {
+                        MiuixCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = ChargeTheme.dimens.radiusLg,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            checkingBody()
+                        }
                     }
                 }
 

@@ -39,5 +39,6 @@ object ThemeBootGuard {
         pureBlack = false,
         dynamicColor = false,
         uiScale = UiScale.DEFAULT,
+        enableBlur = false,
     )
 }
