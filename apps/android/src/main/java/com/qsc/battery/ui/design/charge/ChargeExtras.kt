@@ -26,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SegmentedListItem
@@ -249,7 +250,7 @@ fun ChargeChoiceRow(
     val chipBlock: @Composable () -> Unit = {
         ChargeChipGroup(
             chips = all,
-            edgePadding = 16.dp,
+            edgePadding = if (LocalUiStyle.current == UiStyle.Material) 0.dp else 16.dp,
             scrollable = false,
             selectedId = if (isCustom) "__custom__" else selectedId,
             onSelect = { id ->
@@ -356,6 +357,9 @@ fun ChargeSearchBar(
         )
         return
     }
+    val searchColors = SearchBarDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
     DockedSearchBar(
         inputField = {
             SearchBarDefaults.InputField(
@@ -385,5 +389,6 @@ fun ChargeSearchBar(
         expanded = false,
         onExpandedChange = {},
         modifier = modifier.fillMaxWidth(),
+        colors = searchColors,
     ) {}
 }

@@ -218,14 +218,21 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
     val colors = ChargeTheme.colors
     val targetContainer = when (item.tone) {
         MetricTone.Danger -> colors.dangerContainer
+
         MetricTone.Caution -> colors.warn.copy(alpha = 0.16f).compositeOver(colors.surface)
-        MetricTone.Positive -> colors.accentContainer
+
+        MetricTone.Positive -> if (LocalUiStyle.current == UiStyle.Material) {
+            cardContainerColor()
+        } else {
+            colors.accentContainer
+        }
+
         MetricTone.Normal -> cardContainerColor()
     }
     val targetValue = when (item.tone) {
         MetricTone.Danger -> colors.onDangerContainer
         MetricTone.Caution -> colors.warn
-        MetricTone.Positive -> colors.onAccentContainer
+        MetricTone.Positive -> if (LocalUiStyle.current == UiStyle.Material) colors.ink else colors.onAccentContainer
         MetricTone.Normal -> colors.ink
     }
     val container by animateColorAsState(targetContainer, tween(280), label = "metricBg")
@@ -243,14 +250,25 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
                     Icon(
                         imageVector = item.icon,
                         contentDescription = null,
-                        tint = if (item.tone == MetricTone.Normal) colors.accent else valueColor,
+                        tint = when {
+                            LocalUiStyle.current == UiStyle.Material && item.tone == MetricTone.Normal ->
+                                MaterialTheme.colorScheme.onSurfaceVariant
+
+                            item.tone == MetricTone.Normal -> colors.accent
+
+                            else -> valueColor
+                        },
                         modifier = Modifier.size(18.dp),
                     )
                 }
                 Text(
                     text = item.label,
                     style = ChargeTheme.typography.caption,
-                    color = if (item.tone == MetricTone.Normal) colors.muted else valueColor.copy(alpha = 0.8f),
+                    color = if (item.tone == MetricTone.Normal || LocalUiStyle.current == UiStyle.Material) {
+                        colors.muted
+                    } else {
+                        valueColor.copy(alpha = 0.8f)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -270,7 +288,11 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
                 Text(
                     text = item.sublabel,
                     style = ChargeTheme.typography.caption,
-                    color = if (item.tone == MetricTone.Normal) colors.muted else valueColor.copy(alpha = 0.8f),
+                    color = if (item.tone == MetricTone.Normal || LocalUiStyle.current == UiStyle.Material) {
+                        colors.muted
+                    } else {
+                        valueColor.copy(alpha = 0.8f)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

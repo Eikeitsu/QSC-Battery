@@ -230,7 +230,7 @@ val LocalChargeDimens = staticCompositionLocalOf { ChargeDimens() }
 fun chargeDimensFor(miuix: Boolean) = if (miuix) {
     ChargeDimens(pageHorizontal = 12.dp, radiusLg = 20.dp, radiusXl = 24.dp)
 } else {
-    ChargeDimens(radiusXl = 28.dp, radiusLg = 16.dp, radiusMd = 12.dp, radiusSm = 8.dp)
+    ChargeDimens(sectionGap = 24.dp, radiusXl = 28.dp, radiusLg = 16.dp, radiusMd = 12.dp, radiusSm = 8.dp)
 }
 
 object ChargeTheme {

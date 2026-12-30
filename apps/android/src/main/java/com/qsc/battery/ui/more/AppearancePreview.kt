@@ -1,5 +1,6 @@
 package com.qsc.battery.ui.more
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -155,7 +156,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(cardShape)
-                            .background(colors.accentContainer)
+                            .background(colors.surface)
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -258,7 +259,11 @@ internal fun UiStyleOptionCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (selected) colors.onAccentContainer else colors.ink.copy(alpha = 0.85f),
+                    tint = if (selected && LocalUiStyle.current != UiStyle.Material) {
+                        colors.onAccentContainer
+                    } else {
+                        colors.ink.copy(alpha = 0.85f)
+                    },
                     modifier = Modifier.size(22.dp),
                 )
                 if (selected) {
@@ -281,14 +286,18 @@ internal fun UiStyleOptionCard(
             Text(
                 text = title,
                 style = ChargeTheme.typography.headline,
-                color = if (selected) colors.onAccentContainer else colors.ink,
+                color = if (selected && LocalUiStyle.current != UiStyle.Material) colors.onAccentContainer else colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = ChargeTheme.typography.caption,
-                color = if (selected) colors.onAccentContainer.copy(alpha = 0.8f) else colors.muted,
+                color = if (selected && LocalUiStyle.current != UiStyle.Material) {
+                    colors.onAccentContainer.copy(alpha = 0.8f)
+                } else {
+                    colors.muted
+                },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -298,14 +307,22 @@ internal fun UiStyleOptionCard(
         Card(
             onClick = onClick,
             modifier = modifier,
+            border = BorderStroke(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+            ),
             colors = CardDefaults.cardColors(
                 containerColor = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    MaterialTheme.colorScheme.secondaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceBright
                 },
                 contentColor = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onSecondaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },

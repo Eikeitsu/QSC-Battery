@@ -132,7 +132,7 @@ fun ChargeSectionHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -377,12 +377,27 @@ fun ChargeIconTile(
     tint: Color = Color.Unspecified,
 ) {
     if (LocalUiStyle.current == UiStyle.Material) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else tint,
-            modifier = modifier.size(24.dp),
-        )
+        val scheme = MaterialTheme.colorScheme
+        val iconColor = if (tint == Color.Unspecified) scheme.onSurfaceVariant else tint
+        val container = if (tint == Color.Unspecified) {
+            scheme.surfaceContainerHighest
+        } else {
+            tint.copy(alpha = 0.16f)
+        }
+        Box(
+            modifier = modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(container),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         return
     }
     val container = if (tint == Color.Unspecified) ChargeTheme.colors.surfaceHigh else tint.copy(alpha = 0.14f)

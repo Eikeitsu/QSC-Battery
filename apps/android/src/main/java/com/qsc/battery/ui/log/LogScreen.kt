@@ -397,7 +397,7 @@ private fun LogDateHeader(date: String, first: Boolean) {
             ChargeTheme.typography.label
         },
         color = if (LocalUiStyle.current == UiStyle.Material) {
-            MaterialTheme.colorScheme.primary
+            MaterialTheme.colorScheme.onSurfaceVariant
         } else {
             ChargeTheme.colors.ink.copy(alpha = 0.85f)
         },

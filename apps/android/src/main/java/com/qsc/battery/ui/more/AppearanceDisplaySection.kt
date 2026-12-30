@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,12 +25,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeHeaderAction
+import com.qsc.battery.ui.design.charge.ChargeIconTile
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeSlider
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.design.charge.chargeSectionItem
+import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiScale
+import com.qsc.battery.ui.theme.UiStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -70,6 +74,7 @@ private fun UiScaleItem(
     onCommit: (Float) -> Unit,
 ) {
     val colors = ChargeTheme.colors
+    val isMaterial = LocalUiStyle.current == UiStyle.Material
     // 拖动中只更新本地值，松手再写入：缩放会重排整页，边拖边应用会让滑块跑出手指下方
     var draft by remember(scale) { mutableFloatStateOf(scale) }
     Column(
@@ -82,14 +87,21 @@ private fun UiScaleItem(
             modifier = Modifier.heightIn(min = 28.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.ZoomIn,
-                contentDescription = null,
-                tint = colors.ink.copy(alpha = 0.85f),
-                modifier = Modifier
-                    .padding(end = 16.dp)
-                    .size(24.dp),
-            )
+            if (isMaterial) {
+                ChargeIconTile(
+                    icon = Icons.Outlined.ZoomIn,
+                    modifier = Modifier.padding(end = 16.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.ZoomIn,
+                    contentDescription = null,
+                    tint = colors.ink.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .padding(end = 16.dp)
+                        .size(24.dp),
+                )
+            }
             Text(
                 text = t("android.appearance.ui_scale"),
                 style = ChargeTheme.typography.body,
@@ -99,7 +111,7 @@ private fun UiScaleItem(
             Text(
                 text = (draft * 100).roundToInt().toString() + "%",
                 style = ChargeTheme.typography.label,
-                color = colors.accent,
+                color = if (isMaterial) MaterialTheme.colorScheme.onSurfaceVariant else colors.accent,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }

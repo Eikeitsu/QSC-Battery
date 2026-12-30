@@ -46,7 +46,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 标准列表行：
  * - [showChevron] 默认为 false，仅真正跳转到新页面或打开选择器的入口传 true，杜绝假右箭头。
- * - 行首图标采用 24dp 线性图标，同一分组内要么都带图标，要么都不带。
+ * - 行首图标使用圆形底托，同一分组内要么都带图标，要么都不带。
  */
 @Composable
 fun ChargeListRow(
@@ -68,9 +68,13 @@ fun ChargeListRow(
     val baseIconTint = when {
         iconTint != Color.Unspecified -> iconTint
         isMiuix -> ChargeTheme.colors.muted
-        else -> ChargeTheme.colors.ink.copy(alpha = 0.85f)
+        else -> Color.Unspecified
     }
-    val resolvedIconTint = if (dimmed && !isMiuix) baseIconTint.copy(alpha = 0.4f) else baseIconTint
+    val resolvedIconTint = when {
+        dimmed && !isMiuix && baseIconTint != Color.Unspecified -> baseIconTint.copy(alpha = 0.4f)
+        dimmed && !isMiuix -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+        else -> baseIconTint
+    }
 
     if (LocalUiStyle.current == UiStyle.Miuix) {
         val displayTitle = if (modified) "$title •" else title
@@ -161,11 +165,7 @@ fun ChargeListRow(
     }
     val leading: (@Composable () -> Unit)? = leadingIcon?.let { icon ->
         {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
+            ChargeIconTile(icon = icon, tint = resolvedIconTint)
         }
     }
     val trailingContent: (@Composable () -> Unit)? = if (hasEnd) {
@@ -274,8 +274,7 @@ fun ChargeToggleRow(
     }
     val showReset = modified && onReset != null
     SegmentedListItem(
-        checked = checked,
-        onCheckedChange = { on -> if (enabled) change(on) },
+        onClick = { if (enabled) change(!checked) },
         shapes = rememberChargeSegmentShapes(),
         enabled = enabled,
         colors = chargeSegmentedColors(),
@@ -283,13 +282,7 @@ fun ChargeToggleRow(
             @Composable { Text(text = text) }
         },
         leadingContent = leadingIcon?.let { icon ->
-            @Composable {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            @Composable { ChargeIconTile(icon = icon) }
         },
         trailingContent = {
             Row(
@@ -303,6 +296,7 @@ fun ChargeToggleRow(
                     checked = checked,
                     onCheckedChange = null,
                     enabled = enabled,
+                    colors = chargeSwitchColors(),
                     thumbContent = if (checked) {
                         {
                             Icon(

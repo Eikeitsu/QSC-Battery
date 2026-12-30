@@ -50,6 +50,7 @@ import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
 import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.ui.design.charge.chargeSegmentedColors
+import com.qsc.battery.ui.design.charge.chargeSwitchColors
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalUiStyle
@@ -119,13 +120,22 @@ internal fun HomeMasterSwitch(
 ) {
     val colors = ChargeTheme.colors
     val haptics = rememberChargeHaptics()
+    val material = LocalUiStyle.current == UiStyle.Material
     val container by animateColorAsState(
-        targetValue = if (enabled) colors.accentContainer else cardContainerColor(),
+        targetValue = when {
+            material -> MaterialTheme.colorScheme.surfaceBright
+            enabled -> colors.accentContainer
+            else -> cardContainerColor()
+        },
         animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
         label = "masterBg",
     )
     val content by animateColorAsState(
-        targetValue = if (enabled) colors.onAccentContainer else colors.ink,
+        targetValue = when {
+            material -> MaterialTheme.colorScheme.onSurface
+            enabled -> colors.onAccentContainer
+            else -> colors.ink
+        },
         animationSpec = tween(ChargeMotion.DURATION_MEDIUM),
         label = "masterFg",
     )
@@ -141,7 +151,12 @@ internal fun HomeMasterSwitch(
         ) {
             ChargeIconTile(
                 icon = Icons.Outlined.PowerSettingsNew,
-                tint = if (enabled) colors.onAccentContainer else colors.muted,
+                tint = when {
+                    material && enabled -> MaterialTheme.colorScheme.primary
+                    material -> MaterialTheme.colorScheme.onSurfaceVariant
+                    enabled -> colors.onAccentContainer
+                    else -> colors.muted
+                },
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -164,6 +179,7 @@ internal fun HomeMasterSwitch(
                 Switch(
                     checked = enabled,
                     onCheckedChange = toggle,
+                    colors = chargeSwitchColors(),
                     thumbContent = if (enabled) {
                         {
                             Icon(

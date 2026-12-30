@@ -77,6 +77,11 @@ fun chargeSegmentedColors(): ListItemColors = ListItemDefaults.segmentedColors(
     containerColor = MaterialTheme.colorScheme.surfaceBright,
     disabledContainerColor = MaterialTheme.colorScheme.surfaceBright,
     supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    selectedLeadingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    selectedTrailingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    selectedSupportingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
 )
 
 /** 自定义分段块：沿用分段列表外形与底色。 */

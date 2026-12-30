@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -16,8 +17,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,13 +60,18 @@ fun ChargeStatusChip(
             ChargeChipTone.Caution -> scheme.tertiaryContainer to scheme.onTertiaryContainer
             ChargeChipTone.Warn -> scheme.errorContainer to scheme.onErrorContainer
         }
-        AssistChip(
-            onClick = {},
-            modifier = modifier,
-            enabled = false,
-            label = { Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = if (showDot) {
-                {
+        Surface(
+            modifier = modifier.heightIn(min = 24.dp),
+            shape = CircleShape,
+            color = container,
+            contentColor = content,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (showDot) {
                     Box(
                         modifier = Modifier
                             .size(6.dp)
@@ -74,19 +79,14 @@ fun ChargeStatusChip(
                             .background(content),
                     )
                 }
-            } else {
-                null
-            },
-            colors = AssistChipDefaults.assistChipColors(
-                containerColor = container,
-                labelColor = content,
-                leadingIconContentColor = content,
-                disabledContainerColor = container,
-                disabledLabelColor = content,
-                disabledLeadingIconContentColor = content,
-            ),
-            border = null,
-        )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         return
     }
     val colors = ChargeTheme.colors
