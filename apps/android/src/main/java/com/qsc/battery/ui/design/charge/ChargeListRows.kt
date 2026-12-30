@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -39,6 +40,7 @@ import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -46,7 +48,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 标准列表行：
  * - [showChevron] 默认为 false，仅真正跳转到新页面或打开选择器的入口传 true，杜绝假右箭头。
- * - 行首图标使用圆形底托，同一分组内要么都带图标，要么都不带。
+ * - Material 3 行首图标为 24dp，同一分组内要么都带图标，要么都不带。
  */
 @Composable
 fun ChargeListRow(
@@ -165,7 +167,16 @@ fun ChargeListRow(
     }
     val leading: (@Composable () -> Unit)? = leadingIcon?.let { icon ->
         {
-            ChargeIconTile(icon = icon, tint = resolvedIconTint)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (resolvedIconTint == Color.Unspecified) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    resolvedIconTint
+                },
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
     val trailingContent: (@Composable () -> Unit)? = if (hasEnd) {
@@ -180,6 +191,7 @@ fun ChargeListRow(
                 if (!value.isNullOrBlank()) {
                     Text(
                         text = value,
+                        style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 200.dp),
@@ -282,7 +294,14 @@ fun ChargeToggleRow(
             @Composable { Text(text = text) }
         },
         leadingContent = leadingIcon?.let { icon ->
-            @Composable { ChargeIconTile(icon = icon) }
+            @Composable {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         },
         trailingContent = {
             Row(
@@ -352,7 +371,7 @@ fun ChargeRadioRow(
     )
 }
 
-/** 单选设置行：右侧显示当前选项，点按后在底部抽屉里选择。 */
+/** 单选设置行：HyperOS 用下拉菜单，Material 3 用底部抽屉。 */
 @Composable
 fun <T> ChargePickerRow(
     title: String,
@@ -361,6 +380,37 @@ fun <T> ChargePickerRow(
     leadingIcon: ImageVector? = null,
     onSelect: (T) -> Unit,
 ) {
+    val haptics = rememberChargeHaptics()
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+        OverlayDropdownPreference(
+            items = options.map { it.second },
+            selectedIndex = selectedIndex,
+            title = title,
+            startAction = leadingIcon?.let { icon ->
+                {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = ChargeTheme.colors.muted,
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .size(22.dp),
+                    )
+                }
+            },
+            maxHeight = 420.dp,
+            renderInRootScaffold = false,
+            onSelectedIndexChange = { index ->
+                val next = options.getOrNull(index)?.first ?: return@OverlayDropdownPreference
+                if (next != selected) {
+                    haptics.tick()
+                    onSelect(next)
+                }
+            },
+        )
+        return
+    }
     var open by remember { mutableStateOf(false) }
     ChargeListRow(
         title = title,
@@ -369,25 +419,24 @@ fun <T> ChargePickerRow(
         showChevron = true,
         onClick = { open = true },
     )
-    if (open) {
-        ChargeBottomSheet(onDismissRequest = { open = false }, title = title) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                ChargeSection {
-                    options.forEach { (value, label) ->
-                        ChargeRadioRow(
-                            title = label,
-                            selected = value == selected,
-                            onClick = {
-                                open = false
-                                if (value != selected) onSelect(value)
-                            },
-                        )
-                    }
+    ChargeBottomSheet(show = open, onDismissRequest = { open = false }, title = title) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .selectableGroup(),
+        ) {
+            ChargeSection {
+                options.forEach { (value, label) ->
+                    ChargeRadioRow(
+                        title = label,
+                        selected = value == selected,
+                        onClick = {
+                            open = false
+                            if (value != selected) onSelect(value)
+                        },
+                    )
                 }
             }
         }

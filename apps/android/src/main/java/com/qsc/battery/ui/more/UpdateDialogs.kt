@@ -12,8 +12,8 @@ internal fun UpdateCiConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    if (!visible) return
     ChargeDialog(
+        show = visible,
         title = t("android.updates.ci_title"),
         summary = t("android.updates.ci_body"),
         onDismissRequest = onDismiss,
@@ -30,7 +30,6 @@ internal fun UpdateSwitchConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: (UpdateTarget, UpdateCheckResult?) -> Unit,
 ) {
-    if (target == null) return
     val r = result
     val summary = when (target) {
         UpdateTarget.Daemon ->
@@ -50,13 +49,16 @@ internal fun UpdateSwitchConfirmDialog(
                 "android.updates.switch_app_body",
                 mapOf("version" to (r?.appRemote?.version ?: "--")),
             )
+
+        null -> ""
     }
     ChargeDialog(
+        show = target != null,
         title = t("android.updates.switch_back_title"),
         summary = summary,
         onDismissRequest = onDismiss,
         confirmText = t("android.updates.confirm_switch"),
-        onConfirm = { onConfirm(target, r) },
+        onConfirm = { if (target != null) onConfirm(target, r) },
         dismissText = t("android.common.cancel"),
     )
 }

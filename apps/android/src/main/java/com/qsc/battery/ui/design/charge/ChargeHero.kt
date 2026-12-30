@@ -193,14 +193,14 @@ data class ChargeMetricItem(
 fun ChargeMetricCards(metrics: List<ChargeMetricItem>, columns: Int = 3) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         metrics.chunked(columns.coerceAtLeast(1)).forEach { row ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 row.forEach { item ->
                     ChargeMetricTile(item = item, modifier = Modifier.weight(1f).fillMaxHeight())
@@ -258,12 +258,18 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
 
                             else -> valueColor
                         },
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(
+                            if (LocalUiStyle.current == UiStyle.Material) 24.dp else 18.dp,
+                        ),
                     )
                 }
                 Text(
                     text = item.label,
-                    style = ChargeTheme.typography.caption,
+                    style = if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.typography.labelLarge
+                    } else {
+                        ChargeTheme.typography.caption
+                    },
                     color = if (item.tone == MetricTone.Normal || LocalUiStyle.current == UiStyle.Material) {
                         colors.muted
                     } else {
@@ -277,7 +283,11 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
             ChargeRollingText(value = item.value) { shown ->
                 Text(
                     text = shown,
-                    style = ChargeTheme.typography.title,
+                    style = if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.typography.titleLarge
+                    } else {
+                        ChargeTheme.typography.title
+                    },
                     color = valueColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -287,7 +297,11 @@ private fun ChargeMetricTile(item: ChargeMetricItem, modifier: Modifier = Modifi
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = item.sublabel,
-                    style = ChargeTheme.typography.caption,
+                    style = if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.typography.bodySmall
+                    } else {
+                        ChargeTheme.typography.caption
+                    },
                     color = if (item.tone == MetricTone.Normal || LocalUiStyle.current == UiStyle.Material) {
                         colors.muted
                     } else {

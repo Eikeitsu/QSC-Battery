@@ -74,7 +74,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
                 .rotate(if (leaving) 0f else tilt.value),
             shape = RoundedCornerShape(36.dp),
             color = ChargeTheme.colors.surface,
-            shadowElevation = 10.dp,
+            shadowElevation = 0.dp,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 36.dp, vertical = 28.dp),

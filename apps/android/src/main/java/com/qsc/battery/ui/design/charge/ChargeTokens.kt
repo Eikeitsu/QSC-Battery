@@ -123,7 +123,7 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
         danger = scheme.error,
         dangerContainer = scheme.errorContainer,
         onDangerContainer = scheme.onErrorContainer,
-        warn = if (dark) Color(0xFFFFB95C) else Color(0xFF8F5300),
+        warn = scheme.tertiary,
         success = if (dark) Color(0xFF7DD99E) else Color(0xFF1B6D3F),
         stroke = scheme.outlineVariant,
         outline = scheme.outline,
@@ -208,10 +208,10 @@ fun chargeTypography(base: Typography = BaseTypography) = ChargeTypography(
     mono = MonoTypography,
 )
 
-/** Material 3：直接映射 [Typography] 角色，避免再手写字号。 */
+/** Material 3：按系统角色映射字号，列表标题用 bodyLarge，辅助说明用 bodyMedium。 */
 fun chargeTypographyFromMaterial(base: Typography) = ChargeTypography(
-    display = base.displayMedium.copy(fontFeatureSettings = "tnum"),
-    largeTitle = base.headlineMedium,
+    display = base.displaySmall.copy(fontFeatureSettings = "tnum"),
+    largeTitle = base.headlineLarge,
     title = base.titleLarge,
     headline = base.titleMedium,
     body = base.bodyLarge,
@@ -228,7 +228,7 @@ val LocalChargeDimens = staticCompositionLocalOf { ChargeDimens() }
 
 /** HyperOS 页边距更紧，卡片圆角更大。 */
 fun chargeDimensFor(miuix: Boolean) = if (miuix) {
-    ChargeDimens(pageHorizontal = 12.dp, radiusLg = 20.dp, radiusXl = 24.dp)
+    ChargeDimens(pageHorizontal = 12.dp, sectionGap = 12.dp, radiusLg = 20.dp, radiusXl = 24.dp)
 } else {
     ChargeDimens(sectionGap = 24.dp, radiusXl = 28.dp, radiusLg = 16.dp, radiusMd = 12.dp, radiusSm = 8.dp)
 }

@@ -34,6 +34,7 @@ internal fun DonateDialog(
     scope: CoroutineScope,
     onDismiss: () -> Unit,
     onMessage: suspend (String) -> Unit,
+    show: Boolean = true,
 ) {
     val context = LocalContext.current
     val canSave = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
@@ -41,6 +42,7 @@ internal fun DonateDialog(
     val failedText = t("android.common.save_failed")
     val shareTitle = t("android.more.donate")
     ChargeDialog(
+        show = show,
         title = t("android.more.donate"),
         summary = t("android.more.donate_dialog_body"),
         onDismissRequest = onDismiss,

@@ -23,6 +23,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -89,36 +90,46 @@ internal fun MoreInfoCard(
     onOpenUpdates: () -> Unit,
 ) {
     val colors = ChargeTheme.colors
+    val material = LocalUiStyle.current == UiStyle.Material
     val infoBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(
-                modifier = Modifier.padding(start = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(colors.accentContainer),
+                        .background(
+                            if (material) MaterialTheme.colorScheme.primaryContainer else colors.accentContainer,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.BatteryChargingFull,
                         contentDescription = null,
-                        tint = colors.onAccentContainer,
-                        modifier = Modifier.size(26.dp),
+                        tint = if (material) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            colors.onAccentContainer
+                        },
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = t("app.name"), style = ChargeTheme.typography.title, color = colors.ink)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = t("app.name"),
+                        style = if (material) MaterialTheme.typography.titleLarge else ChargeTheme.typography.title,
+                        color = if (material) MaterialTheme.colorScheme.onSurface else colors.ink,
+                    )
                     Text(
                         text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                        style = ChargeTheme.typography.caption,
-                        color = colors.muted,
+                        style = if (material) MaterialTheme.typography.bodyMedium else ChargeTheme.typography.caption,
+                        color = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
                     )
                 }
             }
@@ -158,46 +169,48 @@ internal fun MoreInfoCard(
 @Composable
 private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null) {
     val colors = ChargeTheme.colors
+    val material = LocalUiStyle.current == UiStyle.Material
+    val scheme = MaterialTheme.colorScheme
     val dot = when (cell.tone) {
-        ChargeChipTone.Ok -> colors.success
-        ChargeChipTone.Warn -> colors.danger
-        ChargeChipTone.Caution -> colors.warn
-        ChargeChipTone.Update -> colors.accent
-        ChargeChipTone.Neutral -> colors.muted
+        ChargeChipTone.Ok -> if (material) scheme.secondary else colors.success
+        ChargeChipTone.Warn -> if (material) scheme.error else colors.danger
+        ChargeChipTone.Caution -> if (material) scheme.tertiary else colors.warn
+        ChargeChipTone.Update -> if (material) scheme.primary else colors.accent
+        ChargeChipTone.Neutral -> if (material) scheme.onSurfaceVariant else colors.muted
     }
     val cellBody: @Composable () -> Unit = {
-        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(8.dp)
                         .clip(CircleShape)
                         .background(dot),
                 )
                 Text(
                     text = cell.label,
-                    style = ChargeTheme.typography.caption,
-                    color = colors.muted,
+                    style = if (material) MaterialTheme.typography.labelLarge else ChargeTheme.typography.caption,
+                    color = if (material) scheme.onSurfaceVariant else colors.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = cell.value,
-                style = ChargeTheme.typography.label,
-                color = colors.ink,
+                style = if (material) MaterialTheme.typography.titleSmall else ChargeTheme.typography.label,
+                color = if (material) scheme.onSurface else colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!cell.detail.isNullOrBlank()) {
                 Text(
                     text = cell.detail,
-                    style = ChargeTheme.typography.caption,
-                    color = colors.muted,
+                    style = if (material) MaterialTheme.typography.bodySmall else ChargeTheme.typography.caption,
+                    color = if (material) scheme.onSurfaceVariant else colors.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -205,20 +218,16 @@ private fun RowScope.InfoCell(cell: MoreInfoCell, onClick: (() -> Unit)? = null)
         }
     }
     if (LocalUiStyle.current == UiStyle.Material) {
-        val cardModifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-        val cardColors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        )
-        if (onClick != null) {
-            Card(onClick = onClick, modifier = cardModifier, colors = cardColors) {
-                cellBody()
-            }
-        } else {
-            Card(modifier = cardModifier, colors = cardColors) {
-                cellBody()
-            }
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            cellBody()
         }
     } else {
         Column(

@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeHeaderAction
-import com.qsc.battery.ui.design.charge.ChargeIconTile
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeSlider
 import com.qsc.battery.ui.design.charge.ChargeTheme
@@ -87,38 +86,35 @@ private fun UiScaleItem(
             modifier = Modifier.heightIn(min = 28.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (isMaterial) {
-                ChargeIconTile(
-                    icon = Icons.Outlined.ZoomIn,
-                    modifier = Modifier.padding(end = 16.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.ZoomIn,
-                    contentDescription = null,
-                    tint = colors.ink.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .size(24.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.ZoomIn,
+                contentDescription = null,
+                tint = if (isMaterial) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    colors.ink.copy(alpha = 0.85f)
+                },
+                modifier = Modifier
+                    .padding(end = 16.dp)
+                    .size(24.dp),
+            )
             Text(
                 text = t("android.appearance.ui_scale"),
-                style = ChargeTheme.typography.body,
-                color = colors.ink,
+                style = if (isMaterial) MaterialTheme.typography.bodyLarge else ChargeTheme.typography.body,
+                color = if (isMaterial) MaterialTheme.colorScheme.onSurface else colors.ink,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = (draft * 100).roundToInt().toString() + "%",
-                style = ChargeTheme.typography.label,
+                style = if (isMaterial) MaterialTheme.typography.labelLarge else ChargeTheme.typography.label,
                 color = if (isMaterial) MaterialTheme.colorScheme.onSurfaceVariant else colors.accent,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
         Text(
             text = t("android.appearance.ui_scale_summary"),
-            style = ChargeTheme.typography.caption,
-            color = colors.muted,
+            style = if (isMaterial) MaterialTheme.typography.bodyMedium else ChargeTheme.typography.caption,
+            color = if (isMaterial) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
         )
         ChargeSlider(
             value = draft,

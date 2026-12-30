@@ -22,16 +22,19 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,20 +64,20 @@ fun ChargeStatusChip(
             ChargeChipTone.Warn -> scheme.errorContainer to scheme.onErrorContainer
         }
         Surface(
-            modifier = modifier.heightIn(min = 24.dp),
-            shape = CircleShape,
+            modifier = modifier.heightIn(min = 32.dp),
+            shape = MaterialTheme.shapes.small,
             color = container,
             contentColor = content,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (showDot) {
                     Box(
                         modifier = Modifier
-                            .size(6.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(content),
                     )
@@ -208,6 +211,51 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
         ) {
             Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
             Text(text = text, style = ChargeTheme.typography.body, color = fg)
+        }
+    }
+}
+
+/** 内容切换：MD3 SecondaryTabRow / HyperOS TabRowWithContour。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChargeTabs(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberChargeHaptics()
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        ChargeSegmented(
+            options = options,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            modifier = modifier,
+        )
+        return
+    }
+    SecondaryTabRow(
+        selectedTabIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
+        modifier = modifier.fillMaxWidth(),
+        containerColor = Color.Transparent,
+        divider = {},
+    ) {
+        options.forEachIndexed { index, label ->
+            Tab(
+                selected = index == selectedIndex,
+                onClick = {
+                    if (index != selectedIndex) haptics.tick()
+                    onSelect(index)
+                },
+                text = {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+            )
         }
     }
 }

@@ -114,7 +114,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
             modifier = Modifier.width(176.dp),
             shape = RoundedCornerShape(20.dp),
             color = colors.background,
-            shadowElevation = 2.dp,
+            shadowElevation = 0.dp,
         ) {
             Column {
                 Column(

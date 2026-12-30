@@ -194,15 +194,14 @@ fun AppearanceScreen(
         }
     }
 
-    if (showAnimSheet) {
-        ChargeAnimConfigSheet(
-            config = settings.chargeAnim,
-            onChange = { next ->
-                scope.launch { container.settingsRepository.setChargeAnim(next) }
-            },
-            onDismiss = { showAnimSheet = false },
-        )
-    }
+    ChargeAnimConfigSheet(
+        show = showAnimSheet,
+        config = settings.chargeAnim,
+        onChange = { next ->
+            scope.launch { container.settingsRepository.setChargeAnim(next) }
+        },
+        onDismiss = { showAnimSheet = false },
+    )
 }
 
 @Composable

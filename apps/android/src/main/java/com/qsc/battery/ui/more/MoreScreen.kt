@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -262,29 +263,30 @@ fun MoreScreen(
         }
     }
 
-    if (languageDialog) {
-        fun selectLanguage(selection: String) {
-            languageDialog = false
-            scope.launch {
-                val moduleWritten = container.localeRepository.setLocale(selection)
-                val message = if (moduleWritten) {
-                    container.localeRepository.messages.value.t("android.language.saved")
-                } else {
-                    container.localeRepository.messages.value.t("android.language.module_write_failed")
-                }
-                snackbar.showSnackbar(message)
+    fun selectLanguage(selection: String) {
+        languageDialog = false
+        scope.launch {
+            val moduleWritten = container.localeRepository.setLocale(selection)
+            val message = if (moduleWritten) {
+                container.localeRepository.messages.value.t("android.language.saved")
+            } else {
+                container.localeRepository.messages.value.t("android.language.module_write_failed")
             }
+            snackbar.showSnackbar(message)
         }
-        val activeLang = when (languageSelection) {
-            LocaleRepository.DEFAULT_LOCALE, LocaleRepository.ENGLISH_LOCALE -> languageSelection
-            else -> LocaleRepository.SYSTEM_LOCALE
-        }
-        ChargeDialog(
-            title = t("android.language.title"),
-            onDismissRequest = { languageDialog = false },
-            dismissText = t("android.common.cancel"),
-        ) {
-            ChargeSection {
+    }
+    val activeLang = when (languageSelection) {
+        LocaleRepository.DEFAULT_LOCALE, LocaleRepository.ENGLISH_LOCALE -> languageSelection
+        else -> LocaleRepository.SYSTEM_LOCALE
+    }
+    ChargeDialog(
+        show = languageDialog,
+        title = t("android.language.title"),
+        onDismissRequest = { languageDialog = false },
+        dismissText = t("android.common.cancel"),
+    ) {
+        ChargeSection {
+            Column(modifier = Modifier.selectableGroup()) {
                 ChargeRadioRow(
                     title = t("android.language.system"),
                     selected = activeLang == LocaleRepository.SYSTEM_LOCALE,
@@ -301,44 +303,42 @@ fun MoreScreen(
                     onClick = { selectLanguage(LocaleRepository.ENGLISH_LOCALE) },
                 )
             }
-            ChargeSecondaryButton(
-                text = t("android.language.refresh"),
-                onClick = {
-                    languageDialog = false
-                    scope.launch {
-                        val ok = container.localeRepository.refreshLanguagePack()
-                        snackbar.showSnackbar(
-                            container.localeRepository.messages.value.t(
-                                if (ok) {
-                                    "android.language.refresh_success"
-                                } else {
-                                    "android.language.refresh_failed"
-                                },
-                            ),
-                        )
-                    }
-                },
-            )
         }
-    }
-
-    if (tileSheet) {
-        ChargeDialog(
-            title = t("android.more.permissions.tiles"),
-            summary = t("android.more.dialog.tiles_body"),
-            onDismissRequest = { tileSheet = false },
-            confirmText = t("android.common.got_it"),
-            onConfirm = { tileSheet = false },
+        ChargeSecondaryButton(
+            text = t("android.language.refresh"),
+            onClick = {
+                languageDialog = false
+                scope.launch {
+                    val ok = container.localeRepository.refreshLanguagePack()
+                    snackbar.showSnackbar(
+                        container.localeRepository.messages.value.t(
+                            if (ok) {
+                                "android.language.refresh_success"
+                            } else {
+                                "android.language.refresh_failed"
+                            },
+                        ),
+                    )
+                }
+            },
         )
     }
 
-    if (donateDialog) {
-        DonateDialog(
-            scope = scope,
-            onDismiss = { donateDialog = false },
-            onMessage = { snackbar.showSnackbar(it) },
-        )
-    }
+    ChargeDialog(
+        show = tileSheet,
+        title = t("android.more.permissions.tiles"),
+        summary = t("android.more.dialog.tiles_body"),
+        onDismissRequest = { tileSheet = false },
+        confirmText = t("android.common.got_it"),
+        onConfirm = { tileSheet = false },
+    )
+
+    DonateDialog(
+        show = donateDialog,
+        scope = scope,
+        onDismiss = { donateDialog = false },
+        onMessage = { snackbar.showSnackbar(it) },
+    )
 }
 
 private const val DOCS_URL = "https://eikeitsu.github.io/QSC-Battery/"

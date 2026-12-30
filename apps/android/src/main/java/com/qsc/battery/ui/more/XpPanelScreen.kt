@@ -38,6 +38,7 @@ import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
 import com.qsc.battery.ui.design.charge.ChargeChipTone
+import com.qsc.battery.ui.design.charge.ChargeListLeading
 import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeScrollSubpage
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
@@ -368,11 +369,7 @@ private fun XpStepRow(
             shapes = rememberChargeSegmentShapes(),
             colors = chargeSegmentedColors(),
             leadingContent = {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                )
+                ChargeListLeading(icon = icon, tint = tint)
             },
             trailingContent = { ChargeStatusChip(text = badgeText, tone = tone) },
             supportingContent = { Text(text = summary) },

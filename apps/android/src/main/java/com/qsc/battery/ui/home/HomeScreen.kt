@@ -176,7 +176,7 @@ fun HomeScreen(
                 ) { current ->
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         when (current) {
                             HomePhase.Loading -> ChargeHomeSkeleton()
@@ -241,17 +241,16 @@ fun HomeScreen(
         }
     }
 
-    if (showProfileSheet) {
-        HomeConfigProfileSheet(
-            names = ui.configProfiles,
-            selectedName = theme.activeConfigProfile.ifBlank { null },
-            onSelect = { name ->
-                vm.applyConfigProfile(name)
-                showProfileSheet = false
-            },
-            onDismiss = { showProfileSheet = false },
-        )
-    }
+    HomeConfigProfileSheet(
+        show = showProfileSheet,
+        names = ui.configProfiles,
+        selectedName = theme.activeConfigProfile.ifBlank { null },
+        onSelect = { name ->
+            vm.applyConfigProfile(name)
+            showProfileSheet = false
+        },
+        onDismiss = { showProfileSheet = false },
+    )
 }
 
 @Composable
@@ -331,10 +330,11 @@ private fun HomeReadyContent(
         )
     }
 
+    val heroPad = if (LocalUiStyle.current == UiStyle.Material) 16.dp else 18.dp
     val heroContent: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = heroPad, vertical = heroPad),
+            verticalArrangement = Arrangement.spacedBy(if (LocalUiStyle.current == UiStyle.Material) 16.dp else 12.dp),
         ) {
             ChargeHero(
                 levelText = levelText,

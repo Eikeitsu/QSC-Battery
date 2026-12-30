@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
@@ -118,14 +120,23 @@ fun ChargeSectionHeader(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (isMiuix) 0.dp else 28.dp)
-            .padding(start = 12.dp, end = if (hasAction) 2.dp else 12.dp),
+            .padding(
+                start = if (isMiuix) 0.dp else 16.dp,
+                end = if (hasAction) {
+                    2.dp
+                } else if (isMiuix) {
+                    0.dp
+                } else {
+                    16.dp
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (isMiuix) {
             SmallTitle(
                 text = title,
-                insideMargin = PaddingValues(vertical = 2.dp),
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f),
             )
         } else {
@@ -135,11 +146,18 @@ fun ChargeSectionHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
             )
         }
         if (!note.isNullOrBlank()) {
-            Text(text = note, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted, maxLines = 1)
+            Text(
+                text = note,
+                style = if (isMiuix) ChargeTheme.typography.caption else MaterialTheme.typography.bodyMedium,
+                color = if (isMiuix) ChargeTheme.colors.muted else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
         if (!badgeText.isNullOrBlank()) {
             ChargeStatusChip(text = badgeText, tone = ChargeChipTone.Neutral)
@@ -183,7 +201,10 @@ fun ChargeSection(
     }
 
     val isMiuix = LocalUiStyle.current == UiStyle.Miuix
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(if (isMiuix) 12.dp else 8.dp),
+    ) {
         if (!title.isNullOrBlank() || onResetSection != null) {
             ChargeSectionHeader(
                 title = title.orEmpty(),
@@ -353,20 +374,57 @@ internal fun ChargeModifiedTitle(
     ) {
         Text(
             text = title,
-            style = ChargeTheme.typography.body,
-            color = color,
+            style = if (LocalUiStyle.current == UiStyle.Material) {
+                MaterialTheme.typography.bodyLarge
+            } else {
+                ChargeTheme.typography.body
+            },
+            color = if (LocalUiStyle.current == UiStyle.Material && color == ChargeTheme.colors.ink) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                color
+            },
             modifier = Modifier.weight(1f, fill = false),
         )
         // 圆点放在标题之后，修改前后标题左边距保持对齐
         if (modified) {
             Box(
                 modifier = Modifier
-                    .size(6.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
-                    .background(ChargeTheme.colors.accent),
+                    .background(
+                        if (LocalUiStyle.current == UiStyle.Material) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            ChargeTheme.colors.accent
+                        },
+                    ),
             )
         }
     }
+}
+
+/** 列表行首图标：Material 3 用 24dp，HyperOS 与需要底托的场景用圆形底。 */
+@Composable
+fun ChargeListLeading(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    tint: Color = Color.Unspecified,
+) {
+    if (LocalUiStyle.current == UiStyle.Material) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (tint == Color.Unspecified) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                tint
+            },
+            modifier = modifier.size(24.dp),
+        )
+        return
+    }
+    ChargeIconTile(icon = icon, modifier = modifier, tint = tint)
 }
 
 /** 语义圆底图标：用于动态事件等需要按类别着色的场景；默认使用柔和容器色。 */
@@ -420,15 +478,15 @@ fun ChargeIconTile(
 
 @Composable
 internal fun ChargeResetIconButton(onReset: () -> Unit) {
-    IconButton(
-        onClick = onReset,
-        modifier = Modifier.size(32.dp),
-    ) {
+    IconButton(onClick = onReset) {
         Icon(
             imageVector = Icons.Outlined.Replay,
             contentDescription = t("android.common.reset"),
-            tint = ChargeTheme.colors.muted,
-            modifier = Modifier.size(17.dp),
+            tint = if (LocalUiStyle.current == UiStyle.Material) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                ChargeTheme.colors.muted
+            },
         )
     }
 }

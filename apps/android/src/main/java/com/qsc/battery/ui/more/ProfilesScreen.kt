@@ -146,36 +146,34 @@ fun ProfilesScreen(
         )
     }
 
-    if (editingName) {
-        ChargeDialog(
-            title = t("android.profiles.name"),
-            onDismissRequest = { editingName = false },
-            confirmText = t("android.common.confirm"),
-            onConfirm = { editingName = false },
-            dismissText = t("android.common.cancel"),
-        ) {
-            ChargeTextField(
-                value = profileName,
-                onValueChange = { profileName = it },
-                label = t("android.profiles.name_example"),
-            )
-        }
+    ChargeDialog(
+        show = editingName,
+        title = t("android.profiles.name"),
+        onDismissRequest = { editingName = false },
+        confirmText = t("android.common.confirm"),
+        onConfirm = { editingName = false },
+        dismissText = t("android.common.cancel"),
+    ) {
+        ChargeTextField(
+            value = profileName,
+            onValueChange = { profileName = it },
+            label = t("android.profiles.name_example"),
+        )
     }
-    if (editingBundle) {
-        ChargeDialog(
-            title = t("android.profiles.config_json"),
-            onDismissRequest = { editingBundle = false },
-            confirmText = t("android.common.confirm"),
-            onConfirm = { editingBundle = false },
-            dismissText = t("android.common.cancel"),
-        ) {
-            ChargeTextField(
-                value = bundleText,
-                onValueChange = { bundleText = it },
-                singleLine = false,
-                minLines = 6,
-                label = t("android.profiles.paste_json"),
-            )
-        }
+    ChargeDialog(
+        show = editingBundle,
+        title = t("android.profiles.config_json"),
+        onDismissRequest = { editingBundle = false },
+        confirmText = t("android.common.confirm"),
+        onConfirm = { editingBundle = false },
+        dismissText = t("android.common.cancel"),
+    ) {
+        ChargeTextField(
+            value = bundleText,
+            onValueChange = { bundleText = it },
+            singleLine = false,
+            minLines = 6,
+            label = t("android.profiles.paste_json"),
+        )
     }
 }

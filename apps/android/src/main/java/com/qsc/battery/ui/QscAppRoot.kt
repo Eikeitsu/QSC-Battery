@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -59,13 +58,8 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boo
     return from in tabRoutes && to in tabRoutes
 }
 
-private val tabEnter = fadeIn(
-    animationSpec = ChargeMotion.effects(),
-) + scaleIn(
-    initialScale = 0.96f,
-    animationSpec = ChargeMotion.expressiveSpatialFast(),
-)
-private val tabExit = fadeOut(animationSpec = tween(90, easing = ChargeMotion.emphasizedAccelerate))
+private val tabEnter = fadeIn(animationSpec = ChargeMotion.effects())
+private val tabExit = fadeOut(animationSpec = ChargeMotion.effectsFast())
 
 private val pushEnter = slideInHorizontally(
     animationSpec = ChargeMotion.standardSpatial(),

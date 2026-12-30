@@ -141,6 +141,7 @@ fun ChargeAnimConfigSheet(
     config: ChargeAnimConfig,
     onChange: (ChargeAnimConfig) -> Unit,
     onDismiss: () -> Unit,
+    show: Boolean = true,
 ) {
     val cfg = config.normalized()
     val maxSheetH = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
@@ -151,6 +152,7 @@ fun ChargeAnimConfigSheet(
 
     ChargeBottomSheet(
         title = t("android.appearance.charge_animation"),
+        show = show,
         onDismissRequest = onDismiss,
     ) {
         Column(

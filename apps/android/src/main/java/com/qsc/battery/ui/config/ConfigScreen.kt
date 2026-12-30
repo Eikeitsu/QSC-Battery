@@ -261,46 +261,43 @@ fun ConfigScreen(
     }
 
     val field = edit
-    if (field != null) {
-        ChargeEditSheet(
-            title = field.title,
-            value = field.get(),
-            unit = field.unit,
-            numeric = field.numeric,
-            step = field.step,
-            hint = field.hint,
-            onDismiss = { edit = null },
-            onConfirm = {
-                field.set(it)
-                edit = null
-            },
-        )
-    }
+    ChargeEditSheet(
+        show = field != null,
+        title = field?.title.orEmpty(),
+        value = field?.get().orEmpty(),
+        unit = field?.unit.orEmpty(),
+        numeric = field?.numeric ?: true,
+        step = field?.step,
+        hint = field?.hint,
+        onDismiss = { edit = null },
+        onConfirm = {
+            field?.set(it)
+            edit = null
+        },
+    )
 
-    if (editNight) {
-        ChargeScheduleSheet(
-            title = t("android.config.advanced.night_schedule"),
-            ranges = ui.nightSchedules,
-            onDismiss = { editNight = false },
-            onSave = {
-                vm.saveNightSchedules(it)
-                editNight = false
-            },
-        )
-    }
+    ChargeScheduleSheet(
+        show = editNight,
+        title = t("android.config.advanced.night_schedule"),
+        ranges = ui.nightSchedules,
+        onDismiss = { editNight = false },
+        onSave = {
+            vm.saveNightSchedules(it)
+            editNight = false
+        },
+    )
 
-    if (resetAllDialog) {
-        ChargeDialog(
-            title = t("android.config.reset_all_title"),
-            summary = t("android.config.reset_all_body"),
-            onDismissRequest = { resetAllDialog = false },
-            confirmText = t("android.common.reset"),
-            onConfirm = {
-                resetAllDialog = false
-                vm.resetKeys(ConfigKeys.ALL)
-                if (advancedOnly) vm.resetCurrentSection()
-            },
-            dismissText = t("android.common.cancel"),
-        )
-    }
+    ChargeDialog(
+        show = resetAllDialog,
+        title = t("android.config.reset_all_title"),
+        summary = t("android.config.reset_all_body"),
+        onDismissRequest = { resetAllDialog = false },
+        confirmText = t("android.common.reset"),
+        onConfirm = {
+            resetAllDialog = false
+            vm.resetKeys(ConfigKeys.ALL)
+            if (advancedOnly) vm.resetCurrentSection()
+        },
+        dismissText = t("android.common.cancel"),
+    )
 }

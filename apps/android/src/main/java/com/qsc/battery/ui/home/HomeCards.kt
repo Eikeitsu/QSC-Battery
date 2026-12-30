@@ -36,7 +36,7 @@ import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.ui.design.charge.ChargeChipTone
-import com.qsc.battery.ui.design.charge.ChargeIconTile
+import com.qsc.battery.ui.design.charge.ChargeListLeading
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
@@ -62,12 +62,32 @@ import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 @Composable
 internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
     val colors = ChargeTheme.colors
-    val container = if (danger) colors.dangerContainer else colors.warn.copy(alpha = 0.16f)
-    val content = if (danger) colors.onDangerContainer else colors.ink
-    val iconTint = if (danger) colors.onDangerContainer else colors.warn
+    val material = LocalUiStyle.current == UiStyle.Material
+    val scheme = MaterialTheme.colorScheme
+    val container = when {
+        material && danger -> scheme.errorContainer
+        material -> scheme.tertiaryContainer
+        danger -> colors.dangerContainer
+        else -> colors.warn.copy(alpha = 0.16f)
+    }
+    val content = when {
+        material && danger -> scheme.onErrorContainer
+        material -> scheme.onTertiaryContainer
+        danger -> colors.onDangerContainer
+        else -> colors.ink
+    }
+    val iconTint = when {
+        material && danger -> scheme.onErrorContainer
+        material -> scheme.onTertiaryContainer
+        danger -> colors.onDangerContainer
+        else -> colors.warn
+    }
     val alertBody: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(
+                horizontal = 16.dp,
+                vertical = if (material) 16.dp else 14.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -75,11 +95,11 @@ internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
                 imageVector = if (danger) Icons.Outlined.ErrorOutline else Icons.Outlined.WarningAmber,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(if (material) 24.dp else 22.dp),
             )
             Text(
                 text = text,
-                style = ChargeTheme.typography.body,
+                style = if (material) MaterialTheme.typography.bodyLarge else ChargeTheme.typography.body,
                 color = content,
                 modifier = Modifier.weight(1f),
             )
@@ -87,11 +107,11 @@ internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(if (material) 24.dp else 20.dp),
             )
         }
     }
-    if (LocalUiStyle.current == UiStyle.Material) {
+    if (material) {
         Card(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
@@ -145,11 +165,14 @@ internal fun HomeMasterSwitch(
     }
     val masterBody: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier = Modifier.padding(
+                horizontal = if (material) 16.dp else 18.dp,
+                vertical = 16.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (material) 16.dp else 14.dp),
         ) {
-            ChargeIconTile(
+            ChargeListLeading(
                 icon = Icons.Outlined.PowerSettingsNew,
                 tint = when {
                     material && enabled -> MaterialTheme.colorScheme.primary
@@ -161,12 +184,12 @@ internal fun HomeMasterSwitch(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = t("android.home.master.auto_stop"),
-                    style = ChargeTheme.typography.headline,
+                    style = if (material) MaterialTheme.typography.bodyLarge else ChargeTheme.typography.headline,
                     color = content,
                 )
                 Text(
                     text = summary,
-                    style = ChargeTheme.typography.caption,
+                    style = if (material) MaterialTheme.typography.bodyMedium else ChargeTheme.typography.caption,
                     color = content.copy(alpha = 0.78f),
                 )
             }
@@ -229,8 +252,16 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
         if (events.isEmpty()) {
             Text(
                 text = t("android.log.empty.events"),
-                style = ChargeTheme.typography.body,
-                color = ChargeTheme.colors.muted,
+                style = if (LocalUiStyle.current == UiStyle.Material) {
+                    MaterialTheme.typography.bodyLarge
+                } else {
+                    ChargeTheme.typography.body
+                },
+                color = if (LocalUiStyle.current == UiStyle.Material) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    ChargeTheme.colors.muted
+                },
                 modifier = Modifier
                     .chargeSectionItem()
                     .padding(horizontal = 16.dp, vertical = 16.dp),
@@ -264,7 +295,7 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                             null
                         },
                         leadingContent = {
-                            ChargeIconTile(
+                            ChargeListLeading(
                                 icon = chargeEventIcon(event.type),
                                 tint = chargeEventTint(event.type),
                             )
@@ -282,7 +313,7 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ChargeIconTile(
+                        ChargeListLeading(
                             icon = chargeEventIcon(event.type),
                             tint = chargeEventTint(event.type),
                         )
@@ -338,15 +369,22 @@ internal fun HomeActionStatusCard(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ChargeIconTile(
+                ChargeListLeading(
                     icon = if (warn) Icons.Outlined.ErrorOutline else Icons.Outlined.Info,
                     tint = if (warn) colors.danger else colors.accent,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(text = title, style = ChargeTheme.typography.title)
+                    Text(
+                        text = title,
+                        style = if (LocalUiStyle.current == UiStyle.Material) {
+                            MaterialTheme.typography.titleLarge
+                        } else {
+                            ChargeTheme.typography.title
+                        },
+                    )
                     if (!envBadge.isNullOrBlank()) {
                         ChargeStatusChip(
                             text = t("android.home.card.detected_env", mapOf("name" to envBadge)),
@@ -357,7 +395,11 @@ internal fun HomeActionStatusCard(
             }
             Text(
                 text = detail,
-                style = ChargeTheme.typography.body,
+                style = if (LocalUiStyle.current == UiStyle.Material) {
+                    MaterialTheme.typography.bodyLarge
+                } else {
+                    ChargeTheme.typography.body
+                },
                 color = if (warn) colors.onDangerContainer else colors.muted,
             )
             Row(

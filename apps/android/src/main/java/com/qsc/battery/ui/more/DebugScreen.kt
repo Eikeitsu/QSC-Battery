@@ -277,112 +277,108 @@ fun DebugScreen(
     }
 
     val recommended = ui.recommended
-    if (recommendConfirmDialog && recommended != null) {
-        ChargeDialog(
-            title = t("android.more.dialog.recommend_title"),
-            summary = t(
-                "android.more.dialog.recommend_body",
-                mapOf(
-                    "path" to recommended.preferredSwitch,
-                    "start" to recommended.start,
-                    "stop" to recommended.stop,
-                ),
+    ChargeDialog(
+        show = recommendConfirmDialog && recommended != null,
+        title = t("android.more.dialog.recommend_title"),
+        summary = t(
+            "android.more.dialog.recommend_body",
+            mapOf(
+                "path" to (recommended?.preferredSwitch ?: ""),
+                "start" to (recommended?.start ?: ""),
+                "stop" to (recommended?.stop ?: ""),
             ),
-            onDismissRequest = { recommendConfirmDialog = false },
-            confirmText = t("android.common.apply"),
-            onConfirm = {
-                recommendConfirmDialog = false
-                vm.applyRecommended { snackbar.showSnackbar(it) }
-            },
-            dismissText = t("android.common.cancel"),
-        )
-    }
+        ),
+        onDismissRequest = { recommendConfirmDialog = false },
+        confirmText = t("android.common.apply"),
+        onConfirm = {
+            recommendConfirmDialog = false
+            vm.applyRecommended { snackbar.showSnackbar(it) }
+        },
+        dismissText = t("android.common.cancel"),
+    )
 
-    if (adaptConfirmDialog) {
-        val hasPref = ui.preferredPath.isNotBlank()
-        ChargeDialog(
-            title = t(
-                if (hasPref) {
-                    "android.more.dialog.adapt_title"
-                } else {
-                    "android.more.dialog.adapt_help_title"
-                },
-            ),
-            summary = if (hasPref) {
-                t("android.more.dialog.adapt_body", mapOf("path" to ui.preferredPath))
+    val hasPref = ui.preferredPath.isNotBlank()
+    ChargeDialog(
+        show = adaptConfirmDialog,
+        title = t(
+            if (hasPref) {
+                "android.more.dialog.adapt_title"
             } else {
-                t("android.more.dialog.adapt_help_body")
+                "android.more.dialog.adapt_help_title"
             },
-            onDismissRequest = { adaptConfirmDialog = false },
-            confirmText = t(
-                if (hasPref) {
-                    "android.common.submit"
-                } else {
-                    "android.more.dialog.submit_anyway"
-                },
-            ),
-            onConfirm = {
-                adaptConfirmDialog = false
-                vm.submitDeviceReport("device-adapt") {
-                    snackbar.showSnackbar(it)
-                    vm.refreshMeta()
-                }
+        ),
+        summary = if (hasPref) {
+            t("android.more.dialog.adapt_body", mapOf("path" to ui.preferredPath))
+        } else {
+            t("android.more.dialog.adapt_help_body")
+        },
+        onDismissRequest = { adaptConfirmDialog = false },
+        confirmText = t(
+            if (hasPref) {
+                "android.common.submit"
+            } else {
+                "android.more.dialog.submit_anyway"
             },
-            dismissText = t("android.common.cancel"),
-        )
-    }
+        ),
+        onConfirm = {
+            adaptConfirmDialog = false
+            vm.submitDeviceReport("device-adapt") {
+                snackbar.showSnackbar(it)
+                vm.refreshMeta()
+            }
+        },
+        dismissText = t("android.common.cancel"),
+    )
 
-    if (bugReportDialog) {
-        ChargeDialog(
-            title = t("android.more.device_db.bug_report"),
-            summary = t("android.more.dialog.bug_report_body"),
-            onDismissRequest = { bugReportDialog = false },
-            confirmText = t("android.more.dialog.open_github"),
-            onConfirm = {
-                bugReportDialog = false
-                val ok = runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BUG_REPORT_URL)))
-                }.isSuccess
+    ChargeDialog(
+        show = bugReportDialog,
+        title = t("android.more.device_db.bug_report"),
+        summary = t("android.more.dialog.bug_report_body"),
+        onDismissRequest = { bugReportDialog = false },
+        confirmText = t("android.more.dialog.open_github"),
+        onConfirm = {
+            bugReportDialog = false
+            val ok = runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BUG_REPORT_URL)))
+            }.isSuccess
+            if (!ok) {
+                scope.launch {
+                    snackbar.showSnackbar(t("android.more.dialog.browser_failed"))
+                }
+            }
+        },
+        dismissText = t("android.common.cancel"),
+    )
+
+    ChargeDialog(
+        show = consentDialog,
+        title = t("android.more.dialog.consent_title"),
+        summary = t("android.more.dialog.consent_body"),
+        onDismissRequest = {
+            consentDialog = false
+            pendingReportKind = null
+        },
+        confirmText = t("android.common.agree"),
+        onConfirm = {
+            consentDialog = false
+            val kind = pendingReportKind
+            pendingReportKind = null
+            vm.setReportConsent(true) { ok, msg ->
                 if (!ok) {
-                    scope.launch {
-                        snackbar.showSnackbar(t("android.more.dialog.browser_failed"))
-                    }
+                    snackbar.showSnackbar(msg)
+                    return@setReportConsent
                 }
-            },
-            dismissText = t("android.common.cancel"),
-        )
-    }
-
-    if (consentDialog) {
-        ChargeDialog(
-            title = t("android.more.dialog.consent_title"),
-            summary = t("android.more.dialog.consent_body"),
-            onDismissRequest = {
-                consentDialog = false
-                pendingReportKind = null
-            },
-            confirmText = t("android.common.agree"),
-            onConfirm = {
-                consentDialog = false
-                val kind = pendingReportKind
-                pendingReportKind = null
-                vm.setReportConsent(true) { ok, msg ->
-                    if (!ok) {
-                        snackbar.showSnackbar(msg)
-                        return@setReportConsent
-                    }
-                    if (kind != null) {
-                        vm.submitDeviceReport(kind) { snackbar.showSnackbar(it) }
-                    } else {
-                        snackbar.showSnackbar(msg)
-                    }
+                if (kind != null) {
+                    vm.submitDeviceReport(kind) { snackbar.showSnackbar(it) }
+                } else {
+                    snackbar.showSnackbar(msg)
                 }
-            },
-            dismissText = t("android.common.cancel"),
-            onDismissAction = {
-                consentDialog = false
-                pendingReportKind = null
-            },
-        )
-    }
+            }
+        },
+        dismissText = t("android.common.cancel"),
+        onDismissAction = {
+            consentDialog = false
+            pendingReportKind = null
+        },
+    )
 }

@@ -31,21 +31,21 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
  * 统一底部抽屉：Material 3 使用 ModalBottomSheet，HyperOS 使用 WindowBottomSheet。
+ * HyperOS 弹层必须保持组合，用 [show] 驱动进出场，避免提前移出导致闪退。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeBottomSheet(
     onDismissRequest: () -> Unit,
     title: String? = null,
+    show: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalUiStyle.current == UiStyle.Miuix) {
-        var visible by remember { mutableStateOf(true) }
         WindowBottomSheet(
-            show = visible,
+            show = show,
             title = title,
-            onDismissRequest = { visible = false },
-            onDismissFinished = onDismissRequest,
+            onDismissRequest = onDismissRequest,
         ) {
             Column(
                 modifier = Modifier
@@ -57,6 +57,7 @@ fun ChargeBottomSheet(
         }
         return
     }
+    if (!show) return
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -68,9 +69,9 @@ fun ChargeBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!title.isNullOrBlank()) {
                 Text(text = title, style = MaterialTheme.typography.titleLarge)
@@ -99,16 +100,15 @@ fun ChargeDialog(
     onConfirm: (() -> Unit)? = null,
     dismissText: String? = null,
     onDismissAction: (() -> Unit)? = null,
+    show: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     if (LocalUiStyle.current == UiStyle.Miuix) {
-        var visible by remember { mutableStateOf(true) }
         WindowDialog(
-            show = visible,
+            show = show,
             title = title,
             summary = summary,
-            onDismissRequest = { visible = false },
-            onDismissFinished = onDismissRequest,
+            onDismissRequest = onDismissRequest,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -145,6 +145,7 @@ fun ChargeDialog(
         }
         return
     }
+    if (!show) return
     AlertDialog(
         onDismissRequest = onDismissRequest,
         title = {
@@ -154,7 +155,7 @@ fun ChargeDialog(
             {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (!summary.isNullOrBlank()) {
                         Text(text = summary)
@@ -191,21 +192,35 @@ fun ChargeEditSheet(
     numeric: Boolean = true,
     step: Int? = null,
     hint: String? = null,
+    show: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var draft by remember(value) { mutableStateOf(value) }
+    var draft by remember(value, show) { mutableStateOf(value) }
     ChargeBottomSheet(
         title = title,
+        show = show,
         onDismissRequest = onDismiss,
     ) {
         if (!hint.isNullOrBlank()) {
-            Text(text = hint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)
+            Text(
+                text = hint,
+                style = if (LocalUiStyle.current == UiStyle.Material) {
+                    MaterialTheme.typography.bodyMedium
+                } else {
+                    ChargeTheme.typography.caption
+                },
+                color = if (LocalUiStyle.current == UiStyle.Material) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    ChargeTheme.colors.muted
+                },
+            )
         }
         if (numeric && step != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ChargeSecondaryButton(
@@ -220,8 +235,16 @@ fun ChargeEditSheet(
                 )
                 Text(
                     text = formatChargeValue(draft, unit),
-                    style = ChargeTheme.typography.headline,
-                    color = ChargeTheme.colors.ink,
+                    style = if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        ChargeTheme.typography.headline
+                    },
+                    color = if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        ChargeTheme.colors.ink
+                    },
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
                 ChargeSecondaryButton(

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -54,11 +55,11 @@ import com.qsc.battery.ui.design.charge.ChargeChip
 import com.qsc.battery.ui.design.charge.ChargeChipGroup
 import com.qsc.battery.ui.design.charge.ChargeDialog
 import com.qsc.battery.ui.design.charge.ChargeIconButton
-import com.qsc.battery.ui.design.charge.ChargeIconTile
+import com.qsc.battery.ui.design.charge.ChargeListLeading
 import com.qsc.battery.ui.design.charge.ChargePresets
-import com.qsc.battery.ui.design.charge.ChargeSegmented
 import com.qsc.battery.ui.design.charge.ChargeSkeletonBox
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
+import com.qsc.battery.ui.design.charge.ChargeTabs
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
@@ -183,6 +184,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
         },
     ) { innerPadding ->
         val pageH = ChargeTheme.dimens.pageHorizontal
+        val isMiuixTabs = LocalUiStyle.current == UiStyle.Miuix
         val tabOptions = listOf(
             t("android.log.tab.runtime"),
             t("android.log.tab.events"),
@@ -204,10 +206,10 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                     .padding(top = 4.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ChargeSegmented(
+                ChargeTabs(
                     options = tabOptions,
                     selectedIndex = tabIndex,
-                    modifier = Modifier.padding(horizontal = pageH),
+                    modifier = if (isMiuixTabs) Modifier.padding(horizontal = pageH) else Modifier,
                     onSelect = {
                         vm.setTab(
                             when (it) {
@@ -324,19 +326,18 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
             }
         }
 
-        if (confirmClear) {
-            ChargeDialog(
-                title = t("android.log.clear.title", mapOf("tab" to tabOptions[tabIndex])),
-                summary = t("android.log.clear.body"),
-                onDismissRequest = { confirmClear = false },
-                confirmText = t("android.common.clear"),
-                onConfirm = {
-                    confirmClear = false
-                    vm.clearCurrent()
-                },
-                dismissText = t("android.common.cancel"),
-            )
-        }
+        ChargeDialog(
+            show = confirmClear,
+            title = t("android.log.clear.title", mapOf("tab" to tabOptions[tabIndex])),
+            summary = t("android.log.clear.body"),
+            onDismissRequest = { confirmClear = false },
+            confirmText = t("android.common.clear"),
+            onConfirm = {
+                confirmClear = false
+                vm.clearCurrent()
+            },
+            dismissText = t("android.common.cancel"),
+        )
     }
 }
 
@@ -371,13 +372,28 @@ private fun LogEmpty(text: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ChargeIconTile(icon = Icons.Outlined.Inbox, tint = ChargeTheme.colors.muted)
-        Text(
-            text = text,
-            style = ChargeTheme.typography.body,
-            color = ChargeTheme.colors.muted,
-            textAlign = TextAlign.Center,
-        )
+        if (LocalUiStyle.current == UiStyle.Material) {
+            Icon(
+                imageVector = Icons.Outlined.Inbox,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            ChargeListLeading(icon = Icons.Outlined.Inbox, tint = ChargeTheme.colors.muted)
+            Text(
+                text = text,
+                style = ChargeTheme.typography.body,
+                color = ChargeTheme.colors.muted,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -401,7 +417,11 @@ private fun LogDateHeader(date: String, first: Boolean) {
         } else {
             ChargeTheme.colors.ink.copy(alpha = 0.85f)
         },
-        modifier = Modifier.padding(start = 12.dp, top = if (first) 6.dp else 18.dp, bottom = 8.dp),
+        modifier = Modifier.padding(
+            start = if (LocalUiStyle.current == UiStyle.Material) 16.dp else 12.dp,
+            top = if (first) 6.dp else 18.dp,
+            bottom = 8.dp,
+        ),
     )
 }
 
@@ -424,7 +444,11 @@ private fun LogRuntimeRow(entry: LogEntry, index: Int, count: Int, proportional:
         else -> line.level.ifBlank { t("android.log.level.generic") }
     }
     val bodyStyle = if (proportional) {
-        ChargeTheme.typography.label.copy(fontWeight = FontWeight.Normal)
+        if (isMiuix) {
+            ChargeTheme.typography.label.copy(fontWeight = FontWeight.Normal)
+        } else {
+            MaterialTheme.typography.bodyLarge
+        }
     } else {
         ChargeTheme.typography.mono
     }
@@ -503,7 +527,7 @@ private fun EventTimelineRow(event: ChargeEvent, index: Int, count: Int) {
             shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
             colors = chargeSegmentedColors(),
             leadingContent = {
-                ChargeIconTile(
+                ChargeListLeading(
                     icon = chargeEventIcon(event.type),
                     tint = chargeEventTint(event.type),
                 )
@@ -527,7 +551,7 @@ private fun EventTimelineRow(event: ChargeEvent, index: Int, count: Int) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChargeIconTile(
+        ChargeListLeading(
             icon = chargeEventIcon(event.type),
             tint = chargeEventTint(event.type),
         )

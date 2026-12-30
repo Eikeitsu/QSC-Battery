@@ -227,28 +227,20 @@ private fun ChargeFloatingBottomBar(
     val haptics = rememberChargeHaptics()
     val translucent = backdrop != null
     if (uiStyle == UiStyle.Miuix) {
-        Box(
-            modifier = Modifier.chargeBlurBar(
-                backdrop = backdrop,
-                tint = tint,
-                shape = RoundedCornerShape(50),
-            ),
+        FloatingNavigationBar(
+            color = if (translucent) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
+            showDivider = !translucent,
         ) {
-            FloatingNavigationBar(
-                color = if (translucent) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
-                showDivider = !translucent,
-            ) {
-                items.forEach { item ->
-                    FloatingNavigationBarItem(
-                        selected = item.selected,
-                        onClick = {
-                            if (!item.selected) haptics.tick()
-                            item.onClick()
-                        },
-                        icon = if (item.selected) item.selectedIcon else item.icon,
-                        label = item.label,
-                    )
-                }
+            items.forEach { item ->
+                FloatingNavigationBarItem(
+                    selected = item.selected,
+                    onClick = {
+                        if (!item.selected) haptics.tick()
+                        item.onClick()
+                    },
+                    icon = if (item.selected) item.selectedIcon else item.icon,
+                    label = item.label,
+                )
             }
         }
         return

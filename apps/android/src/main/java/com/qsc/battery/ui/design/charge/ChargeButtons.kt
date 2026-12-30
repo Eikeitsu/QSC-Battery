@@ -18,6 +18,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -261,33 +262,37 @@ fun ChargeIconButton(
     if (tinted) {
         FilledTonalIconButton(
             onClick = click,
-            modifier = modifier.size(44.dp),
+            modifier = modifier,
             enabled = enabled,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = colors.accentContainer,
-                contentColor = colors.onAccentContainer,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(24.dp)
                     .graphicsLayer { rotationZ = angle },
             )
         }
     } else {
         IconButton(
             onClick = click,
-            modifier = modifier.size(44.dp),
+            modifier = modifier,
             enabled = enabled,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (enabled) colors.ink else colors.muted.copy(alpha = 0.5f),
+                tint = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                },
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(24.dp)
                     .graphicsLayer { rotationZ = angle },
             )
         }

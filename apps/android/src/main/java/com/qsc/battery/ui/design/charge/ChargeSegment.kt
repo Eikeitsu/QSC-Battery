@@ -14,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -21,9 +23,39 @@ import androidx.compose.ui.Modifier
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 
+/**
+ * 分段列表登记表：每个子项用稳定 token 占位，重组时不会把索引往后推。
+ * 数量变化后通过 [revision] 通知同组其余行重算顶底圆角。
+ */
 internal class ChargeSegmentState {
-    var nextIndex: Int = 0
+    private val tokens = ArrayList<Any>()
     val publishedCount = mutableIntStateOf(0)
+    val revision = mutableIntStateOf(0)
+
+    fun register(token: Any): Int {
+        val existing = tokens.indexOf(token)
+        if (existing >= 0) return existing
+        tokens.add(token)
+        return tokens.lastIndex
+    }
+
+    fun unregister(token: Any) {
+        if (tokens.remove(token)) {
+            publishedCount.intValue = tokens.size
+            revision.intValue++
+        }
+    }
+
+    val count: Int
+        get() = tokens.size
+
+    fun publishCount() {
+        val current = tokens.size
+        if (publishedCount.intValue != current) {
+            publishedCount.intValue = current
+            revision.intValue++
+        }
+    }
 }
 
 internal val LocalChargeSegment = compositionLocalOf<ChargeSegmentState?> { null }
@@ -36,7 +68,6 @@ fun ChargeSegmentGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = remember { ChargeSegmentState() }
-    state.nextIndex = 0
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -45,28 +76,26 @@ fun ChargeSegmentGroup(
             content()
         }
     }
-    val counted = state.nextIndex
-    if (state.publishedCount.intValue != counted) {
-        state.publishedCount.intValue = counted
-    }
+    SideEffect { state.publishCount() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun rememberChargeSegmentShapes(): ListItemShapes {
     val state = LocalChargeSegment.current
-    val index = if (state != null) {
-        val current = state.nextIndex
-        state.nextIndex = current + 1
-        current
-    } else {
-        0
+    if (state == null) {
+        return ListItemDefaults.segmentedShapes(index = 0, count = 1)
     }
-    val published = state?.publishedCount?.intValue ?: 0
+    val token = remember { Any() }
+    DisposableEffect(state, token) {
+        onDispose { state.unregister(token) }
+    }
+    state.revision.intValue
+    val index = state.register(token)
+    val published = state.publishedCount.intValue
     val count = when {
-        state == null -> 1
         published > 0 -> published
-        else -> index + 1
+        else -> state.count
     }.coerceAtLeast(index + 1)
     return ListItemDefaults.segmentedShapes(index = index, count = count)
 }

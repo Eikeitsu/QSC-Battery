@@ -42,6 +42,7 @@ internal fun ChargeScheduleSheet(
     defaultRange: String = "23:00-07:00",
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit,
+    show: Boolean = true,
 ) {
     var draft by remember(ranges) { mutableStateOf(ranges) }
     var editing by remember { mutableStateOf<Int?>(null) }
@@ -84,6 +85,7 @@ internal fun ChargeScheduleSheet(
 
     ChargeBottomSheet(
         title = title,
+        show = show,
         onDismissRequest = onDismiss,
     ) {
         Text(text = resolvedHint, style = ChargeTheme.typography.caption, color = ChargeTheme.colors.muted)

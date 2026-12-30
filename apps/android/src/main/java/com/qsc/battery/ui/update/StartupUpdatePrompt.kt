@@ -52,17 +52,18 @@ fun StartupUpdatePrompt(
     }
 
     val r = prompt
-    if (r == null || dismissed) return
+    val showPrompt = r != null && !dismissed
 
     fun snoozeAndClose() {
         dismissed = true
-        prompt = null
-        val fp = startupUpdateFingerprint(r)
+        val fp = r?.let { startupUpdateFingerprint(it) }.orEmpty()
         if (fp.isEmpty()) return
         scope.launch(Dispatchers.IO) {
             container.settingsRepository.setStartupUpdateSnooze(fp)
         }
     }
+
+    if (r == null) return
 
     val body = buildString {
         append(t("android.updates.startup.body_intro"))
@@ -104,6 +105,7 @@ fun StartupUpdatePrompt(
     }.trimEnd()
 
     ChargeDialog(
+        show = showPrompt,
         title = t("android.updates.startup.title"),
         summary = body,
         onDismissRequest = { snoozeAndClose() },
