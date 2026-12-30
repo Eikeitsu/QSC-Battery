@@ -63,7 +63,6 @@ import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
@@ -114,7 +113,7 @@ fun ChargeScaffold(
     val contentBottomPadding = if (showBar) 20.dp else 24.dp + navBottomInset
 
     val backdrop = rememberChargeBackdrop()
-    val barTint = ChargeTheme.colors.background
+    val barTint = ChargeTheme.colors.surface
     val snackbarHost: @Composable () -> Unit = {
         snackbarHostState?.let { SnackbarHost(hostState = it) }
     }
@@ -187,7 +186,8 @@ private fun ChargeDockedBottomBar(
     val haptics = rememberChargeHaptics()
     if (uiStyle == UiStyle.Miuix) {
         MiuixNavigationBar(
-            color = if (translucent) Color.Transparent else MiuixTheme.colorScheme.surface,
+            color = if (translucent) Color.Transparent else ChargeTheme.colors.surface,
+            showDivider = !translucent,
         ) {
             items.forEach { item ->
                 MiuixNavigationBarItem(
@@ -204,7 +204,7 @@ private fun ChargeDockedBottomBar(
         return
     }
     ShortNavigationBar(
-        containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (translucent) Color.Transparent else ChargeTheme.colors.surface,
     ) {
         items.forEach { item ->
             ChargeNavItem(
@@ -226,12 +226,8 @@ private fun ChargeFloatingBottomBar(
     tint: Color,
 ) {
     val haptics = rememberChargeHaptics()
-    val translucent = backdrop != null
     if (uiStyle == UiStyle.Miuix) {
-        FloatingNavigationBar(
-            color = if (translucent) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
-            showDivider = !translucent,
-        ) {
+        FloatingNavigationBar {
             items.forEach { item ->
                 FloatingNavigationBarItem(
                     selected = item.selected,
@@ -246,17 +242,18 @@ private fun ChargeFloatingBottomBar(
         }
         return
     }
-    val floatingShape = RoundedCornerShape(28.dp)
+    val floatingShape = RoundedCornerShape(32.dp)
     Card(
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
             .fillMaxWidth()
             .chargeBlurBar(backdrop, tint, floatingShape),
         shape = floatingShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = ChargeTheme.colors.surface,
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     ) {
         ShortNavigationBar(
             windowInsets = WindowInsets(0, 0, 0, 0),

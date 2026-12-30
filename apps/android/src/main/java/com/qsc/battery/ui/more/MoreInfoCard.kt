@@ -1,6 +1,7 @@
 package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,13 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeChipTone
-import com.qsc.battery.ui.design.charge.ChargeListRow
-import com.qsc.battery.ui.design.charge.ChargeSection
-import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
@@ -74,7 +74,7 @@ internal fun splitModuleVersion(raw: String): Pair<String, String?> {
     return m.groupValues[1] to m.groupValues[2]
 }
 
-/** 「我的」页顶部：紧凑版本头 + Root / 模块 / LSPosed 状态行。 */
+/** 「我的」页顶部：版本头 + Root / 模块 / LSPosed 三格状态。 */
 @Composable
 internal fun MoreInfoCard(
     rootCell: MoreInfoCell,
@@ -87,87 +87,132 @@ internal fun MoreInfoCard(
     val colors = ChargeTheme.colors
     val material = LocalUiStyle.current == UiStyle.Material
     val headerBody: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (material) MaterialTheme.colorScheme.primaryContainer else colors.accentContainer,
-                    ),
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.BatteryChargingFull,
-                    contentDescription = null,
-                    tint = if (material) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        colors.onAccentContainer
-                    },
-                    modifier = Modifier.size(20.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (material) MaterialTheme.colorScheme.primaryContainer else colors.accentContainer,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BatteryChargingFull,
+                        contentDescription = null,
+                        tint = if (material) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            colors.onAccentContainer
+                        },
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = t("app.name"),
+                        style = if (material) MaterialTheme.typography.titleLarge else ChargeTheme.typography.title,
+                        color = if (material) MaterialTheme.colorScheme.onSurface else colors.ink,
+                    )
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        style = if (material) MaterialTheme.typography.bodyMedium else ChargeTheme.typography.caption,
+                        color = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
+                    )
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = t("app.name"),
-                    style = if (material) MaterialTheme.typography.titleMedium else ChargeTheme.typography.headline,
-                    color = if (material) MaterialTheme.colorScheme.onSurface else colors.ink,
-                )
-                Text(
-                    text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    style = if (material) MaterialTheme.typography.bodyMedium else ChargeTheme.typography.caption,
-                    color = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MoreStatusCell(cell = rootCell, onClick = onOpenDebug, modifier = Modifier.weight(1f))
+                MoreStatusCell(cell = moduleCell, onClick = onOpenUpdates, modifier = Modifier.weight(1f))
+                MoreStatusCell(cell = xpCell, onClick = onOpenXp, modifier = Modifier.weight(1f))
             }
         }
     }
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
-    ) {
-        if (material) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = ChargeTheme.colors.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            ) {
-                headerBody()
-            }
-        } else {
-            MiuixCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = ChargeTheme.dimens.radiusLg,
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                headerBody()
-            }
+    if (material) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = ChargeTheme.colors.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            headerBody()
         }
-        ChargeSection(title = t("android.more.info.header")) {
-            ChargeListRow(
-                title = rootCell.label,
-                summary = rootCell.value,
-                trailing = { ChargeStatusChip(text = rootCell.value, tone = rootCell.tone) },
-                onClick = onOpenDebug,
+    } else {
+        MiuixCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            headerBody()
+        }
+    }
+}
+
+@Composable
+private fun MoreStatusCell(
+    cell: MoreInfoCell,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val material = LocalUiStyle.current == UiStyle.Material
+    val colors = ChargeTheme.colors
+    val valueColor = when (cell.tone) {
+        ChargeChipTone.Ok -> colors.success
+        ChargeChipTone.Warn -> colors.danger
+        ChargeChipTone.Caution -> colors.warn
+        ChargeChipTone.Update -> colors.accent
+        ChargeChipTone.Neutral -> if (material) MaterialTheme.colorScheme.onSurface else colors.ink
+    }
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .background(
+                if (material) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    colors.surfaceHigh
+                },
             )
-            ChargeListRow(
-                title = moduleCell.label,
-                summary = moduleCell.detail,
-                trailing = { ChargeStatusChip(text = moduleCell.value, tone = moduleCell.tone) },
-                showChevron = true,
-                onClick = onOpenUpdates,
-            )
-            ChargeListRow(
-                title = xpCell.label,
-                trailing = { ChargeStatusChip(text = xpCell.value, tone = xpCell.tone) },
-                showChevron = true,
-                onClick = onOpenXp,
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = cell.label,
+            style = if (material) MaterialTheme.typography.labelMedium else ChargeTheme.typography.caption,
+            color = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = cell.value,
+            style = if (material) {
+                MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            } else {
+                ChargeTheme.typography.body.copy(fontWeight = FontWeight.SemiBold)
+            },
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!cell.detail.isNullOrBlank()) {
+            Text(
+                text = cell.detail,
+                style = if (material) MaterialTheme.typography.bodySmall else ChargeTheme.typography.caption,
+                color = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

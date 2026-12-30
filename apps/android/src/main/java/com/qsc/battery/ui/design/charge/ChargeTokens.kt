@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -86,25 +85,22 @@ data class ChargeDimens(
 
 /**
  * MD3 配色角色 → 业务语义色。
- * 浅色页面用更深的 surfaceDim，卡片用近白 surfaceBright，拉开底和卡片的明度差。
- * 卡片内的次级容器用 surfaceContainerLow，浮层用 surfaceContainerHigh。
- * 深色页面用 surfaceContainerLowest，卡片逐级提亮。
+ * 页面用 surfaceContainer，卡片用 surfaceBright，拉开底和卡片的明度差。
+ * 浅色浮层用 surfaceContainer。深色浮层用 surfaceContainerHigh。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
         dark && amoled -> Color.Black
-        dark -> scheme.surfaceContainerLowest
-        else -> scheme.surfaceDim
+        else -> scheme.surfaceContainer
     }
     val surface = when {
         dark && amoled -> scheme.surfaceContainerLow
-        dark -> scheme.surfaceContainer
         else -> scheme.surfaceBright
     }
     val surfaceHigh = when {
         dark && amoled -> scheme.surfaceContainer
-        dark -> scheme.surfaceContainerHigh
-        else -> scheme.surfaceContainerLow
+        !dark -> scheme.surfaceContainer
+        else -> scheme.surfaceContainerHigh
     }
     val overlay = if (dark && amoled) scheme.surfaceContainer else scheme.surfaceContainerHigh
     val surfaceStrong = when {
@@ -149,11 +145,7 @@ fun miuixSurfaceTones(miuix: Colors, dark: Boolean, amoled: Boolean): Colors {
             surfaceContainerHighest = Color(0xFF171717),
         )
     }
-    val page = if (dark) {
-        miuix.surfaceContainer
-    } else {
-        lerp(miuix.surfaceContainer, Color.Black, 0.05f)
-    }
+    val page = miuix.surfaceContainer
     val card = if (dark) miuix.surfaceContainerHighest else miuix.surface
     return miuix.copy(
         background = page,

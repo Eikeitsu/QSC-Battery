@@ -53,12 +53,11 @@ import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.data.model.LogLine
 import com.qsc.battery.ui.AppViewModelFactory
 import com.qsc.battery.ui.design.charge.ChargeChip
+import com.qsc.battery.ui.design.charge.ChargeChipGroup
 import com.qsc.battery.ui.design.charge.ChargeDialog
 import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargeListLeading
-import com.qsc.battery.ui.design.charge.ChargePickerRow
 import com.qsc.battery.ui.design.charge.ChargePresets
-import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeSkeletonBox
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTabs
@@ -224,23 +223,19 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                         )
                     },
                 )
-                ChargeSection(modifier = Modifier.padding(horizontal = pageH)) {
-                    if (tab == LogTab.Events) {
-                        ChargePickerRow(
-                            title = t("android.log.filter_label"),
-                            options = eventFilters.map { it.first.id to t(it.first.label) },
-                            selected = eventFilter,
-                            onSelect = { eventFilter = it },
-                        )
+                ChargeChipGroup(
+                    chips = if (tab == LogTab.Events) {
+                        eventFilters.map { it.first }
                     } else {
-                        ChargePickerRow(
-                            title = t("android.log.filter_label"),
-                            options = ChargePresets.logLevels.map { it.id to t(it.label) },
-                            selected = level,
-                            onSelect = { vm.setLevel(it) },
-                        )
-                    }
-                }
+                        ChargePresets.logLevels
+                    },
+                    selectedId = if (tab == LogTab.Events) eventFilter else level,
+                    onSelect = { id ->
+                        if (tab == LogTab.Events) eventFilter = id else vm.setLevel(id)
+                    },
+                    scrollable = true,
+                    edgePadding = pageH,
+                )
             }
 
             val isMiuix = LocalUiStyle.current == UiStyle.Miuix

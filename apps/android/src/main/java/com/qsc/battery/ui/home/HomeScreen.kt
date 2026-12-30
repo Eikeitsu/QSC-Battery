@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.FolderCopy
+import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +48,9 @@ import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeHomeSkeleton
 import com.qsc.battery.ui.design.charge.ChargeIconButton
+import com.qsc.battery.ui.design.charge.ChargeListRow
+import com.qsc.battery.ui.design.charge.ChargeMetricCards
+import com.qsc.battery.ui.design.charge.ChargeMetricItem
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
@@ -343,7 +351,7 @@ private fun HomeReadyContent(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.Start,
                 ) {
                     HomeRunChip(label = label, tone = tone)
                 }
@@ -364,7 +372,9 @@ private fun HomeReadyContent(
                 charging = charging,
                 stopped = status.chargingStopped,
                 powered = snapshot.powered,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .clickable(onClick = onOpenStrategy),
             )
         }
     }
@@ -411,40 +421,55 @@ private fun HomeReadyContent(
         charging -> t("android.home.metric.charging")
         else -> t("android.home.metric.discharging")
     }
-    HomeLiveSummary(
-        tempValue = formatTempC(tempC),
-        tempSublabel = if (tempStopOn) {
-            t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
-        } else {
-            t("android.home.metric.temp_no_limit")
-        },
-        tempTone = tempTone,
-        currentValue = formatCurrentMa(currentMa),
-        currentSublabel = directionLabel,
-        powerValue = formatWatts(status.current, status.voltage),
-        powerSublabel = when {
-            directionLabel == null -> null
-            charging -> t("android.home.metric.power_in")
-            else -> t("android.home.metric.power_out")
-        },
-        voltageValue = formatVoltage(status.voltage),
-        stopValue = when {
-            !stopEnabled -> t("android.home.gauge.disabled")
-            resumeInt != null -> "$stopInt% / $resumeInt%"
-            else -> "$stopInt%"
-        },
-        tempStopValue = if (tempStopOn) {
-            val stopLabel = conf["temperature_switch_stop"] ?: "--"
-            val startLabel = conf["temperature_switch_start"] ?: "--"
-            "$stopLabel°C / $startLabel°C"
-        } else {
-            t("android.home.not_enabled")
-        },
-        profileVisible = theme.homeProfileSwitcher,
-        profileValue = theme.activeConfigProfile.ifBlank { t("android.home.profile.none") },
-        onOpenStrategy = onOpenStrategy,
-        onOpenProfiles = onOpenProfiles,
+    ChargeMetricCards(
+        columns = 2,
+        metrics = listOf(
+            ChargeMetricItem(
+                label = t("android.home.temperature"),
+                value = formatTempC(tempC),
+                sublabel = if (tempStopOn) {
+                    t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
+                } else {
+                    t("android.home.metric.temp_no_limit")
+                },
+                tone = tempTone,
+                icon = Icons.Outlined.Thermostat,
+            ),
+            ChargeMetricItem(
+                label = t("android.home.current"),
+                value = formatCurrentMa(currentMa),
+                sublabel = directionLabel,
+                icon = Icons.Outlined.Bolt,
+            ),
+            ChargeMetricItem(
+                label = t("android.home.metric.power"),
+                value = formatWatts(status.current, status.voltage),
+                sublabel = when {
+                    directionLabel == null -> null
+                    charging -> t("android.home.metric.power_in")
+                    else -> t("android.home.metric.power_out")
+                },
+                icon = Icons.Outlined.BatteryChargingFull,
+            ),
+            ChargeMetricItem(
+                label = t("android.home.voltage"),
+                value = formatVoltage(status.voltage),
+                icon = Icons.Outlined.BatteryChargingFull,
+            ),
+        ),
     )
+
+    if (theme.homeProfileSwitcher) {
+        ChargeSection {
+            ChargeListRow(
+                title = t("android.home.profile.title"),
+                leadingIcon = Icons.Outlined.FolderCopy,
+                value = theme.activeConfigProfile.ifBlank { t("android.home.profile.none") },
+                showChevron = true,
+                onClick = onOpenProfiles,
+            )
+        }
+    }
 
     HomeRecentEvents(events = ui.recentEvents.take(3), onViewAll = onOpenEvents)
 }

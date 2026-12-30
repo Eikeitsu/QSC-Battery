@@ -2,7 +2,6 @@
 
 package com.qsc.battery.ui.home
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,12 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.LocalI18nMessages
@@ -36,14 +31,12 @@ import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeListLeading
-import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
-import com.qsc.battery.ui.design.charge.MetricTone
 import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
@@ -147,158 +140,6 @@ internal fun HomeMasterSwitch(
 @Composable
 internal fun HomeRunChip(label: String, tone: ChargeChipTone) {
     ChargeStatusChip(text = label, tone = tone, showDot = true)
-}
-
-@Composable
-internal fun HomeLiveSummary(
-    tempValue: String,
-    tempSublabel: String,
-    tempTone: MetricTone,
-    currentValue: String,
-    currentSublabel: String?,
-    powerValue: String,
-    powerSublabel: String?,
-    voltageValue: String,
-    stopValue: String,
-    tempStopValue: String,
-    profileVisible: Boolean,
-    profileValue: String,
-    onOpenStrategy: () -> Unit,
-    onOpenProfiles: () -> Unit,
-) {
-    val material = LocalUiStyle.current == UiStyle.Material
-    val summaryBody: @Composable () -> Unit = {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenStrategy)
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HomeSummaryMetric(
-                    label = t("android.home.temperature"),
-                    value = tempValue,
-                    sublabel = tempSublabel,
-                    tone = tempTone,
-                    modifier = Modifier.weight(1f),
-                )
-                HomeSummaryMetric(
-                    label = t("android.home.current"),
-                    value = currentValue,
-                    sublabel = currentSublabel,
-                    modifier = Modifier.weight(1f),
-                )
-                HomeSummaryMetric(
-                    label = t("android.home.metric.power"),
-                    value = powerValue,
-                    sublabel = powerSublabel,
-                    modifier = Modifier.weight(1f),
-                )
-                HomeSummaryMetric(
-                    label = t("android.home.voltage"),
-                    value = voltageValue,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-    if (material) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = ChargeTheme.colors.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            summaryBody()
-        }
-    } else {
-        MiuixCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = ChargeTheme.dimens.radiusLg,
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            summaryBody()
-        }
-    }
-
-    ChargeSection {
-        ChargeListRow(
-            title = t("android.home.quick.threshold"),
-            leadingIcon = Icons.Outlined.BatteryChargingFull,
-            value = stopValue,
-            showChevron = true,
-            onClick = onOpenStrategy,
-        )
-        ChargeListRow(
-            title = t("android.home.temperature_stop"),
-            leadingIcon = Icons.Outlined.Thermostat,
-            value = tempStopValue,
-            showChevron = true,
-            onClick = onOpenStrategy,
-        )
-        if (profileVisible) {
-            ChargeListRow(
-                title = t("android.home.profile.title"),
-                leadingIcon = Icons.Outlined.FolderCopy,
-                value = profileValue,
-                showChevron = true,
-                onClick = onOpenProfiles,
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeSummaryMetric(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    sublabel: String? = null,
-    tone: MetricTone = MetricTone.Normal,
-) {
-    val material = LocalUiStyle.current == UiStyle.Material
-    val colors = ChargeTheme.colors
-    val valueColor = when (tone) {
-        MetricTone.Danger -> if (material) MaterialTheme.colorScheme.error else colors.danger
-        MetricTone.Caution -> if (material) MaterialTheme.colorScheme.tertiary else colors.warn
-        MetricTone.Positive -> if (material) MaterialTheme.colorScheme.primary else colors.accent
-        MetricTone.Normal -> if (material) MaterialTheme.colorScheme.onSurface else colors.ink
-    }
-    val muted = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = if (material) MaterialTheme.typography.labelMedium else ChargeTheme.typography.caption,
-            color = muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = value,
-            style = if (material) {
-                MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-            } else {
-                ChargeTheme.typography.body.copy(fontWeight = FontWeight.SemiBold)
-            },
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!sublabel.isNullOrBlank()) {
-            Text(
-                text = sublabel,
-                style = if (material) MaterialTheme.typography.bodySmall else ChargeTheme.typography.caption,
-                color = if (tone == MetricTone.Normal) muted else valueColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
 }
 
 @Composable
