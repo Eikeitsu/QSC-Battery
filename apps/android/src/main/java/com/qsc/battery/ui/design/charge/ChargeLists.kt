@@ -198,7 +198,7 @@ fun ChargeSectionHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -450,7 +450,7 @@ internal fun ChargeModifiedTitle(
         Text(
             text = title,
             style = if (LocalUiStyle.current == UiStyle.Material) {
-                MaterialTheme.typography.bodyLarge
+                MaterialTheme.typography.titleMedium
             } else {
                 ChargeTheme.typography.body
             },

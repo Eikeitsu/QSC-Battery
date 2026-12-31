@@ -19,14 +19,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +33,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,17 +57,17 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
-import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeCircularProgress
+import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargePage
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeScaffold
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
+import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
 import com.qsc.battery.ui.design.charge.chargeTitleTextStyle
 import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.theme.LocalUiStyle
@@ -546,80 +543,26 @@ private fun StatusBlock(
         caution -> ChargeTheme.colors.warn
         else -> ChargeTheme.colors.danger
     }
-    val body: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(toneColor.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    checking -> ChargeCircularProgress(
-                        size = 18.dp,
-                        strokeWidth = 2.dp,
-                    )
-
-                    ok -> Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = toneColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-
-                    caution -> Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = toneColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-
-                    else -> Icon(
-                        imageVector = Icons.Outlined.Warning,
-                        contentDescription = null,
-                        tint = toneColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = if (LocalUiStyle.current == UiStyle.Material) {
-                            MaterialTheme.typography.titleMedium
-                        } else {
-                            ChargeTheme.typography.body
-                        },
-                        color = ChargeTheme.colors.ink,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
+    val icon = when {
+        ok -> Icons.Outlined.CheckCircle
+        caution -> Icons.Outlined.Info
+        else -> Icons.Outlined.Warning
+    }
+    ChargeSection {
+        ChargeListRow(
+            title = title,
+            summary = detail,
+            leadingIcon = if (checking) null else icon,
+            iconTint = toneColor,
+            trailing = {
+                if (checking) {
+                    ChargeCircularProgress(size = 18.dp, strokeWidth = 2.dp)
+                } else {
                     badge?.let { (label, tone) ->
                         ChargeStatusChip(text = label, tone = tone)
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = detail,
-                    style = chargeCaptionTextStyle(),
-                    color = ChargeTheme.colors.muted,
-                )
-            }
-        }
-    }
-    ChargeCard {
-        body()
+            },
+        )
     }
 }

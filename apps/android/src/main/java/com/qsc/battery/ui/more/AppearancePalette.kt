@@ -43,7 +43,6 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargePickerRow
 import com.qsc.battery.ui.design.charge.ChargeTheme
-import com.qsc.battery.ui.design.charge.ChargeToggleRow
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
 import com.qsc.battery.ui.theme.PaletteStyleName
 import com.qsc.battery.ui.theme.ThemeSettings
@@ -69,6 +68,7 @@ internal fun PaletteSwatchRow(
     dark: Boolean,
     onSelectWallpaper: () -> Unit,
     onSelectSeed: (Int) -> Unit,
+    embedded: Boolean = false,
 ) {
     val context = LocalContext.current
     val paletteStyle = runCatching {
@@ -80,20 +80,25 @@ internal fun PaletteSwatchRow(
         ColorSpec.SpecVersion.SPEC_2021
     }
     val wallpaperSelected = settings.dynamicColor && wallpaperColorSupported
-    val edge = ChargeTheme.dimens.pageHorizontal
-    // 延伸到屏幕两侧，色板滚动时不会在页边距处被截断
+    val edge = if (embedded) 12.dp else ChargeTheme.dimens.pageHorizontal
     Row(
         modifier = Modifier
-            .layout { measurable, constraints ->
-                val extra = edge.roundToPx() * 2
-                val width = constraints.maxWidth + extra
-                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                layout(constraints.maxWidth, placeable.height) {
-                    placeable.place(-extra / 2, 0)
-                }
-            }
+            .then(
+                if (embedded) {
+                    Modifier
+                } else {
+                    Modifier.layout { measurable, constraints ->
+                        val extra = edge.roundToPx() * 2
+                        val width = constraints.maxWidth + extra
+                        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                        layout(constraints.maxWidth, placeable.height) {
+                            placeable.place(-extra / 2, 0)
+                        }
+                    }
+                },
+            )
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = edge),
+            .padding(horizontal = edge, vertical = if (embedded) 12.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -133,7 +138,7 @@ internal fun PaletteOptionRows(
     styleIcon: ImageVector,
     specIcon: ImageVector,
     onSelectPaletteStyle: (PaletteStyleName) -> Unit,
-    onToggleSpec2025: (Boolean) -> Unit,
+    onColorSpecChange: (String) -> Unit,
 ) {
     val paletteStyle = runCatching {
         PaletteStyle.valueOf(settings.paletteStyle.wire)
@@ -145,15 +150,24 @@ internal fun PaletteOptionRows(
         leadingIcon = styleIcon,
         onSelect = onSelectPaletteStyle,
     )
-    if (supportsSpec2025(paletteStyle)) {
-        ChargeToggleRow(
-            title = t("android.appearance.palette.spec_2025"),
-            checked = settings.colorSpec == "SPEC_2025",
-            summary = t("android.appearance.palette.spec_2025_summary"),
-            leadingIcon = specIcon,
-            onCheckedChange = onToggleSpec2025,
-        )
+    val specOptions = buildList {
+        add("SPEC_2021" to t("android.appearance.palette.spec_2021"))
+        if (supportsSpec2025(paletteStyle)) {
+            add("SPEC_2025" to t("android.appearance.palette.spec_2025"))
+        }
     }
+    val selectedSpec = if (settings.colorSpec == "SPEC_2025" && supportsSpec2025(paletteStyle)) {
+        "SPEC_2025"
+    } else {
+        "SPEC_2021"
+    }
+    ChargePickerRow(
+        title = t("android.appearance.palette.spec_section"),
+        options = specOptions,
+        selected = selectedSpec,
+        leadingIcon = specIcon,
+        onSelect = onColorSpecChange,
+    )
 }
 
 @Composable

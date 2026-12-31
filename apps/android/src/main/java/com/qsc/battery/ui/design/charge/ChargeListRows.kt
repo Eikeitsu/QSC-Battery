@@ -362,7 +362,7 @@ fun ChargeRadioRow(
         leadingContent = {
             RadioButton(selected = selected, onClick = null)
         },
-        content = { Text(text = title) },
+        content = { Text(text = title, style = MaterialTheme.typography.titleMedium) },
     )
 }
 
@@ -376,7 +376,7 @@ fun <T> ChargePickerRow(
     onSelect: (T) -> Unit,
 ) {
     val haptics = rememberChargeHaptics()
-    val useDropdown = LocalUiStyle.current == UiStyle.Miuix && options.size <= 6
+    val useDropdown = LocalUiStyle.current == UiStyle.Miuix && options.size <= 12
     if (useDropdown) {
         val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
         OverlayDropdownPreference(

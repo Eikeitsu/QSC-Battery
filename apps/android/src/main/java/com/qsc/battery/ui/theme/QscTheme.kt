@@ -113,7 +113,7 @@ fun QscTheme(
         LocalColorMode provides mode,
         LocalUiStyle provides settings.uiStyle,
         LocalBottomBarStyle provides settings.bottomBarStyle,
-        LocalEnableBlur provides (settings.enableBlur && settings.uiStyle == UiStyle.Miuix),
+        LocalEnableBlur provides settings.enableBlur,
     ) {
         MaterialExpressiveTheme(
             colorScheme = scheme,

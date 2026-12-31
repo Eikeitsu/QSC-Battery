@@ -39,7 +39,6 @@ import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
-import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 
@@ -135,24 +134,9 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
         onAction = onViewAll,
     ) {
         if (events.isEmpty()) {
-            Text(
-                text = t("android.log.empty.events"),
-                style = if (LocalUiStyle.current == UiStyle.Material) {
-                    MaterialTheme.typography.bodyLarge
-                } else {
-                    ChargeTheme.typography.body
-                },
-                color = if (LocalUiStyle.current == UiStyle.Material) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    ChargeTheme.colors.muted
-                },
-                modifier = Modifier
-                    .chargeSectionItem()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-            )
+            ChargeListRow(title = t("android.log.empty.events"))
         } else {
-            events.forEachIndexed { index, event ->
+            events.forEach { event ->
                 val shortWhen = formatShortEventTime(
                     dateText = event.dateText,
                     timeText = event.timeText,

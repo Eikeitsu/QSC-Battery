@@ -42,7 +42,7 @@ fun ChargeSegmentGroup(
     }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             containerColor = ChargeTheme.colors.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,

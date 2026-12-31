@@ -1,7 +1,6 @@
 package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,13 +21,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
+import com.qsc.battery.ui.design.charge.ChargeListRow
+import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
@@ -72,7 +73,7 @@ internal fun splitModuleVersion(raw: String): Pair<String, String?> {
     return m.groupValues[1] to m.groupValues[2]
 }
 
-/** 「我的」页顶部：版本头 + Root / 模块 / LSPosed 三格状态。 */
+/** 「我的」页顶部：应用信息，以及 Root / 模块 / LSPosed 状态列表。 */
 @Composable
 internal fun MoreInfoCard(
     rootCell: MoreInfoCell,
@@ -84,18 +85,21 @@ internal fun MoreInfoCard(
 ) {
     val colors = ChargeTheme.colors
     val material = LocalUiStyle.current == UiStyle.Material
-    val headerBody: @Composable () -> Unit = {
-        Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ChargeTheme.dimens.sectionGap),
+    ) {
+        ChargeCard(hero = true) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(56.dp)
                         .clip(CircleShape)
                         .background(
                             if (material) MaterialTheme.colorScheme.primaryContainer else colors.accentContainer,
@@ -110,13 +114,13 @@ internal fun MoreInfoCard(
                         } else {
                             colors.onAccentContainer
                         },
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = t("app.name"),
-                        style = if (material) MaterialTheme.typography.titleLarge else ChargeTheme.typography.title,
+                        style = if (material) MaterialTheme.typography.headlineSmall else ChargeTheme.typography.title,
                         color = if (material) MaterialTheme.colorScheme.onSurface else colors.ink,
                     )
                     Text(
@@ -126,75 +130,31 @@ internal fun MoreInfoCard(
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                MoreStatusCell(cell = rootCell, onClick = onOpenDebug, modifier = Modifier.weight(1f))
-                MoreStatusCell(cell = moduleCell, onClick = onOpenUpdates, modifier = Modifier.weight(1f))
-                MoreStatusCell(cell = xpCell, onClick = onOpenXp, modifier = Modifier.weight(1f))
-            }
         }
-    }
-    ChargeCard(hero = true) {
-        headerBody()
-    }
-}
-
-@Composable
-private fun MoreStatusCell(
-    cell: MoreInfoCell,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val material = LocalUiStyle.current == UiStyle.Material
-    val colors = ChargeTheme.colors
-    val valueColor = when (cell.tone) {
-        ChargeChipTone.Ok -> colors.success
-        ChargeChipTone.Warn -> colors.danger
-        ChargeChipTone.Caution -> colors.warn
-        ChargeChipTone.Update -> colors.accent
-        ChargeChipTone.Neutral -> if (material) MaterialTheme.colorScheme.onSurface else colors.ink
-    }
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusMd))
-            .clickable(onClick = onClick)
-            .background(
-                if (material) {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                } else {
-                    colors.surfaceHigh
-                },
+        ChargeSection(title = t("android.more.section.device")) {
+            ChargeListRow(
+                title = rootCell.label,
+                summary = rootCell.detail,
+                value = rootCell.value,
+                leadingIcon = Icons.Outlined.Security,
+                showChevron = true,
+                onClick = onOpenDebug,
             )
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = cell.label,
-            style = if (material) MaterialTheme.typography.labelMedium else ChargeTheme.typography.caption,
-            color = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = cell.value,
-            style = if (material) {
-                MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-            } else {
-                ChargeTheme.typography.body.copy(fontWeight = FontWeight.SemiBold)
-            },
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!cell.detail.isNullOrBlank()) {
-            Text(
-                text = cell.detail,
-                style = if (material) MaterialTheme.typography.bodySmall else ChargeTheme.typography.caption,
-                color = if (material) MaterialTheme.colorScheme.onSurfaceVariant else colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            ChargeListRow(
+                title = moduleCell.label,
+                summary = moduleCell.detail,
+                value = moduleCell.value,
+                leadingIcon = Icons.Outlined.Update,
+                showChevron = true,
+                onClick = onOpenUpdates,
+            )
+            ChargeListRow(
+                title = xpCell.label,
+                summary = xpCell.detail,
+                value = xpCell.value,
+                leadingIcon = Icons.Outlined.Extension,
+                showChevron = true,
+                onClick = onOpenXp,
             )
         }
     }

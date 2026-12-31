@@ -44,14 +44,11 @@ import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeHomeSkeleton
 import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargeListRow
-import com.qsc.battery.ui.design.charge.ChargeMetricCards
-import com.qsc.battery.ui.design.charge.ChargeMetricItem
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeThresholdBand
-import com.qsc.battery.ui.design.charge.MetricTone
 import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.design.charge.isActivelyCharging
 import com.qsc.battery.ui.design.charge.rememberChargeHaptics
@@ -119,7 +116,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .chargeVerticalScroll(rememberScrollState())
                 .padding(horizontal = ChargeTheme.dimens.pageHorizontal)
-                .padding(top = 6.dp, bottom = bottomBarPad),
+                .padding(top = ChargeTheme.dimens.pageContentTop, bottom = bottomBarPad),
         ) {
             AnimatedContent(
                 targetState = phase,
@@ -366,68 +363,13 @@ private fun HomeReadyContent(
     }
 
     val masterSummary = t(if (status.moduleOff) "android.home.master.off_summary" else "android.home.master.on_summary")
-    ChargeSection {
+    ChargeSection(title = t("android.home.control.section")) {
         HomeMasterSwitch(
             enabled = !status.moduleOff,
             summary = masterSummary,
             onToggle = onToggleModule,
         )
-    }
-
-    val tempC = parseTempC(snapshot.temp)
-    val tempStopOn = conf["temperature_switch"] == "1"
-    val tempLimit = conf["temperature_switch_stop"]?.toFloatOrNull() ?: 60f
-    val tempTone = when {
-        tempC == null -> MetricTone.Normal
-        tempStopOn && tempC >= tempLimit -> MetricTone.Danger
-        (tempStopOn && tempC >= tempLimit - 5f) || tempC >= 43f -> MetricTone.Caution
-        else -> MetricTone.Normal
-    }
-    val directionLabel = when {
-        currentMa == null || currentMa == 0 -> null
-        charging -> t("android.home.metric.charging")
-        else -> t("android.home.metric.discharging")
-    }
-    ChargeMetricCards(
-        columns = 2,
-        metrics = listOf(
-            ChargeMetricItem(
-                label = t("android.home.temperature"),
-                value = formatTempC(tempC),
-                sublabel = if (tempStopOn) {
-                    t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
-                } else {
-                    t("android.home.metric.temp_no_limit")
-                },
-                tone = tempTone,
-                icon = Icons.Outlined.Thermostat,
-            ),
-            ChargeMetricItem(
-                label = t("android.home.current"),
-                value = formatCurrentMa(currentMa),
-                sublabel = directionLabel,
-                icon = Icons.Outlined.Bolt,
-            ),
-            ChargeMetricItem(
-                label = t("android.home.metric.power"),
-                value = formatWatts(status.current, status.voltage),
-                sublabel = when {
-                    directionLabel == null -> null
-                    charging -> t("android.home.metric.power_in")
-                    else -> t("android.home.metric.power_out")
-                },
-                icon = Icons.Outlined.BatteryChargingFull,
-            ),
-            ChargeMetricItem(
-                label = t("android.home.voltage"),
-                value = formatVoltage(status.voltage),
-                icon = Icons.Outlined.BatteryChargingFull,
-            ),
-        ),
-    )
-
-    if (theme.homeProfileSwitcher) {
-        ChargeSection {
+        if (theme.homeProfileSwitcher) {
             ChargeListRow(
                 title = t("android.home.profile.title"),
                 leadingIcon = Icons.Outlined.FolderCopy,
@@ -436,6 +378,48 @@ private fun HomeReadyContent(
                 onClick = onOpenProfiles,
             )
         }
+    }
+
+    val tempC = parseTempC(snapshot.temp)
+    val tempStopOn = conf["temperature_switch"] == "1"
+    val tempLimit = conf["temperature_switch_stop"]?.toFloatOrNull() ?: 60f
+    val directionLabel = when {
+        currentMa == null || currentMa == 0 -> null
+        charging -> t("android.home.metric.charging")
+        else -> t("android.home.metric.discharging")
+    }
+    ChargeSection(title = t("android.home.metrics.section")) {
+        ChargeListRow(
+            title = t("android.home.temperature"),
+            summary = if (tempStopOn) {
+                t("android.home.metric.temp_limit", mapOf("value" to tempLimit.toInt()))
+            } else {
+                t("android.home.metric.temp_no_limit")
+            },
+            value = formatTempC(tempC),
+            leadingIcon = Icons.Outlined.Thermostat,
+        )
+        ChargeListRow(
+            title = t("android.home.current"),
+            summary = directionLabel,
+            value = formatCurrentMa(currentMa),
+            leadingIcon = Icons.Outlined.Bolt,
+        )
+        ChargeListRow(
+            title = t("android.home.metric.power"),
+            summary = when {
+                directionLabel == null -> null
+                charging -> t("android.home.metric.power_in")
+                else -> t("android.home.metric.power_out")
+            },
+            value = formatWatts(status.current, status.voltage),
+            leadingIcon = Icons.Outlined.BatteryChargingFull,
+        )
+        ChargeListRow(
+            title = t("android.home.voltage"),
+            value = formatVoltage(status.voltage),
+            leadingIcon = Icons.Outlined.BatteryChargingFull,
+        )
     }
 
     HomeRecentEvents(events = ui.recentEvents.take(3), onViewAll = onOpenEvents)
