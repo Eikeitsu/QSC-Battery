@@ -5,6 +5,7 @@
 
 package com.qsc.battery.ui.design.charge
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +30,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Scaffold
@@ -41,7 +43,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,10 +59,7 @@ import com.qsc.battery.ui.theme.LocalBottomBarPadding
 import com.qsc.battery.ui.theme.LocalBottomBarStyle
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
@@ -109,7 +107,11 @@ fun ChargeScaffold(
     val floating = showBar && barStyle == BottomBarStyle.Floating
     val docked = showBar && barStyle == BottomBarStyle.Docked
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val contentBottomPadding = if (showBar) 20.dp else 24.dp + navBottomInset
+    val contentBottomPadding = when {
+        floating -> 20.dp
+        showBar -> 12.dp
+        else -> 24.dp + navBottomInset
+    }
 
     val backdrop = rememberChargeBackdrop()
     val pageColor = ChargeTheme.colors.background
@@ -134,7 +136,6 @@ fun ChargeScaffold(
                 } else if (floating) {
                     ChargeFloatingBottomBar(
                         items = navItems,
-                        uiStyle = uiStyle,
                         backdrop = backdrop,
                         tint = barTint,
                     )
@@ -222,51 +223,42 @@ private fun ChargeDockedBottomBar(
 @Composable
 private fun ChargeFloatingBottomBar(
     items: List<ChargeNavTabItem>,
-    uiStyle: UiStyle,
     backdrop: ChargeBackdrop?,
     tint: Color,
 ) {
-    val haptics = rememberChargeHaptics()
-    if (uiStyle == UiStyle.Miuix) {
-        FloatingNavigationBar(color = ChargeTheme.colors.bar) {
-            items.forEach { item ->
-                FloatingNavigationBarItem(
-                    selected = item.selected,
-                    onClick = {
-                        if (!item.selected) haptics.tick()
-                        item.onClick()
-                    },
-                    icon = if (item.selected) item.selectedIcon else item.icon,
-                    label = item.label,
-                )
-            }
-        }
-        return
-    }
-    val floatingShape = RoundedCornerShape(32.dp)
+    val capsule = CircleShape
+    val blurred = backdrop != null
     Surface(
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
             .fillMaxWidth()
-            .chargeBlurBar(backdrop, tint, floatingShape),
-        shape = floatingShape,
-        color = ChargeTheme.colors.bar,
+            .height(68.dp)
+            .chargeBlurBar(backdrop, tint, capsule),
+        shape = capsule,
+        color = if (blurred) Color.Transparent else ChargeTheme.colors.bar,
         tonalElevation = 0.dp,
-        shadowElevation = 3.dp,
+        shadowElevation = 10.dp,
+        border = BorderStroke(
+            width = 0.5.dp,
+            color = ChargeTheme.colors.stroke.copy(alpha = 0.40f),
+        ),
     ) {
-        NavigationBar(
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items.forEach { item ->
-                ChargeNavItem(
+            for (item in items) {
+                ChargeFloatingNavItem(
                     selected = item.selected,
                     icon = item.icon,
                     selectedIcon = item.selectedIcon,
                     label = item.label,
                     onClick = item.onClick,
+                    modifier = if (item.selected) Modifier else Modifier.weight(1f),
                 )
             }
         }
@@ -274,9 +266,7 @@ private fun ChargeFloatingBottomBar(
 }
 
 /**
- * 四个主 Tab（以及不折叠顶栏的控制台页）统一使用的页面骨架：
- * 顶栏只放页名和必要操作，状态信息放进页面内容。
- * 保持一致的 64dp 顶栏高度与标题基线，彻底消除切换 Tab 时的顶栏跳高。
+ * 四个主 Tab 统一使用的页面骨架：大标题随滚动折叠，状态信息放进页面内容。
  */
 @Composable
 fun ChargeTabScaffold(
@@ -292,14 +282,16 @@ fun ChargeTabScaffold(
     val barTint = colors.background
     val barColor = if (backdrop != null) Color.Transparent else barTint
     if (LocalUiStyle.current == UiStyle.Miuix) {
+        val scrollBehavior = MiuixScrollBehavior()
         MiuixScaffold(
             modifier = modifier.fillMaxSize(),
             containerColor = colors.background,
             contentWindowInsets = WindowInsets.statusBars,
             topBar = {
                 Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
-                    SmallTopAppBar(
+                    MiuixLargeTopAppBar(
                         title = title,
+                        largeTitle = title,
                         color = barColor,
                         navigationIcon = {
                             if (onBack != null) {
@@ -314,18 +306,24 @@ fun ChargeTabScaffold(
                             titleTrailing?.invoke(this)
                             actions()
                         },
+                        scrollBehavior = scrollBehavior,
                     )
                 }
             },
         ) { padding ->
-            Box(modifier = Modifier.fillMaxSize().chargeBackdropSource(backdrop)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .chargeBackdropSource(backdrop)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+            ) {
                 content(padding)
             }
         }
         return
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -334,7 +332,7 @@ fun ChargeTabScaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
-                TopAppBar(
+                LargeTopAppBar(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -342,8 +340,6 @@ fun ChargeTabScaffold(
                         ) {
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

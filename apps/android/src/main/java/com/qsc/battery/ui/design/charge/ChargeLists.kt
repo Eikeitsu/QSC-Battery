@@ -64,15 +64,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
  * 在 HyperOS 模式下外层已由 Card 包裹，内部直接透明铺满即可。
  */
 @Composable
-fun Modifier.chargeSectionItem(): Modifier = if (LocalUiStyle.current == UiStyle.Material) {
-    val shapes = rememberChargeSegmentShapes()
-    this
-        .fillMaxWidth()
-        .clip(shapes.shape)
-        .background(chargeSegmentedColors().containerColor)
-} else {
-    this.fillMaxWidth()
-}
+fun Modifier.chargeSectionItem(): Modifier = this.fillMaxWidth()
 
 /** 独立卡片底色：与页面底色拉开层次。 */
 @Composable
@@ -281,7 +273,7 @@ fun ChargeSection(
         if (isMiuix) {
             MiuixSectionCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 20.dp,
+                cornerRadius = ChargeTheme.dimens.radiusLg,
                 insideMargin = PaddingValues(0.dp),
                 content = content,
             )
@@ -354,7 +346,7 @@ private fun ChargeCollapsibleSection(
             ) {
                 MiuixSectionCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 20.dp,
+                    cornerRadius = ChargeTheme.dimens.radiusLg,
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth(), content = content)

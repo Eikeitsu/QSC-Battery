@@ -3,6 +3,7 @@ package com.qsc.battery.ui.design.charge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -19,19 +20,19 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.ui.theme.LocalUiStyle
@@ -201,7 +202,7 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
     }
 }
 
-/** 内容切换：MD3 PrimaryTabRow / HyperOS TabRowWithContour。 */
+/** 内容切换：Material 用胶囊分段，HyperOS 用 TabRowWithContour。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChargeTabs(
@@ -211,36 +212,57 @@ fun ChargeTabs(
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberChargeHaptics()
+    val selected = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
     if (LocalUiStyle.current == UiStyle.Miuix) {
         ChargeSegmented(
             options = options,
-            selectedIndex = selectedIndex,
+            selectedIndex = selected,
             onSelect = onSelect,
             modifier = modifier,
         )
         return
     }
-    PrimaryTabRow(
-        selectedTabIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
-        modifier = modifier.fillMaxWidth(),
-        containerColor = ChargeTheme.colors.background,
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEachIndexed { index, label ->
-            Tab(
-                selected = index == selectedIndex,
-                onClick = {
-                    if (index != selectedIndex) haptics.tick()
-                    onSelect(index)
-                },
-                text = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            val active = index == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (active) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            Color.Transparent
+                        },
                     )
-                },
-            )
+                    .clickable(role = Role.Tab) {
+                        if (!active) haptics.tick()
+                        onSelect(index)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (active) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

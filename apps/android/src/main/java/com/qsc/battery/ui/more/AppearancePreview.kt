@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -47,17 +46,6 @@ import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
-
-private fun previewGroupShape(index: Int, count: Int, isMiuix: Boolean): Shape {
-    val outer = 20.dp
-    val inner = if (isMiuix) 0.dp else 4.dp
-    return RoundedCornerShape(
-        topStart = if (index == 0) outer else inner,
-        topEnd = if (index == 0) outer else inner,
-        bottomStart = if (index == count - 1) outer else inner,
-        bottomEnd = if (index == count - 1) outer else inner,
-    )
-}
 
 @Composable
 private fun PreviewBar(width: Dp, color: Color, height: Dp = 6.dp) {
@@ -98,8 +86,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
     val isFloating = settings.bottomBarStyle == BottomBarStyle.Floating
     val description = t("android.appearance.preview_label")
     val stage = colors.accent.copy(alpha = 0.10f).compositeOver(colors.surfaceStrong)
-    val gap = if (isMiuix) 0.dp else 2.dp
-    val cardShape = RoundedCornerShape(if (isMiuix) 20.dp else 20.dp)
+    val cardShape = RoundedCornerShape(if (isMiuix) 20.dp else ChargeTheme.dimens.radiusXl)
 
     Box(
         modifier = Modifier
@@ -165,16 +152,16 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                         PreviewSwitch()
                     }
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(gap),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(colors.surface),
                     ) {
                         repeat(2) { idx ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(28.dp)
-                                    .clip(previewGroupShape(idx, 2, isMiuix))
-                                    .background(colors.surface)
                                     .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -200,11 +187,11 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                                 Modifier
                                     .align(Alignment.CenterHorizontally)
                                     .padding(bottom = 10.dp)
-                                    .width(132.dp)
+                                    .width(148.dp)
                                     .clip(CircleShape)
                                     .background(colors.bar)
-                                    .border(1.dp, colors.stroke.copy(alpha = 0.7f), CircleShape)
-                                    .padding(4.dp)
+                                    .border(0.5.dp, colors.stroke.copy(alpha = 0.40f), CircleShape)
+                                    .padding(horizontal = 6.dp, vertical = 6.dp)
                             } else {
                                 Modifier
                                     .fillMaxWidth()
@@ -222,7 +209,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                                 .height(16.dp)
                                 .clip(CircleShape)
                                 .background(if (active) colors.secondaryContainer else Color.Transparent)
-                                .padding(horizontal = 6.dp),
+                                .padding(horizontal = if (active && isFloating) 8.dp else 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

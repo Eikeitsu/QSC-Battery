@@ -346,7 +346,7 @@ private fun HomeReadyContent(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.Start,
                 ) {
                     HomeRunChip(label = label, tone = tone)
                 }

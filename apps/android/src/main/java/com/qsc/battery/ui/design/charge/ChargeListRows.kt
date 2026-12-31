@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -456,7 +457,16 @@ fun chargeSwitchColors() = SwitchDefaults.colors(
     uncheckedBorderColor = ChargeTheme.colors.outline,
 )
 
-/** 分段列表与 HyperOS 卡片均不需要组内横线分割，保留空实现以兼容调用点且不产生任何布局节点。 */
-@Suppress("UnusedParameter")
+/** 分组列表内的细分隔线，用来区分同一张圆角面板里的相邻行。 */
 @Composable
-fun ChargeDivider(insetStart: Dp = 16.dp, insetEnd: Dp = 16.dp) = Unit
+fun ChargeDivider(insetStart: Dp = 16.dp, insetEnd: Dp = 16.dp) {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = insetStart, end = insetEnd),
+        thickness = 0.5.dp,
+        color = if (LocalUiStyle.current == UiStyle.Material) {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+        } else {
+            ChargeTheme.colors.stroke.copy(alpha = 0.7f)
+        },
+    )
+}

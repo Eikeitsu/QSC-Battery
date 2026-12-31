@@ -28,6 +28,7 @@ import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
+import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListLeading
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
@@ -154,7 +155,7 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                     .padding(horizontal = 16.dp, vertical = 16.dp),
             )
         } else {
-            events.forEach { event ->
+            events.forEachIndexed { index, event ->
                 val shortWhen = formatShortEventTime(
                     dateText = event.dateText,
                     timeText = event.timeText,
@@ -227,6 +228,9 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                             maxLines = 1,
                         )
                     }
+                }
+                if (index < events.lastIndex) {
+                    ChargeDivider()
                 }
             }
         }

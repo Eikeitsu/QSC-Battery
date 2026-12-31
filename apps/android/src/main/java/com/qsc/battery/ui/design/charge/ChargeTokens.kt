@@ -243,9 +243,9 @@ fun chargeDimensFor(miuix: Boolean) = if (miuix) {
 } else {
     ChargeDimens(
         pageHorizontal = 16.dp,
-        sectionGap = 20.dp,
+        sectionGap = 24.dp,
         radiusXl = 28.dp,
-        radiusLg = 20.dp,
+        radiusLg = 24.dp,
         radiusMd = 16.dp,
         radiusSm = 12.dp,
     )

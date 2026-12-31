@@ -598,7 +598,11 @@ private fun StatusBlock(
                 ) {
                     Text(
                         text = title,
-                        style = ChargeTheme.typography.body,
+                        style = if (LocalUiStyle.current == UiStyle.Material) {
+                            MaterialTheme.typography.titleMedium
+                        } else {
+                            ChargeTheme.typography.body
+                        },
                         color = ChargeTheme.colors.ink,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),

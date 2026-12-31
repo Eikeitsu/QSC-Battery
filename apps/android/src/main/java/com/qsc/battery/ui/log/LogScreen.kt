@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
@@ -40,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,6 +66,7 @@ import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
 import com.qsc.battery.ui.design.charge.chargeLazyOverscroll
 import com.qsc.battery.ui.design.charge.chargeLazyOverscrollEffect
 import com.qsc.battery.ui.design.charge.chargeSegmentedColors
+import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
@@ -187,7 +185,6 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
         },
     ) { innerPadding ->
         val pageH = ChargeTheme.dimens.pageHorizontal
-        val isMiuixTabs = LocalUiStyle.current == UiStyle.Miuix
         val tabOptions = listOf(
             t("android.log.tab.runtime"),
             t("android.log.tab.events"),
@@ -212,7 +209,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                 ChargeTabs(
                     options = tabOptions,
                     selectedIndex = tabIndex,
-                    modifier = if (isMiuixTabs) Modifier.padding(horizontal = pageH) else Modifier,
+                    modifier = Modifier.padding(horizontal = pageH),
                     onSelect = {
                         vm.setTab(
                             when (it) {
@@ -238,7 +235,6 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                 )
             }
 
-            val isMiuix = LocalUiStyle.current == UiStyle.Miuix
             val source = if (tab == LogTab.Lsp) ui.xpLines else ui.lines
             val entries = remember(source) { parseLogEntries(source) }
             val listState = key(tab, level, eventFilter) { rememberLazyListState() }
@@ -254,9 +250,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                     top = 4.dp,
                     bottom = bottomBarPad,
                 ),
-                verticalArrangement = Arrangement.spacedBy(
-                    if (isMiuix) 0.dp else ListItemDefaults.SegmentedGap,
-                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (loading && (tab != LogTab.Lsp || ui.xpLines.isEmpty())) {
                     item {
@@ -289,33 +283,22 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                                     item { LogDateHeader(date, isFirst) }
                                 }
                                 first = false
-                                if (isMiuix) {
-                                    item(key = "day-$date-${tab.name}") {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(ChargeTheme.colors.surface),
-                                        ) {
-                                            dayEntries.forEachIndexed { index, entry ->
-                                                LogRuntimeRow(
-                                                    entry = entry,
-                                                    index = index,
-                                                    count = dayEntries.size,
-                                                    proportional = tab == LogTab.Runtime,
-                                                    grouped = true,
-                                                )
-                                            }
+                                item(key = "day-$date-${tab.name}") {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusXl))
+                                            .background(ChargeTheme.colors.surface),
+                                    ) {
+                                        dayEntries.forEachIndexed { index, entry ->
+                                            LogRuntimeRow(
+                                                entry = entry,
+                                                index = index,
+                                                count = dayEntries.size,
+                                                proportional = tab == LogTab.Runtime,
+                                                grouped = true,
+                                            )
                                         }
-                                    }
-                                } else {
-                                    itemsIndexed(dayEntries) { index, entry ->
-                                        LogRuntimeRow(
-                                            entry = entry,
-                                            index = index,
-                                            count = dayEntries.size,
-                                            proportional = tab == LogTab.Runtime,
-                                        )
                                     }
                                 }
                             }
@@ -335,31 +318,21 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                                 val isFirst = first
                                 first = false
                                 item(key = "date-$date") { LogDateHeader(date, isFirst) }
-                                if (isMiuix) {
-                                    item(key = "events-$date") {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(ChargeTheme.colors.surface),
-                                        ) {
-                                            dayEvents.forEachIndexed { index, event ->
-                                                EventTimelineRow(
-                                                    event = event,
-                                                    index = index,
-                                                    count = dayEvents.size,
-                                                    grouped = true,
-                                                )
-                                            }
+                                item(key = "events-$date") {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusXl))
+                                            .background(ChargeTheme.colors.surface),
+                                    ) {
+                                        dayEvents.forEachIndexed { index, event ->
+                                            EventTimelineRow(
+                                                event = event,
+                                                index = index,
+                                                count = dayEvents.size,
+                                                grouped = true,
+                                            )
                                         }
-                                    }
-                                } else {
-                                    itemsIndexed(dayEvents, key = { i, e -> "$date-$i-" + e.raw.hashCode() }) { index, event ->
-                                        EventTimelineRow(
-                                            event = event,
-                                            index = index,
-                                            count = dayEvents.size,
-                                        )
                                     }
                                 }
                             }
@@ -392,18 +365,6 @@ private fun <T> groupConsecutive(items: List<T>, keyOf: (T) -> String): List<Pai
         if (last != null && last.first == k) last.second.add(item) else groups.add(k to mutableListOf(item))
     }
     return groups
-}
-
-@Composable
-private fun groupShape(index: Int, count: Int, isMiuix: Boolean): Shape {
-    val big = if (isMiuix) 20.dp else ChargeTheme.dimens.radiusLg
-    val small = if (isMiuix) 0.dp else 4.dp
-    return RoundedCornerShape(
-        topStart = if (index == 0) big else small,
-        topEnd = if (index == 0) big else small,
-        bottomStart = if (index == count - 1) big else small,
-        bottomEnd = if (index == count - 1) big else small,
-    )
 }
 
 @Composable
@@ -520,7 +481,7 @@ private fun LogRuntimeRow(
 
     if (!isMiuix) {
         SegmentedListItem(
-            shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+            shapes = rememberChargeSegmentShapes(),
             colors = chargeSegmentedColors(),
             overlineContent = {
                 Text(text = levelLabel, color = color)
@@ -534,21 +495,15 @@ private fun LogRuntimeRow(
                 Text(text = entry.body, style = bodyStyle)
             },
         )
+        if (index < count - 1) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        }
         return
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (grouped) {
-                    Modifier
-                } else {
-                    Modifier
-                        .clip(groupShape(index, count, true))
-                        .background(colors.surface)
-                },
-            )
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -604,7 +559,7 @@ private fun EventTimelineRow(
     val sub = listOf(meta, chargeEventDetail(event, messages)).filter { it.isNotBlank() }.joinToString(" · ")
     if (LocalUiStyle.current == UiStyle.Material) {
         SegmentedListItem(
-            shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+            shapes = rememberChargeSegmentShapes(),
             colors = chargeSegmentedColors(),
             leadingContent = {
                 ChargeListLeading(
@@ -620,20 +575,14 @@ private fun EventTimelineRow(
             },
             content = { Text(text = chargeEventTypeLabel(event.type, messages)) },
         )
+        if (index < count - 1) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        }
         return
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (grouped) {
-                    Modifier
-                } else {
-                    Modifier
-                        .clip(groupShape(index, count, true))
-                        .background(colors.surface)
-                },
-            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,9 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -183,33 +187,37 @@ data class ChargeMetricItem(
     val icon: ImageVector? = null,
 )
 
-/** 指标卡片网格：每行 [columns] 个，同行等高。 */
+/** 指标面板：同一张卡片里按行列出读数，避免四块独立卡片互相抢层次。 */
 @Composable
 fun ChargeMetricCards(
     metrics: List<ChargeMetricItem>,
     columns: Int = 3,
     compact: Boolean = false,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
-    ) {
-        metrics.chunked(columns.coerceAtLeast(1)).forEach { row ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
-            ) {
-                row.forEach { item ->
-                    ChargeMetricTile(
-                        item = item,
-                        compact = compact,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-                repeat(columns - row.size) {
-                    Spacer(modifier = Modifier.weight(1f))
+    ChargeCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(if (compact) 6.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            metrics.chunked(columns.coerceAtLeast(1)).forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    row.forEach { item ->
+                        ChargeMetricTile(
+                            item = item,
+                            compact = compact,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -318,10 +326,17 @@ private fun ChargeMetricTile(
             }
         }
     }
-    ChargeCard(
-        modifier = modifier,
-        containerColor = container,
-        contentColor = if (item.tone == MetricTone.Danger) colors.onDangerContainer else colors.ink,
+    val cellShape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
+    Column(
+        modifier = modifier
+            .clip(cellShape)
+            .background(
+                if (item.tone == MetricTone.Normal) {
+                    colors.surfaceHigh
+                } else {
+                    container
+                },
+            ),
     ) {
         tileContent()
     }
