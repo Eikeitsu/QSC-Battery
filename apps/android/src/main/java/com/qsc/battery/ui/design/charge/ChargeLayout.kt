@@ -33,14 +33,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -113,7 +112,8 @@ fun ChargeScaffold(
     val contentBottomPadding = if (showBar) 20.dp else 24.dp + navBottomInset
 
     val backdrop = rememberChargeBackdrop()
-    val barTint = ChargeTheme.colors.surface
+    val pageColor = ChargeTheme.colors.background
+    val barTint = ChargeTheme.colors.bar
     val snackbarHost: @Composable () -> Unit = {
         snackbarHostState?.let { SnackbarHost(hostState = it) }
     }
@@ -158,7 +158,7 @@ fun ChargeScaffold(
         if (uiStyle == UiStyle.Miuix) {
             MiuixScaffold(
                 modifier = modifier.fillMaxSize(),
-                containerColor = barTint,
+                containerColor = pageColor,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = bottomBar,
                 snackbarHost = snackbarHost,
@@ -167,7 +167,7 @@ fun ChargeScaffold(
         } else {
             Scaffold(
                 modifier = modifier.fillMaxSize(),
-                containerColor = barTint,
+                containerColor = pageColor,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = bottomBar,
                 snackbarHost = snackbarHost,
@@ -186,7 +186,7 @@ private fun ChargeDockedBottomBar(
     val haptics = rememberChargeHaptics()
     if (uiStyle == UiStyle.Miuix) {
         MiuixNavigationBar(
-            color = if (translucent) Color.Transparent else ChargeTheme.colors.surface,
+            color = if (translucent) Color.Transparent else ChargeTheme.colors.bar,
             showDivider = !translucent,
         ) {
             items.forEach { item ->
@@ -203,8 +203,9 @@ private fun ChargeDockedBottomBar(
         }
         return
     }
-    ShortNavigationBar(
-        containerColor = if (translucent) Color.Transparent else ChargeTheme.colors.surface,
+    NavigationBar(
+        containerColor = if (translucent) Color.Transparent else ChargeTheme.colors.bar,
+        tonalElevation = 0.dp,
     ) {
         items.forEach { item ->
             ChargeNavItem(
@@ -227,7 +228,7 @@ private fun ChargeFloatingBottomBar(
 ) {
     val haptics = rememberChargeHaptics()
     if (uiStyle == UiStyle.Miuix) {
-        FloatingNavigationBar {
+        FloatingNavigationBar(color = ChargeTheme.colors.bar) {
             items.forEach { item ->
                 FloatingNavigationBarItem(
                     selected = item.selected,
@@ -243,21 +244,21 @@ private fun ChargeFloatingBottomBar(
         return
     }
     val floatingShape = RoundedCornerShape(32.dp)
-    Card(
+    Surface(
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
             .fillMaxWidth()
             .chargeBlurBar(backdrop, tint, floatingShape),
         shape = floatingShape,
-        colors = CardDefaults.cardColors(
-            containerColor = ChargeTheme.colors.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        color = ChargeTheme.colors.bar,
+        tonalElevation = 0.dp,
+        shadowElevation = 3.dp,
     ) {
-        ShortNavigationBar(
+        NavigationBar(
             windowInsets = WindowInsets(0, 0, 0, 0),
             containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
         ) {
             items.forEach { item ->
                 ChargeNavItem(

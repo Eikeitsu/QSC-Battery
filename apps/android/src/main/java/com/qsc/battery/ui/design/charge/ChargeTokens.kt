@@ -32,6 +32,8 @@ data class ChargeColors(
     val surfaceHigh: Color,
     /** 对话框、底部抽屉等浮层底色 */
     val overlay: Color,
+    /** 常规底栏与悬浮底栏底色 */
+    val bar: Color,
     val floatingBar: Color,
     /** 轨道、骨架等高对比容器 */
     val surfaceStrong: Color,
@@ -68,7 +70,7 @@ data class ChargeTypography(
 @Immutable
 data class ChargeDimens(
     val pageHorizontal: Dp = 16.dp,
-    val sectionGap: Dp = 18.dp,
+    val sectionGap: Dp = 20.dp,
     val topBarTitleTop: Dp = 10.dp,
     val topBarContentGap: Dp = 2.dp,
     val pageContentTop: Dp = 8.dp,
@@ -85,8 +87,8 @@ data class ChargeDimens(
 
 /**
  * MD3 配色角色 → 业务语义色。
- * 页面用 surfaceContainer，卡片用 surfaceBright，拉开底和卡片的明度差。
- * 浅色浮层用 surfaceContainer。深色浮层用 surfaceContainerHigh。
+ * 浅色页面用 surfaceContainer，卡片与底栏用更亮的 surfaceBright，拉开层次。
+ * 深色卡片逐级提亮。纯黑模式页面为黑。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
@@ -103,6 +105,11 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
         else -> scheme.surfaceContainerHigh
     }
     val overlay = if (dark && amoled) scheme.surfaceContainer else scheme.surfaceContainerHigh
+    val bar = when {
+        dark && amoled -> scheme.surfaceContainerLow
+        dark -> overlay
+        else -> surface
+    }
     val surfaceStrong = when {
         dark && amoled -> scheme.surfaceContainerHigh
         else -> scheme.surfaceContainerHighest
@@ -112,7 +119,8 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
         surface = surface,
         surfaceHigh = surfaceHigh,
         overlay = overlay,
-        floatingBar = if (dark) overlay else surface,
+        bar = bar,
+        floatingBar = bar,
         surfaceStrong = surfaceStrong,
         ink = scheme.onSurface,
         muted = scheme.onSurfaceVariant,
@@ -162,7 +170,8 @@ fun chargeColorsFromMiuix(miuix: Colors, dark: Boolean, amoled: Boolean): Charge
         surface = miuix.surfaceContainer,
         surfaceHigh = miuix.surfaceContainerHigh,
         overlay = miuix.surfaceContainerHigh,
-        floatingBar = miuix.surfaceContainerHigh,
+        bar = miuix.surfaceContainer,
+        floatingBar = miuix.surfaceContainer,
         surfaceStrong = miuix.surfaceContainerHighest,
         ink = miuix.onSurface,
         muted = miuix.onSurfaceVariantSummary,
@@ -234,11 +243,11 @@ fun chargeDimensFor(miuix: Boolean) = if (miuix) {
 } else {
     ChargeDimens(
         pageHorizontal = 16.dp,
-        sectionGap = 16.dp,
+        sectionGap = 20.dp,
         radiusXl = 28.dp,
-        radiusLg = 16.dp,
-        radiusMd = 12.dp,
-        radiusSm = 8.dp,
+        radiusLg = 20.dp,
+        radiusMd = 16.dp,
+        radiusSm = 12.dp,
     )
 }
 

@@ -9,7 +9,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,10 +20,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Thermostat
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -44,6 +40,7 @@ import com.qsc.battery.core.RootFailureKind
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.AppViewModelFactory
+import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeHero
 import com.qsc.battery.ui.design.charge.ChargeHomeSkeleton
@@ -66,7 +63,6 @@ import com.qsc.battery.ui.theme.ThemeSettings
 import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumePollEffect
 import com.qsc.battery.xposed.XpRuntime
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
 
 private enum class HomePhase { Loading, RootMissing, ModuleMissing, Ready }
@@ -337,11 +333,10 @@ private fun HomeReadyContent(
         )
     }
 
-    val heroPad = if (LocalUiStyle.current == UiStyle.Material) 16.dp else 18.dp
-    val heroContent: @Composable () -> Unit = {
+    ChargeCard(hero = true) {
         Column(
-            modifier = Modifier.padding(horizontal = heroPad, vertical = heroPad),
-            verticalArrangement = Arrangement.spacedBy(if (LocalUiStyle.current == UiStyle.Material) 16.dp else 12.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (runState != null) {
                 val (label, tone) = when (runState) {
@@ -351,7 +346,7 @@ private fun HomeReadyContent(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
+                    horizontalArrangement = Arrangement.End,
                 ) {
                     HomeRunChip(label = label, tone = tone)
                 }
@@ -372,29 +367,8 @@ private fun HomeReadyContent(
                 charging = charging,
                 stopped = status.chargingStopped,
                 powered = snapshot.powered,
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .clickable(onClick = onOpenStrategy),
+                modifier = Modifier.clickable(onClick = onOpenStrategy),
             )
-        }
-    }
-    if (LocalUiStyle.current == UiStyle.Material) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = ChargeTheme.colors.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            heroContent()
-        }
-    } else {
-        MiuixCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = ChargeTheme.dimens.radiusLg,
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            heroContent()
         }
     }
 

@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,8 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +61,7 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
+import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargePage
@@ -72,13 +70,14 @@ import com.qsc.battery.ui.design.charge.ChargeScaffold
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
+import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
+import com.qsc.battery.ui.design.charge.chargeTitleTextStyle
 import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumeEffect
 import com.qsc.battery.xposed.XpRuntime
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @Composable
 fun OnboardingScreen(
@@ -138,9 +137,13 @@ fun OnboardingScreen(
             ) {
                 Text(
                     text = t("app.name"),
-                    style = ChargeTheme.typography.title,
+                    style = if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.typography.headlineLarge
+                    } else {
+                        ChargeTheme.typography.largeTitle
+                    },
                     color = ChargeTheme.colors.ink,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 StepDots(total = 5, current = step)
 
@@ -168,7 +171,7 @@ fun OnboardingScreen(
                             0 -> {
                                 Text(
                                     text = t("android.onboarding.welcome"),
-                                    style = ChargeTheme.typography.headline,
+                                    style = chargeTitleTextStyle(),
                                     color = ChargeTheme.colors.ink,
                                 )
                                 ChargeBanner(
@@ -179,7 +182,7 @@ fun OnboardingScreen(
                             1 -> {
                                 Text(
                                     text = t("android.onboarding.root_title"),
-                                    style = ChargeTheme.typography.headline,
+                                    style = chargeTitleTextStyle(),
                                     color = ChargeTheme.colors.ink,
                                 )
                                 ChargeBanner(
@@ -217,7 +220,7 @@ fun OnboardingScreen(
                             2 -> {
                                 Text(
                                     text = t("android.onboarding.notification_title"),
-                                    style = ChargeTheme.typography.headline,
+                                    style = chargeTitleTextStyle(),
                                     color = ChargeTheme.colors.ink,
                                 )
                                 ChargeBanner(
@@ -248,7 +251,7 @@ fun OnboardingScreen(
                             3 -> {
                                 Text(
                                     text = t("android.onboarding.install_title"),
-                                    style = ChargeTheme.typography.headline,
+                                    style = chargeTitleTextStyle(),
                                     color = ChargeTheme.colors.ink,
                                 )
                                 ChargeBanner(
@@ -279,7 +282,7 @@ fun OnboardingScreen(
                             else -> {
                                 Text(
                                     text = t("android.onboarding.xp_title"),
-                                    style = ChargeTheme.typography.headline,
+                                    style = chargeTitleTextStyle(),
                                     color = ChargeTheme.colors.ink,
                                 )
                                 ChargeBanner(
@@ -607,29 +610,13 @@ private fun StatusBlock(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = detail,
-                    style = ChargeTheme.typography.caption,
+                    style = chargeCaptionTextStyle(),
                     color = ChargeTheme.colors.muted,
                 )
             }
         }
     }
-    if (LocalUiStyle.current == UiStyle.Material) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = ChargeTheme.colors.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            body()
-        }
-        return
-    }
-    MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = ChargeTheme.dimens.radiusLg,
-        insideMargin = PaddingValues(0.dp),
-    ) {
+    ChargeCard {
         body()
     }
 }

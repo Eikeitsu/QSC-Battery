@@ -49,7 +49,7 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
 private fun previewGroupShape(index: Int, count: Int, isMiuix: Boolean): Shape {
-    val outer = if (isMiuix) 20.dp else 16.dp
+    val outer = 20.dp
     val inner = if (isMiuix) 0.dp else 4.dp
     return RoundedCornerShape(
         topStart = if (index == 0) outer else inner,
@@ -99,7 +99,7 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
     val description = t("android.appearance.preview_label")
     val stage = colors.accent.copy(alpha = 0.10f).compositeOver(colors.surfaceStrong)
     val gap = if (isMiuix) 0.dp else 2.dp
-    val cardShape = RoundedCornerShape(if (isMiuix) 20.dp else 16.dp)
+    val cardShape = RoundedCornerShape(if (isMiuix) 20.dp else 20.dp)
 
     Box(
         modifier = Modifier
@@ -202,13 +202,13 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                                     .padding(bottom = 10.dp)
                                     .width(132.dp)
                                     .clip(CircleShape)
-                                    .background(colors.floatingBar)
+                                    .background(colors.bar)
                                     .border(1.dp, colors.stroke.copy(alpha = 0.7f), CircleShape)
                                     .padding(4.dp)
                             } else {
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(colors.surface)
+                                    .background(colors.bar)
                                     .padding(horizontal = 8.dp, vertical = 7.dp)
                             },
                         ),
@@ -307,6 +307,7 @@ internal fun UiStyleOptionCard(
         Card(
             onClick = onClick,
             modifier = modifier,
+            shape = MaterialTheme.shapes.large,
             border = BorderStroke(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) {

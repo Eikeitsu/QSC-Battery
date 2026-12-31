@@ -56,7 +56,7 @@ fun ProfilesScreen(
                 profiles.forEach { name ->
                     ChargeListRow(
                         title = name,
-                        summary = t("android.profiles.tap_to_apply"),
+                        showChevron = true,
                         onClick = {
                             scope.launch {
                                 val ok = container.profilesRepository.applyProfile(name, container.configRepository)
@@ -80,7 +80,6 @@ fun ProfilesScreen(
         ChargeSection(title = t("android.profiles.import_export")) {
             ChargeListRow(
                 title = t("android.profiles.export"),
-                summary = t("android.profiles.export_summary"),
                 onClick = {
                     scope.launch {
                         bundleText = container.profilesRepository.exportBundle().orEmpty()

@@ -208,7 +208,6 @@ fun ConfigScreen(
                                 ChargeSection(title = t("android.config.more")) {
                                     ChargeListRow(
                                         title = t("android.config.advanced_title"),
-                                        summary = t("android.config.advanced_summary"),
                                         leadingIcon = Icons.Outlined.Tune,
                                         showChevron = true,
                                         onClick = { onOpenAdvanced?.invoke() },

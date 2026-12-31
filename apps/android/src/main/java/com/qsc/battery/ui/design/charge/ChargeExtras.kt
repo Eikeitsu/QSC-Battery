@@ -402,7 +402,7 @@ fun ChargeSearchBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = SearchBarDefaults.inputFieldShape,
-        color = SearchBarDefaults.colors().containerColor,
+        color = ChargeTheme.colors.surface,
     ) {
         SearchBarDefaults.InputField(
             textFieldState = textFieldState,

@@ -8,7 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,8 +40,6 @@ import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.RingEffect
 import com.qsc.battery.ui.theme.UiStyle
 import kotlin.math.abs
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
 /**
  * 首页电量 Hero。由 [ChargeAnimConfig] 配置电池/圆环及填充效果。
@@ -197,14 +192,14 @@ fun ChargeMetricCards(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
     ) {
         metrics.chunked(columns.coerceAtLeast(1)).forEach { row ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
             ) {
                 row.forEach { item ->
                     ChargeMetricTile(
@@ -244,7 +239,7 @@ private fun ChargeMetricTile(
         Column(
             modifier = Modifier.padding(
                 horizontal = if (compact) 12.dp else 16.dp,
-                vertical = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 12.dp else 16.dp,
             ),
             verticalArrangement = Arrangement.Top,
         ) {
@@ -264,9 +259,7 @@ private fun ChargeMetricTile(
 
                             else -> valueColor
                         },
-                        modifier = Modifier.size(
-                            if (LocalUiStyle.current == UiStyle.Material) 24.dp else 18.dp,
-                        ),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Text(
@@ -285,7 +278,7 @@ private fun ChargeMetricTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             ChargeRollingText(value = item.value) { shown ->
                 Text(
                     text = shown,
@@ -325,25 +318,12 @@ private fun ChargeMetricTile(
             }
         }
     }
-    if (LocalUiStyle.current == UiStyle.Material) {
-        Card(
-            modifier = modifier,
-            colors = CardDefaults.cardColors(
-                containerColor = container,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            tileContent()
-        }
-    } else {
-        MiuixCard(
-            modifier = modifier,
-            cornerRadius = ChargeTheme.dimens.radiusLg,
-            insideMargin = PaddingValues(0.dp),
-            colors = MiuixCardDefaults.defaultColors(color = container, contentColor = colors.ink),
-        ) {
-            tileContent()
-        }
+    ChargeCard(
+        modifier = modifier,
+        containerColor = container,
+        contentColor = if (item.tone == MetricTone.Danger) colors.onDangerContainer else colors.ink,
+    ) {
+        tileContent()
     }
 }
 
@@ -390,9 +370,9 @@ fun ChargeThresholdBand(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(18.dp),
+                .height(20.dp),
         ) {
-            val barH = 10.dp.toPx()
+            val barH = 12.dp.toPx()
             val topY = (size.height - barH) / 2f
             val r = CornerRadius(barH / 2f, barH / 2f)
             drawRoundRect(color = trackColor, topLeft = Offset(0f, topY), size = Size(size.width, barH), cornerRadius = r)

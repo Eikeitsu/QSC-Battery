@@ -206,8 +206,8 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(top = 4.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ChargeTabs(
                     options = tabOptions,
@@ -411,32 +411,48 @@ private fun LogEmpty(text: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 56.dp),
+            .padding(horizontal = 32.dp, vertical = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (LocalUiStyle.current == UiStyle.Material) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(
+                    if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    } else {
+                        ChargeTheme.colors.surfaceHigh
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 imageVector = Icons.Outlined.Inbox,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            ChargeListLeading(icon = Icons.Outlined.Inbox, tint = ChargeTheme.colors.muted)
-            Text(
-                text = text,
-                style = ChargeTheme.typography.body,
-                color = ChargeTheme.colors.muted,
-                textAlign = TextAlign.Center,
+                tint = if (LocalUiStyle.current == UiStyle.Material) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    ChargeTheme.colors.muted
+                },
+                modifier = Modifier.size(26.dp),
             )
         }
+        Text(
+            text = text,
+            style = if (LocalUiStyle.current == UiStyle.Material) {
+                MaterialTheme.typography.bodyLarge
+            } else {
+                ChargeTheme.typography.body
+            },
+            color = if (LocalUiStyle.current == UiStyle.Material) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                ChargeTheme.colors.muted
+            },
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

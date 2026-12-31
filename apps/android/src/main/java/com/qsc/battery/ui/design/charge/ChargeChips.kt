@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,8 +16,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,8 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
 enum class ChargeChipTone { Neutral, Ok, Update, Caution, Warn }
 
@@ -177,34 +172,26 @@ fun ChargeBanner(text: String, tone: BannerTone = BannerTone.Info) {
     if (LocalUiStyle.current == UiStyle.Material) {
         val scheme = MaterialTheme.colorScheme
         val (container, content) = when (tone) {
-            BannerTone.Info -> scheme.surfaceBright to scheme.onSurface
+            BannerTone.Info -> ChargeTheme.colors.surface to scheme.onSurface
             BannerTone.Warn -> scheme.errorContainer to scheme.onErrorContainer
             BannerTone.Caution -> scheme.tertiaryContainer to scheme.onTertiaryContainer
             BannerTone.Ok -> scheme.secondaryContainer to scheme.onSecondaryContainer
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-        ) {
+        ChargeCard(containerColor = container, contentColor = content) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(22.dp))
                 Text(text = text, style = MaterialTheme.typography.bodyLarge)
             }
         }
         return
     }
-    MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = ChargeTheme.dimens.radiusLg,
-        insideMargin = PaddingValues(0.dp),
-        colors = MiuixCardDefaults.defaultColors(color = bg, contentColor = fg),
-    ) {
+    ChargeCard(containerColor = bg, contentColor = fg) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

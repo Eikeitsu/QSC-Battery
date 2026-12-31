@@ -87,6 +87,7 @@ internal fun UpdateInlineNotice(
         val content = if (tone == UpdateNoticeTone.Warn) scheme.onErrorContainer else scheme.onSecondaryContainer
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
         ) {
             body()

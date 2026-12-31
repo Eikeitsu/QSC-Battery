@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,11 +24,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.BuildConfig
 import com.qsc.battery.data.i18n.t
+import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 internal data class MoreInfoCell(
     val label: String,
@@ -88,16 +85,16 @@ internal fun MoreInfoCard(
     val material = LocalUiStyle.current == UiStyle.Material
     val headerBody: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(
                             if (material) MaterialTheme.colorScheme.primaryContainer else colors.accentContainer,
@@ -112,7 +109,7 @@ internal fun MoreInfoCard(
                         } else {
                             colors.onAccentContainer
                         },
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -130,7 +127,7 @@ internal fun MoreInfoCard(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 MoreStatusCell(cell = rootCell, onClick = onOpenDebug, modifier = Modifier.weight(1f))
                 MoreStatusCell(cell = moduleCell, onClick = onOpenUpdates, modifier = Modifier.weight(1f))
@@ -138,24 +135,8 @@ internal fun MoreInfoCard(
             }
         }
     }
-    if (material) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = ChargeTheme.colors.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            headerBody()
-        }
-    } else {
-        MiuixCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = ChargeTheme.dimens.radiusLg,
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            headerBody()
-        }
+    ChargeCard(hero = true) {
+        headerBody()
     }
 }
 
@@ -185,7 +166,7 @@ private fun MoreStatusCell(
                     colors.surfaceHigh
                 },
             )
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(

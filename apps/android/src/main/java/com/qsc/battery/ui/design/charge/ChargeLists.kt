@@ -3,6 +3,7 @@
 package com.qsc.battery.ui.design.charge
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -26,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -52,8 +55,9 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Card as MiuixSectionCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
 /**
  * 为放置在 [ChargeSection] 内的自定义块提供独立圆角底色；
@@ -73,6 +77,66 @@ fun Modifier.chargeSectionItem(): Modifier = if (LocalUiStyle.current == UiStyle
 /** 独立卡片底色：与页面底色拉开层次。 */
 @Composable
 fun cardContainerColor(): Color = ChargeTheme.colors.surface
+
+/** 首页、状态卡等独立卡片：Material 用 large / extraLarge 外形，HyperOS 用圆角 Card。 */
+@Composable
+fun ChargeCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    containerColor: Color = ChargeTheme.colors.surface,
+    contentColor: Color? = null,
+    hero: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val material = LocalUiStyle.current == UiStyle.Material
+    val resolvedContent = contentColor ?: if (material) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        ChargeTheme.colors.ink
+    }
+    if (material) {
+        val shape = if (hero) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large
+        if (onClick != null) {
+            Card(
+                onClick = onClick,
+                modifier = modifier.fillMaxWidth(),
+                shape = shape,
+                colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = resolvedContent),
+            ) {
+                content()
+            }
+        } else {
+            Card(
+                modifier = modifier.fillMaxWidth(),
+                shape = shape,
+                colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = resolvedContent),
+            ) {
+                content()
+            }
+        }
+        return
+    }
+    if (onClick != null) {
+        MiuixSectionCard(
+            modifier = modifier.fillMaxWidth(),
+            cornerRadius = if (hero) ChargeTheme.dimens.radiusXl else ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
+            colors = MiuixCardDefaults.defaultColors(color = containerColor, contentColor = resolvedContent),
+            onClick = onClick,
+        ) {
+            content()
+        }
+    } else {
+        MiuixSectionCard(
+            modifier = modifier.fillMaxWidth(),
+            cornerRadius = if (hero) ChargeTheme.dimens.radiusXl else ChargeTheme.dimens.radiusLg,
+            insideMargin = PaddingValues(0.dp),
+            colors = MiuixCardDefaults.defaultColors(color = containerColor, contentColor = resolvedContent),
+        ) {
+            content()
+        }
+    }
+}
 
 /** 分区标题右侧的紧凑文字操作，不撑高标题行。 */
 @Composable
@@ -215,7 +279,7 @@ fun ChargeSection(
             )
         }
         if (isMiuix) {
-            Card(
+            MiuixSectionCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 20.dp,
                 insideMargin = PaddingValues(0.dp),
@@ -288,7 +352,7 @@ private fun ChargeCollapsibleSection(
                 enter = expandVertically(ChargeMotion.expressiveSpatial()) + fadeIn(ChargeMotion.effects()),
                 exit = shrinkVertically(tween(ChargeMotion.DURATION_SHORT + 50)) + fadeOut(tween(ChargeMotion.DURATION_SHORT)),
             ) {
-                Card(
+                MiuixSectionCard(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 20.dp,
                     insideMargin = PaddingValues(0.dp),
@@ -300,7 +364,7 @@ private fun ChargeCollapsibleSection(
         return
     }
 
-    ChargeSegmentGroup(modifier = modifier) {
+    ChargeSegmentGroup(modifier = modifier.animateContentSize()) {
         CollapsibleHeaderRow(
             title = title,
             expanded = expanded,
@@ -312,16 +376,8 @@ private fun ChargeCollapsibleSection(
                 expandedState = !expandedState
             },
         )
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(ChargeMotion.expressiveSpatial()) + fadeIn(ChargeMotion.effects()),
-            exit = shrinkVertically(tween(ChargeMotion.DURATION_SHORT + 50)) + fadeOut(tween(ChargeMotion.DURATION_SHORT)),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                content = content,
-            )
+        if (expanded) {
+            content()
         }
     }
 }

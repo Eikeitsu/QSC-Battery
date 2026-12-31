@@ -4,7 +4,6 @@ package com.qsc.battery.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,8 +14,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -29,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.LocalI18nMessages
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.ChargeEvent
+import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
 import com.qsc.battery.ui.design.charge.ChargeListLeading
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
@@ -46,8 +44,6 @@ import com.qsc.battery.ui.design.charge.chargeSegmentedColors
 import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 
 @Composable
 internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
@@ -101,22 +97,10 @@ internal fun HomeAlert(text: String, danger: Boolean, onClick: () -> Unit) {
             )
         }
     }
-    if (material) {
-        Card(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-        ) {
-            alertBody()
-        }
-        return
-    }
-    MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = ChargeTheme.dimens.radiusLg,
-        insideMargin = PaddingValues(0.dp),
-        colors = MiuixCardDefaults.defaultColors(color = container, contentColor = content),
+    ChargeCard(
         onClick = onClick,
+        containerColor = container,
+        contentColor = content,
     ) {
         alertBody()
     }
@@ -326,35 +310,27 @@ internal fun HomeActionStatusCard(
             }
         }
     }
-    if (LocalUiStyle.current == UiStyle.Material) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = if (warn) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    ChargeTheme.colors.surface
-                },
-                contentColor = if (warn) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            ),
-        ) {
-            statusBody()
-        }
-    } else {
-        MiuixCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = ChargeTheme.dimens.radiusLg,
-            insideMargin = PaddingValues(0.dp),
-            colors = MiuixCardDefaults.defaultColors(
-                color = if (warn) colors.dangerContainer else colors.surface,
-                contentColor = if (warn) colors.onDangerContainer else colors.ink,
-            ),
-        ) {
-            statusBody()
-        }
+    ChargeCard(
+        hero = true,
+        containerColor = if (warn) {
+            if (LocalUiStyle.current == UiStyle.Material) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                colors.dangerContainer
+            }
+        } else {
+            colors.surface
+        },
+        contentColor = if (warn) {
+            if (LocalUiStyle.current == UiStyle.Material) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                colors.onDangerContainer
+            }
+        } else {
+            colors.ink
+        },
+    ) {
+        statusBody()
     }
 }

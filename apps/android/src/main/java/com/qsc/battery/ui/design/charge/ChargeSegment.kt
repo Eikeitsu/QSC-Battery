@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,33 +23,27 @@ import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 
 /**
- * 分段列表登记表：每个子项用稳定 token 占位，重组时不会把索引往后推。
- * 数量变化后通过 [revision] 通知同组其余行重算顶底圆角。
+ * 分段列表登记表：每次组内容重组都按当前组合顺序重新编号。
+ * 展开、收起或中途插入行之后，顶底圆角会按新的首尾位置重算。
  */
 internal class ChargeSegmentState {
-    private val tokens = ArrayList<Any>()
+    var nextIndex = 0
+        private set
     val publishedCount = mutableIntStateOf(0)
     val revision = mutableIntStateOf(0)
 
-    fun register(token: Any): Int {
-        val existing = tokens.indexOf(token)
-        if (existing >= 0) return existing
-        tokens.add(token)
-        return tokens.lastIndex
+    fun beginComposition() {
+        nextIndex = 0
     }
 
-    fun unregister(token: Any) {
-        if (tokens.remove(token)) {
-            publishedCount.intValue = tokens.size
-            revision.intValue++
-        }
+    fun register(): Int {
+        val index = nextIndex
+        nextIndex += 1
+        return index
     }
-
-    val count: Int
-        get() = tokens.size
 
     fun publishCount() {
-        val current = tokens.size
+        val current = nextIndex
         if (publishedCount.intValue != current) {
             publishedCount.intValue = current
             revision.intValue++
@@ -68,8 +61,9 @@ fun ChargeSegmentGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = remember { ChargeSegmentState() }
-    // 子项离组时会改 revision；容器要跟着重组，才能在收起动画结束后重算圆角。
+    // 数量变化后整组重算圆角；子项通过 revision 订阅，避免跳过重组后沿用旧外形。
     state.revision.intValue
+    state.beginComposition()
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -88,17 +82,10 @@ fun rememberChargeSegmentShapes(): ListItemShapes {
     if (state == null) {
         return ListItemDefaults.segmentedShapes(index = 0, count = 1)
     }
-    val token = remember { Any() }
-    DisposableEffect(state, token) {
-        onDispose { state.unregister(token) }
-    }
     state.revision.intValue
-    val index = state.register(token)
+    val index = state.register()
     val published = state.publishedCount.intValue
-    val count = when {
-        published > 0 -> published
-        else -> state.count
-    }.coerceAtLeast(index + 1)
+    val count = maxOf(published, index + 1)
     return ListItemDefaults.segmentedShapes(index = index, count = count)
 }
 

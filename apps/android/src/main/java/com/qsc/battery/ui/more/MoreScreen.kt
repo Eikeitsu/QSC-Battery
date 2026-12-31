@@ -140,7 +140,6 @@ fun MoreScreen(
             ChargeSection(title = t("android.more.section.appearance")) {
                 ChargeListRow(
                     title = t("android.more.appearance"),
-                    summary = t("android.more.appearance_summary"),
                     leadingIcon = Icons.Outlined.Palette,
                     showChevron = true,
                     onClick = onOpenAppearance,
@@ -161,21 +160,18 @@ fun MoreScreen(
             ChargeSection(title = t("android.more.section.tools")) {
                 ChargeListRow(
                     title = t("android.more.profiles"),
-                    summary = t("android.more.profiles_summary"),
                     leadingIcon = Icons.Outlined.FolderCopy,
                     showChevron = true,
                     onClick = onOpenProfiles,
                 )
                 ChargeListRow(
                     title = t("android.more.updates"),
-                    summary = t("android.more.updates_summary"),
                     leadingIcon = Icons.Outlined.Update,
                     showChevron = true,
                     onClick = onOpenUpdates,
                 )
                 ChargeListRow(
                     title = t("android.more.permissions.tiles"),
-                    summary = t("android.more.permissions.tiles_summary"),
                     leadingIcon = Icons.Outlined.GridView,
                     showChevron = true,
                     onClick = { tileSheet = true },
@@ -186,7 +182,7 @@ fun MoreScreen(
                     summary = if (ui.debugOn) {
                         t("android.more.debug_page.entry_debug_on")
                     } else {
-                        t("android.more.debug_page.entry_summary")
+                        null
                     },
                     trailing = if (ui.recommended != null) {
                         {
@@ -206,14 +202,13 @@ fun MoreScreen(
             ChargeSection(title = t("android.more.permissions.section")) {
                 ChargeListRow(
                     title = t("android.xp.title"),
-                    summary = xpStatus?.detail ?: t("android.more.permissions.xp_summary"),
                     leadingIcon = Icons.Outlined.Extension,
                     showChevron = true,
                     onClick = onOpenXp,
                 )
                 ChargeListRow(
                     title = t("android.more.permissions.redetect"),
-                    summary = permHint.ifBlank { t("android.more.permissions.summary") },
+                    summary = permHint.takeIf { it.isNotBlank() },
                     leadingIcon = Icons.Outlined.Security,
                     onClick = {
                         vm.requestReOnboarding {
@@ -226,7 +221,6 @@ fun MoreScreen(
             ChargeSection(title = t("android.more.about")) {
                 ChargeListRow(
                     title = t("android.more.docs"),
-                    summary = t("android.more.docs_summary"),
                     leadingIcon = Icons.AutoMirrored.Outlined.MenuBook,
                     showChevron = true,
                     onClick = {
@@ -237,7 +231,6 @@ fun MoreScreen(
                 )
                 ChargeListRow(
                     title = t("android.more.repo"),
-                    summary = t("android.more.repo_summary"),
                     leadingIcon = Icons.Outlined.Code,
                     showChevron = true,
                     onClick = {
@@ -248,7 +241,6 @@ fun MoreScreen(
                 )
                 ChargeListRow(
                     title = t("android.more.donate"),
-                    summary = t("android.more.donate_summary"),
                     leadingIcon = Icons.Outlined.VolunteerActivism,
                     showChevron = true,
                     onClick = { donateDialog = true },
