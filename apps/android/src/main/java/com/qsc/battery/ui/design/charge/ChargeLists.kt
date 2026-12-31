@@ -31,9 +31,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -226,7 +225,7 @@ fun ChargeSectionHeader(
 
 /**
  * 分组容器：
- * - Material 3：SegmentedListItem 分段列表。
+ * - Material 3：Card + ListItem。
  * - HyperOS：SmallTitle + 圆角 Card。
  */
 @Composable
@@ -405,10 +404,9 @@ private fun CollapsibleHeaderRow(
         }
     }
     if (LocalUiStyle.current == UiStyle.Material) {
-        SegmentedListItem(
+        ListItem(
             onClick = onToggle,
-            shapes = rememberChargeSegmentShapes(),
-            colors = chargeSegmentedColors(),
+            colors = chargeListColors(),
             trailingContent = trailing,
             content = { Text(text = title) },
         )

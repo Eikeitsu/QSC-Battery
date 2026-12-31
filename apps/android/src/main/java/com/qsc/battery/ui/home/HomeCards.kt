@@ -15,8 +15,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,9 +40,8 @@ import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
+import com.qsc.battery.ui.design.charge.chargeListColors
 import com.qsc.battery.ui.design.charge.chargeSectionItem
-import com.qsc.battery.ui.design.charge.chargeSegmentedColors
-import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 
@@ -168,9 +167,8 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                     chargeEventDetail(event, messages).let { add(it) }
                 }.filter { it.isNotBlank() }.joinToString(" · ")
                 if (LocalUiStyle.current == UiStyle.Material) {
-                    SegmentedListItem(
-                        shapes = rememberChargeSegmentShapes(),
-                        colors = chargeSegmentedColors(),
+                    ListItem(
+                        colors = chargeListColors(),
                         supportingContent = if (meta.isNotBlank()) {
                             {
                                 Text(

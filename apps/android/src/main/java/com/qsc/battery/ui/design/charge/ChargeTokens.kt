@@ -87,28 +87,25 @@ data class ChargeDimens(
 
 /**
  * MD3 配色角色 → 业务语义色。
- * 浅色页面用 surfaceContainer，卡片与底栏用更亮的 surfaceBright，拉开层次。
- * 深色卡片逐级提亮。纯黑模式页面为黑。
+ * 页面用 surface，卡片用 surfaceContainerLow，底栏用 surfaceContainer。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
         dark && amoled -> Color.Black
-        else -> scheme.surfaceContainer
+        else -> scheme.surface
     }
     val surface = when {
         dark && amoled -> scheme.surfaceContainerLow
-        else -> scheme.surfaceBright
+        else -> scheme.surfaceContainerLow
     }
     val surfaceHigh = when {
         dark && amoled -> scheme.surfaceContainer
-        !dark -> scheme.surfaceContainer
-        else -> scheme.surfaceContainerHigh
+        else -> scheme.surfaceContainer
     }
     val overlay = if (dark && amoled) scheme.surfaceContainer else scheme.surfaceContainerHigh
     val bar = when {
         dark && amoled -> scheme.surfaceContainerLow
-        dark -> overlay
-        else -> surface
+        else -> scheme.surfaceContainer
     }
     val surfaceStrong = when {
         dark && amoled -> scheme.surfaceContainerHigh
@@ -243,9 +240,9 @@ fun chargeDimensFor(miuix: Boolean) = if (miuix) {
 } else {
     ChargeDimens(
         pageHorizontal = 16.dp,
-        sectionGap = 24.dp,
+        sectionGap = 16.dp,
         radiusXl = 28.dp,
-        radiusLg = 24.dp,
+        radiusLg = 16.dp,
         radiusMd = 16.dp,
         radiusSm = 12.dp,
     )

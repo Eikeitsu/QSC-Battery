@@ -17,7 +17,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,9 +46,8 @@ import com.qsc.battery.ui.design.charge.ChargeSection
 import com.qsc.battery.ui.design.charge.ChargeStatusChip
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.ChargeToggleRow
+import com.qsc.battery.ui.design.charge.chargeListColors
 import com.qsc.battery.ui.design.charge.chargeSectionItem
-import com.qsc.battery.ui.design.charge.chargeSegmentedColors
-import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import com.qsc.battery.ui.util.LifecycleResumeEffect
@@ -365,9 +364,8 @@ private fun XpStepRow(
         XpStepState.Off -> Triple(Icons.Outlined.RadioButtonUnchecked, colors.muted, ChargeChipTone.Neutral)
     }
     if (LocalUiStyle.current == UiStyle.Material) {
-        SegmentedListItem(
-            shapes = rememberChargeSegmentShapes(),
-            colors = chargeSegmentedColors(),
+        ListItem(
+            colors = chargeListColors(),
             leadingContent = {
                 ChargeListLeading(icon = icon, tint = tint)
             },

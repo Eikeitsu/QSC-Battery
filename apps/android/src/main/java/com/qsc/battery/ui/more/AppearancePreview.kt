@@ -2,7 +2,6 @@ package com.qsc.battery.ui.more
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -186,12 +185,11 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                             if (isFloating) {
                                 Modifier
                                     .align(Alignment.CenterHorizontally)
-                                    .padding(bottom = 10.dp)
-                                    .width(148.dp)
-                                    .clip(CircleShape)
+                                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(colors.bar)
-                                    .border(0.5.dp, colors.stroke.copy(alpha = 0.40f), CircleShape)
-                                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp)
                             } else {
                                 Modifier
                                     .fillMaxWidth()
@@ -209,12 +207,12 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                                 .height(16.dp)
                                 .clip(CircleShape)
                                 .background(if (active) colors.secondaryContainer else Color.Transparent)
-                                .padding(horizontal = if (active && isFloating) 8.dp else 6.dp),
+                                .padding(horizontal = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             PreviewBar(7.dp, if (active) colors.onSecondaryContainer else colors.muted.copy(alpha = 0.5f), 7.dp)
-                            if (active && isFloating) PreviewBar(14.dp, colors.onSecondaryContainer.copy(alpha = 0.7f), 4.dp)
+                            PreviewBar(12.dp, if (active) colors.onSecondaryContainer.copy(alpha = 0.7f) else colors.muted.copy(alpha = 0.35f), 4.dp)
                         }
                     }
                 }

@@ -18,9 +18,9 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -154,8 +154,7 @@ fun ChargeListRow(
     }
 
     val hasEnd = !value.isNullOrBlank() || trailing != null || showChevron || showReset
-    val shapes = rememberChargeSegmentShapes()
-    val colors = chargeSegmentedColors()
+    val colors = chargeListColors()
     val supporting: (@Composable () -> Unit)? = if (!summary.isNullOrBlank()) {
         {
             Text(
@@ -214,9 +213,8 @@ fun ChargeListRow(
         ChargeModifiedTitle(title = title, modified = modified)
     }
     if (onClick != null) {
-        SegmentedListItem(
+        ListItem(
             onClick = onClick,
-            shapes = shapes,
             enabled = !dimmed,
             colors = colors,
             supportingContent = supporting,
@@ -225,8 +223,7 @@ fun ChargeListRow(
             content = headline,
         )
     } else {
-        SegmentedListItem(
-            shapes = shapes,
+        ListItem(
             enabled = !dimmed,
             colors = colors,
             supportingContent = supporting,
@@ -286,11 +283,10 @@ fun ChargeToggleRow(
         return
     }
     val showReset = modified && onReset != null
-    SegmentedListItem(
+    ListItem(
         onClick = { if (enabled) change(!checked) },
-        shapes = rememberChargeSegmentShapes(),
         enabled = enabled,
-        colors = chargeSegmentedColors(),
+        colors = chargeListColors(),
         supportingContent = summary?.takeIf { it.isNotBlank() }?.let { text ->
             @Composable { Text(text = text) }
         },
@@ -357,11 +353,10 @@ fun ChargeRadioRow(
         )
         return
     }
-    SegmentedListItem(
+    ListItem(
         selected = selected,
         onClick = click,
-        shapes = rememberChargeSegmentShapes(),
-        colors = chargeSegmentedColors(),
+        colors = chargeListColors(),
         supportingContent = summary?.takeIf { it.isNotBlank() }?.let { text ->
             @Composable { Text(text = text) }
         },

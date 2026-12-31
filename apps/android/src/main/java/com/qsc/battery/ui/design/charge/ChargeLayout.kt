@@ -5,7 +5,6 @@
 
 package com.qsc.battery.ui.design.charge
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +29,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -38,6 +36,7 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,11 +45,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qsc.battery.data.i18n.t
@@ -59,6 +64,8 @@ import com.qsc.battery.ui.theme.LocalBottomBarPadding
 import com.qsc.battery.ui.theme.LocalBottomBarStyle
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
@@ -107,8 +114,10 @@ fun ChargeScaffold(
     val floating = showBar && barStyle == BottomBarStyle.Floating
     val docked = showBar && barStyle == BottomBarStyle.Docked
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val density = LocalDensity.current
+    var floatingBarHeight by remember { mutableStateOf(96.dp) }
     val contentBottomPadding = when {
-        floating -> 20.dp
+        floating -> floatingBarHeight + 8.dp
         showBar -> 12.dp
         else -> 24.dp + navBottomInset
     }
@@ -120,26 +129,13 @@ fun ChargeScaffold(
         snackbarHostState?.let { SnackbarHost(hostState = it) }
     }
     val bottomBar: @Composable () -> Unit = {
-        if (showBar) {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                if (docked) {
-                    Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
-                        ChargeDockedBottomBar(
-                            items = navItems,
-                            uiStyle = uiStyle,
-                            translucent = backdrop != null,
-                        )
-                    }
-                } else if (floating) {
-                    ChargeFloatingBottomBar(
-                        items = navItems,
-                        backdrop = backdrop,
-                        tint = barTint,
-                    )
-                }
+        if (docked) {
+            Box(modifier = Modifier.chargeBlurBar(backdrop, barTint)) {
+                ChargeDockedBottomBar(
+                    items = navItems,
+                    uiStyle = uiStyle,
+                    translucent = backdrop != null,
+                )
             }
         }
     }
@@ -156,24 +152,44 @@ fun ChargeScaffold(
     }
 
     CompositionLocalProvider(LocalBottomBarPadding provides contentBottomPadding) {
-        if (uiStyle == UiStyle.Miuix) {
-            MiuixScaffold(
-                modifier = modifier.fillMaxSize(),
-                containerColor = pageColor,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = bottomBar,
-                snackbarHost = snackbarHost,
-                content = scaffoldContent,
-            )
-        } else {
-            Scaffold(
-                modifier = modifier.fillMaxSize(),
-                containerColor = pageColor,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = bottomBar,
-                snackbarHost = snackbarHost,
-                content = scaffoldContent,
-            )
+        Box(modifier = modifier.fillMaxSize()) {
+            if (uiStyle == UiStyle.Miuix) {
+                MiuixScaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = pageColor,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    bottomBar = bottomBar,
+                    snackbarHost = snackbarHost,
+                    content = scaffoldContent,
+                )
+            } else {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = pageColor,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    bottomBar = bottomBar,
+                    snackbarHost = snackbarHost,
+                    content = scaffoldContent,
+                )
+            }
+            if (floating) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { size ->
+                            floatingBarHeight = with(density) { size.height.toDp() }
+                        },
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    ChargeFloatingBottomBar(
+                        items = navItems,
+                        uiStyle = uiStyle,
+                        backdrop = backdrop,
+                        tint = barTint,
+                    )
+                }
+            }
         }
     }
 }
@@ -205,8 +221,7 @@ private fun ChargeDockedBottomBar(
         return
     }
     NavigationBar(
-        containerColor = if (translucent) Color.Transparent else ChargeTheme.colors.bar,
-        tonalElevation = 0.dp,
+        containerColor = if (translucent) Color.Transparent else NavigationBarDefaults.containerColor,
     ) {
         items.forEach { item ->
             ChargeNavItem(
@@ -223,42 +238,55 @@ private fun ChargeDockedBottomBar(
 @Composable
 private fun ChargeFloatingBottomBar(
     items: List<ChargeNavTabItem>,
+    uiStyle: UiStyle,
     backdrop: ChargeBackdrop?,
     tint: Color,
 ) {
-    val capsule = CircleShape
-    val blurred = backdrop != null
+    val haptics = rememberChargeHaptics()
+    if (uiStyle == UiStyle.Miuix) {
+        FloatingNavigationBar(
+            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+            color = ChargeTheme.colors.bar,
+            shadowElevation = 12.dp,
+        ) {
+            items.forEach { item ->
+                FloatingNavigationBarItem(
+                    selected = item.selected,
+                    onClick = {
+                        if (!item.selected) haptics.tick()
+                        item.onClick()
+                    },
+                    icon = if (item.selected) item.selectedIcon else item.icon,
+                    label = item.label,
+                )
+            }
+        }
+        return
+    }
+    val shape = MaterialTheme.shapes.extraLarge
     Surface(
         modifier = Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .fillMaxWidth()
-            .height(68.dp)
-            .chargeBlurBar(backdrop, tint, capsule),
-        shape = capsule,
-        color = if (blurred) Color.Transparent else ChargeTheme.colors.bar,
-        tonalElevation = 0.dp,
-        shadowElevation = 10.dp,
-        border = BorderStroke(
-            width = 0.5.dp,
-            color = ChargeTheme.colors.stroke.copy(alpha = 0.40f),
-        ),
+            .chargeBlurBar(backdrop, tint, shape),
+        shape = shape,
+        color = if (backdrop != null) Color.Transparent else NavigationBarDefaults.containerColor,
+        tonalElevation = NavigationBarDefaults.Elevation,
+        shadowElevation = 8.dp,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        NavigationBar(
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            windowInsets = WindowInsets(0, 0, 0, 0),
         ) {
-            for (item in items) {
-                ChargeFloatingNavItem(
+            items.forEach { item ->
+                ChargeNavItem(
                     selected = item.selected,
                     icon = item.icon,
                     selectedIcon = item.selectedIcon,
                     label = item.label,
                     onClick = item.onClick,
-                    modifier = if (item.selected) Modifier else Modifier.weight(1f),
                 )
             }
         }

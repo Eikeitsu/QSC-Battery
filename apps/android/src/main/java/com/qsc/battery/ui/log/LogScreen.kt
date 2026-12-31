@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Inbox
@@ -23,8 +22,8 @@ import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +54,7 @@ import com.qsc.battery.ui.design.charge.ChargeDialog
 import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargeListLeading
 import com.qsc.battery.ui.design.charge.ChargePresets
+import com.qsc.battery.ui.design.charge.ChargeSegmentGroup
 import com.qsc.battery.ui.design.charge.ChargeSkeletonBox
 import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTabs
@@ -65,8 +65,7 @@ import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
 import com.qsc.battery.ui.design.charge.chargeLazyOverscroll
 import com.qsc.battery.ui.design.charge.chargeLazyOverscrollEffect
-import com.qsc.battery.ui.design.charge.chargeSegmentedColors
-import com.qsc.battery.ui.design.charge.rememberChargeSegmentShapes
+import com.qsc.battery.ui.design.charge.chargeListColors
 import com.qsc.battery.ui.theme.LocalBottomBarPadding
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
@@ -209,7 +208,11 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                 ChargeTabs(
                     options = tabOptions,
                     selectedIndex = tabIndex,
-                    modifier = Modifier.padding(horizontal = pageH),
+                    modifier = if (LocalUiStyle.current == UiStyle.Miuix) {
+                        Modifier.padding(horizontal = pageH)
+                    } else {
+                        Modifier
+                    },
                     onSelect = {
                         vm.setTab(
                             when (it) {
@@ -284,12 +287,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                                 }
                                 first = false
                                 item(key = "day-$date-${tab.name}") {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusXl))
-                                            .background(ChargeTheme.colors.surface),
-                                    ) {
+                                    ChargeSegmentGroup {
                                         dayEntries.forEachIndexed { index, entry ->
                                             LogRuntimeRow(
                                                 entry = entry,
@@ -319,12 +317,7 @@ fun LogScreen(container: AppContainer, snackbar: SnackbarHostState) {
                                 first = false
                                 item(key = "date-$date") { LogDateHeader(date, isFirst) }
                                 item(key = "events-$date") {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(ChargeTheme.dimens.radiusXl))
-                                            .background(ChargeTheme.colors.surface),
-                                    ) {
+                                    ChargeSegmentGroup {
                                         dayEvents.forEachIndexed { index, event ->
                                             EventTimelineRow(
                                                 event = event,
@@ -480,9 +473,8 @@ private fun LogRuntimeRow(
     }
 
     if (!isMiuix) {
-        SegmentedListItem(
-            shapes = rememberChargeSegmentShapes(),
-            colors = chargeSegmentedColors(),
+        ListItem(
+            colors = chargeListColors(),
             overlineContent = {
                 Text(text = levelLabel, color = color)
             },
@@ -558,9 +550,8 @@ private fun EventTimelineRow(
     }.joinToString(" · ")
     val sub = listOf(meta, chargeEventDetail(event, messages)).filter { it.isNotBlank() }.joinToString(" · ")
     if (LocalUiStyle.current == UiStyle.Material) {
-        SegmentedListItem(
-            shapes = rememberChargeSegmentShapes(),
-            colors = chargeSegmentedColors(),
+        ListItem(
+            colors = chargeListColors(),
             leadingContent = {
                 ChargeListLeading(
                     icon = chargeEventIcon(event.type),
