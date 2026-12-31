@@ -15,7 +15,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,8 +27,8 @@ import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.ChargeEvent
 import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
-import com.qsc.battery.ui.design.charge.ChargeDivider
 import com.qsc.battery.ui.design.charge.ChargeListLeading
+import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
 import com.qsc.battery.ui.design.charge.ChargeSection
@@ -40,7 +39,6 @@ import com.qsc.battery.ui.design.charge.chargeEventDetail
 import com.qsc.battery.ui.design.charge.chargeEventIcon
 import com.qsc.battery.ui.design.charge.chargeEventTint
 import com.qsc.battery.ui.design.charge.chargeEventTypeLabel
-import com.qsc.battery.ui.design.charge.chargeListColors
 import com.qsc.battery.ui.design.charge.chargeSectionItem
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
@@ -166,70 +164,13 @@ internal fun HomeRecentEvents(events: List<ChargeEvent>, onViewAll: () -> Unit) 
                     event.temp?.let { add("$it°C") }
                     chargeEventDetail(event, messages).let { add(it) }
                 }.filter { it.isNotBlank() }.joinToString(" · ")
-                if (LocalUiStyle.current == UiStyle.Material) {
-                    ListItem(
-                        colors = chargeListColors(),
-                        supportingContent = if (meta.isNotBlank()) {
-                            {
-                                Text(
-                                    text = meta,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        leadingContent = {
-                            ChargeListLeading(
-                                icon = chargeEventIcon(event.type),
-                                tint = chargeEventTint(event.type),
-                            )
-                        },
-                        trailingContent = {
-                            Text(text = shortWhen, maxLines = 1)
-                        },
-                        content = { Text(text = chargeEventTypeLabel(event.type, messages)) },
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .chargeSectionItem()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ChargeListLeading(
-                            icon = chargeEventIcon(event.type),
-                            tint = chargeEventTint(event.type),
-                        )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = chargeEventTypeLabel(event.type, messages),
-                                style = ChargeTheme.typography.body,
-                                color = ChargeTheme.colors.ink,
-                            )
-                            if (meta.isNotBlank()) {
-                                Text(
-                                    text = meta,
-                                    style = ChargeTheme.typography.caption,
-                                    color = ChargeTheme.colors.muted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Text(
-                            text = shortWhen,
-                            style = ChargeTheme.typography.caption,
-                            color = ChargeTheme.colors.muted,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                if (index < events.lastIndex) {
-                    ChargeDivider()
-                }
+                ChargeListRow(
+                    title = chargeEventTypeLabel(event.type, messages),
+                    summary = meta.takeIf { it.isNotBlank() },
+                    value = shortWhen,
+                    leadingIcon = chargeEventIcon(event.type),
+                    iconTint = chargeEventTint(event.type),
+                )
             }
         }
     }

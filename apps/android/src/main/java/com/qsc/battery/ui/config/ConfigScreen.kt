@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -112,7 +110,6 @@ fun ConfigScreen(
         advancedOnly -> ConfigPhase.Advanced
         else -> ConfigPhase.Basic
     }
-    val phaseEnterOffset = with(LocalDensity.current) { 16.dp.roundToPx() }
     val modifiedAny = remember(conf) {
         ConfigKeys.ALL.any { isConfModified(conf, it) }
     }
@@ -146,12 +143,8 @@ fun ConfigScreen(
             AnimatedContent(
                 targetState = phase,
                 transitionSpec = {
-                    val enter = fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM, delayMillis = 60)) +
-                        slideInVertically(
-                            animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
-                            initialOffsetY = { phaseEnterOffset },
-                        )
-                    enter togetherWith fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
+                    fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM)) togetherWith
+                        fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
                 },
                 label = "configPhase",
             ) { current ->

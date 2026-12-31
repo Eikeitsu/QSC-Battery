@@ -223,7 +223,7 @@ fun ChargeTabs(
     PrimaryTabRow(
         selectedTabIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
         modifier = modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = ChargeTheme.colors.background,
     ) {
         options.forEachIndexed { index, label ->
             Tab(

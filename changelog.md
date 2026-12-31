@@ -6,7 +6,7 @@
 
 - **修复**：电池低于 10°C 时可能被误判为高温，从而触发过温关机或温度停充（[#59](https://github.com/Eikeitsu/QSC-Battery/issues/59)）。现已自动识别温度单位；过温关机倒计时期间降温可取消关机
 - **修复**：息屏充电时可能超过停充阈值，例如设定 85% 实际停在 87%。靠近阈值时加快检查，并移除「近阈值间隔」「近窗口」设置。另修复关闭「拔线恢复充电」后，电量低于恢复阈值再插电可能延迟数分钟才开始充电的问题（[#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)）
-- **App**：重构界面，支持 Material 3 与 HyperOS 风格、常规或悬浮底栏，以及界面缩放
+- **App**：重做全部页面的 Material 3 与 HyperOS 布局、组件和动效，并支持常规或悬浮底栏与界面缩放
 - **WebUI**：修复 APatch 等管理器中更新 CI 版失败的问题，并调整页面间距与对比度
 - **文案**：统一 LSPosed、守护进程等用语，并补全遗漏翻译
 - **文档**：重写中英文使用文档，新增快捷磁贴与守护进程页面
@@ -15,7 +15,7 @@
 
 - **Fix**: A battery below 10°C could be mistaken for overheating and trigger an over-temperature shutdown or a temperature stop ([#59](https://github.com/Eikeitsu/QSC-Battery/issues/59)). The module now detects the temperature unit automatically, and cooling during the shutdown countdown cancels the shutdown.
 - **Fix**: Charging with the screen off could exceed the stop threshold, for example stopping at 87% when set to 85% ([#51](https://github.com/Eikeitsu/QSC-Battery/issues/51)). Checks run more frequently near the threshold, and the "Near-threshold interval" and "Near window" settings are removed. Also fixed charging taking several minutes to start after plugging back in below the resume level with "Resume charging on unplug" off.
-- **App**: Redesigned the interface, with Material 3 and HyperOS styles, a docked or floating bottom bar, and UI scaling.
+- **App**: Restyled every page for Material 3 and HyperOS, including layout, components, and motion, plus a docked or floating bottom bar and UI scaling.
 - **WebUI**: Fixed CI build updates failing in some managers such as APatch, and adjusted spacing and contrast.
 - **Copy**: Unified terms such as LSPosed and daemon, and filled in missing translations.
 - **Docs**: Rewrote the Chinese and English user docs, and added pages for Quick Settings tiles and the daemon.

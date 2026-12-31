@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.qsc.battery.ui.theme.LocalUiStyle
 import com.qsc.battery.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.theme.Colors
+import kotlin.math.abs
 
 /**
  * 业务层使用的语义色，分别由 MD3 ColorScheme 与 miuix Colors 映射而来，
@@ -87,25 +89,34 @@ data class ChargeDimens(
 
 /**
  * MD3 配色角色 → 业务语义色。
- * 页面用 surface，卡片用 surfaceContainerLow，底栏用 surfaceContainer。
+ * 页面用 surface；动态取色对比不足时卡片升到 surfaceContainer，保证层次可见。
+ * 底栏用 surfaceContainer，悬浮底栏再抬一层。
  */
 fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean): ChargeColors {
     val background = when {
         dark && amoled -> Color.Black
         else -> scheme.surface
     }
+    val lowContrast = abs(scheme.surface.luminance() - scheme.surfaceContainerLow.luminance()) < 0.04f
     val surface = when {
-        dark && amoled -> scheme.surfaceContainerLow
+        dark && amoled -> scheme.surfaceContainer
+        lowContrast -> scheme.surfaceContainer
+        dark -> scheme.surfaceContainerLow
         else -> scheme.surfaceContainerLow
     }
     val surfaceHigh = when {
-        dark && amoled -> scheme.surfaceContainer
-        else -> scheme.surfaceContainer
+        dark && amoled -> scheme.surfaceContainerHigh
+        else -> scheme.surfaceContainerHighest
     }
     val overlay = if (dark && amoled) scheme.surfaceContainer else scheme.surfaceContainerHigh
     val bar = when {
-        dark && amoled -> scheme.surfaceContainerLow
+        dark && amoled -> scheme.surfaceContainer
         else -> scheme.surfaceContainer
+    }
+    val floatingBar = when {
+        dark && amoled -> scheme.surfaceContainerHigh
+        dark -> scheme.surfaceContainerHigh
+        else -> scheme.surfaceContainerHighest
     }
     val surfaceStrong = when {
         dark && amoled -> scheme.surfaceContainerHigh
@@ -117,7 +128,7 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
         surfaceHigh = surfaceHigh,
         overlay = overlay,
         bar = bar,
-        floatingBar = bar,
+        floatingBar = floatingBar,
         surfaceStrong = surfaceStrong,
         ink = scheme.onSurface,
         muted = scheme.onSurfaceVariant,
@@ -138,24 +149,35 @@ fun chargeColorsFromScheme(scheme: ColorScheme, dark: Boolean, amoled: Boolean):
     )
 }
 
-/** HyperOS 页面与卡片拉开层次：浅色卡片更亮，深色卡片逐级提亮。 */
+/** HyperOS 页面与卡片：浅色灰底白卡片，深色黑底深灰卡片；强调色仍跟主题。 */
 fun miuixSurfaceTones(miuix: Colors, dark: Boolean, amoled: Boolean): Colors {
     if (amoled) {
         return miuix.copy(
             background = Color.Black,
             surface = Color.Black,
             surfaceVariant = Color(0xFF050505),
-            surfaceContainer = Color(0xFF0C0C0C),
-            surfaceContainerHigh = Color(0xFF111111),
-            surfaceContainerHighest = Color(0xFF171717),
+            surfaceContainer = Color(0xFF1C1C1C),
+            surfaceContainerHigh = Color(0xFF242424),
+            surfaceContainerHighest = Color(0xFF2C2C2C),
         )
     }
-    val page = miuix.surfaceContainer
-    val card = if (dark) miuix.surfaceContainerHighest else miuix.surface
+    if (dark) {
+        return miuix.copy(
+            background = Color(0xFF000000),
+            surface = Color(0xFF000000),
+            surfaceVariant = Color(0xFF121212),
+            surfaceContainer = Color(0xFF242424),
+            surfaceContainerHigh = Color(0xFF2C2C2C),
+            surfaceContainerHighest = Color(0xFF363636),
+        )
+    }
     return miuix.copy(
-        background = page,
-        surface = page,
-        surfaceContainer = card,
+        background = Color(0xFFF7F7F7),
+        surface = Color(0xFFF7F7F7),
+        surfaceVariant = Color(0xFFEEEEEE),
+        surfaceContainer = Color.White,
+        surfaceContainerHigh = Color(0xFFF0F0F0),
+        surfaceContainerHighest = Color(0xFFE8E8E8),
     )
 }
 
@@ -168,7 +190,7 @@ fun chargeColorsFromMiuix(miuix: Colors, dark: Boolean, amoled: Boolean): Charge
         surfaceHigh = miuix.surfaceContainerHigh,
         overlay = miuix.surfaceContainerHigh,
         bar = miuix.surfaceContainer,
-        floatingBar = miuix.surfaceContainer,
+        floatingBar = if (dark) miuix.surfaceContainerHigh else Color.White,
         surfaceStrong = miuix.surfaceContainerHighest,
         ink = miuix.onSurface,
         muted = miuix.onSurfaceVariantSummary,
@@ -243,8 +265,8 @@ fun chargeDimensFor(miuix: Boolean) = if (miuix) {
         sectionGap = 16.dp,
         radiusXl = 28.dp,
         radiusLg = 16.dp,
-        radiusMd = 16.dp,
-        radiusSm = 12.dp,
+        radiusMd = 12.dp,
+        radiusSm = 8.dp,
     )
 }
 

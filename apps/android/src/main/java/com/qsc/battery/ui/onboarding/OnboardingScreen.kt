@@ -35,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +62,7 @@ import com.qsc.battery.ui.design.charge.BannerTone
 import com.qsc.battery.ui.design.charge.ChargeBanner
 import com.qsc.battery.ui.design.charge.ChargeCard
 import com.qsc.battery.ui.design.charge.ChargeChipTone
+import com.qsc.battery.ui.design.charge.ChargeCircularProgress
 import com.qsc.battery.ui.design.charge.ChargeMotion
 import com.qsc.battery.ui.design.charge.ChargePage
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
@@ -562,10 +562,9 @@ private fun StatusBlock(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    checking -> CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
+                    checking -> ChargeCircularProgress(
+                        size = 18.dp,
                         strokeWidth = 2.dp,
-                        color = ChargeTheme.colors.accent,
                     )
 
                     ok -> Icon(

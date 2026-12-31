@@ -363,55 +363,11 @@ private fun XpStepRow(
         XpStepState.Warn -> Triple(Icons.Outlined.ErrorOutline, colors.danger, ChargeChipTone.Warn)
         XpStepState.Off -> Triple(Icons.Outlined.RadioButtonUnchecked, colors.muted, ChargeChipTone.Neutral)
     }
-    if (LocalUiStyle.current == UiStyle.Material) {
-        ListItem(
-            colors = chargeListColors(),
-            leadingContent = {
-                ChargeListLeading(icon = icon, tint = tint)
-            },
-            trailingContent = { ChargeStatusChip(text = badgeText, tone = tone) },
-            supportingContent = { Text(text = summary) },
-            content = { Text(text = title) },
-        )
-        return
-    }
-    Row(
-        modifier = Modifier
-            .chargeSectionItem()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(tint.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = ChargeTheme.typography.body,
-                color = colors.ink,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = summary,
-                style = ChargeTheme.typography.caption,
-                color = colors.muted,
-            )
-        }
-        ChargeStatusChip(text = badgeText, tone = tone)
-    }
+    ChargeListRow(
+        title = title,
+        summary = summary,
+        leadingIcon = icon,
+        iconTint = tint,
+        trailing = { ChargeStatusChip(text = badgeText, tone = tone) },
+    )
 }

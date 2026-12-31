@@ -162,7 +162,7 @@ private fun MoreStatusCell(
             .clickable(onClick = onClick)
             .background(
                 if (material) {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
+                    MaterialTheme.colorScheme.surfaceContainerHighest
                 } else {
                     colors.surfaceHigh
                 },

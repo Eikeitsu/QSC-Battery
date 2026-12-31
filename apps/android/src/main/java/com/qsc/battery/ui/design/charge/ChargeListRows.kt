@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -440,28 +439,12 @@ fun <T> ChargePickerRow(
     }
 }
 
-/** Material 开关使用主题主色，避免落到系统默认灰紫。 */
+/** Material 3 开关走官方默认配色。 */
 @Composable
-fun chargeSwitchColors() = SwitchDefaults.colors(
-    checkedThumbColor = ChargeTheme.colors.onAccent,
-    checkedTrackColor = ChargeTheme.colors.accent,
-    checkedBorderColor = ChargeTheme.colors.accent,
-    checkedIconColor = ChargeTheme.colors.accent,
-    uncheckedThumbColor = ChargeTheme.colors.outline,
-    uncheckedTrackColor = ChargeTheme.colors.surfaceStrong,
-    uncheckedBorderColor = ChargeTheme.colors.outline,
-)
+fun chargeSwitchColors() = SwitchDefaults.colors()
 
-/** 分组列表内的细分隔线，用来区分同一张圆角面板里的相邻行。 */
+/** 分组列表行间距由组件自身承担，两种风格都不再额外画细分隔线。 */
 @Composable
 fun ChargeDivider(insetStart: Dp = 16.dp, insetEnd: Dp = 16.dp) {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = insetStart, end = insetEnd),
-        thickness = 0.5.dp,
-        color = if (LocalUiStyle.current == UiStyle.Material) {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-        } else {
-            ChargeTheme.colors.stroke.copy(alpha = 0.7f)
-        },
-    )
+    // 保留调用点，避免设置分组在增删行时改布局代码。
 }

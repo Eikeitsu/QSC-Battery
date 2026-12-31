@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +28,9 @@ import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
 import com.qsc.battery.data.model.UpdateChannel
 import com.qsc.battery.ui.design.charge.ChargeCard
+import com.qsc.battery.ui.design.charge.ChargeCircularProgress
 import com.qsc.battery.ui.design.charge.ChargeIconButton
+import com.qsc.battery.ui.design.charge.ChargeLinearProgress
 import com.qsc.battery.ui.design.charge.ChargePageScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.chargeCaptionTextStyle
@@ -118,7 +118,7 @@ fun UpdatesScreen(
                 .padding(innerPadding),
         ) {
             if (checking) {
-                LinearProgressIndicator(
+                ChargeLinearProgress(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp),
@@ -164,10 +164,9 @@ fun UpdatesScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
+                            ChargeCircularProgress(
+                                size = 18.dp,
                                 strokeWidth = 2.dp,
-                                color = ChargeTheme.colors.accent,
                             )
                             Text(
                                 text = t("android.updates.checking"),

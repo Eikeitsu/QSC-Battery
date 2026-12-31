@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -110,7 +108,6 @@ fun HomeScreen(
     }
     val haptics = rememberChargeHaptics()
     val pullState = rememberPullToRefreshState()
-    val phaseEnterOffset = with(LocalDensity.current) { 16.dp.roundToPx() }
     val bottomBarPad = LocalBottomBarPadding.current
     val onPullRefresh = {
         haptics.threshold()
@@ -127,12 +124,8 @@ fun HomeScreen(
             AnimatedContent(
                 targetState = phase,
                 transitionSpec = {
-                    val enter = fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM, delayMillis = 60)) +
-                        slideInVertically(
-                            animationSpec = tween(ChargeMotion.DURATION_LONG, easing = ChargeMotion.emphasizedDecelerate),
-                            initialOffsetY = { phaseEnterOffset },
-                        )
-                    enter togetherWith fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
+                    fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM)) togetherWith
+                        fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
                 },
                 label = "homePhase",
             ) { current ->

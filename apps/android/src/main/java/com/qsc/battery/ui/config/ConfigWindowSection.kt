@@ -60,7 +60,7 @@ internal fun ConfigWindowSection(conf: Map<String, String>) {
             ) {
                 val cellShape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
                 val cellColor = if (material) {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
+                    MaterialTheme.colorScheme.surfaceContainerHighest
                 } else {
                     colors.surfaceHigh
                 }

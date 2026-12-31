@@ -2,8 +2,11 @@
 
 package com.qsc.battery.ui.design.charge
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -28,6 +32,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -195,6 +201,29 @@ private fun ChargeChipPill(
     onClick: () -> Unit,
 ) {
     val haptics = rememberChargeHaptics()
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        val colors = ChargeTheme.colors
+        Box(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .clip(CircleShape)
+                .background(if (selected) colors.accent else colors.surfaceHigh)
+                .clickable {
+                    haptics.tick()
+                    onClick()
+                }
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = ChargeTheme.typography.label,
+                color = if (selected) colors.onAccent else colors.ink,
+                maxLines = 1,
+            )
+        }
+        return
+    }
     FilterChip(
         selected = selected,
         onClick = {
@@ -402,7 +431,7 @@ fun ChargeSearchBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = SearchBarDefaults.inputFieldShape,
-        color = ChargeTheme.colors.surface,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         SearchBarDefaults.InputField(
             textFieldState = textFieldState,

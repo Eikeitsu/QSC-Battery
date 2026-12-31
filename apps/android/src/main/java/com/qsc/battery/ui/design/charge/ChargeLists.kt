@@ -367,8 +367,12 @@ private fun ChargeCollapsibleSection(
                 expandedState = !expandedState
             },
         )
-        if (expanded) {
-            content()
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
     }
 }

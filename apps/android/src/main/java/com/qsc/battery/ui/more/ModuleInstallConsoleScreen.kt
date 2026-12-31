@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,9 +35,10 @@ import androidx.compose.ui.unit.sp
 import com.qsc.battery.core.ModulePaths
 import com.qsc.battery.data.AppContainer
 import com.qsc.battery.data.i18n.t
+import com.qsc.battery.ui.design.charge.ChargeLinearProgress
+import com.qsc.battery.ui.design.charge.ChargePageScaffold
 import com.qsc.battery.ui.design.charge.ChargePrimaryButton
 import com.qsc.battery.ui.design.charge.ChargeSecondaryButton
-import com.qsc.battery.ui.design.charge.ChargeTabScaffold
 import com.qsc.battery.ui.design.charge.ChargeTheme
 import com.qsc.battery.ui.design.charge.chargeVerticalScroll
 import kotlinx.coroutines.Dispatchers
@@ -214,7 +214,7 @@ fun ModuleInstallConsoleScreen(
         scroll.animateScrollTo(scroll.maxValue)
     }
 
-    ChargeTabScaffold(
+    ChargePageScaffold(
         title = t("android.module_install.title"),
         onBack = onBack,
     ) { innerPadding ->
@@ -224,24 +224,14 @@ fun ModuleInstallConsoleScreen(
                 .padding(innerPadding),
         ) {
             if (running) {
-                if (progress > 0f && progress < 1f) {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp),
-                        color = ChargeTheme.colors.accent,
-                        trackColor = ChargeTheme.colors.stroke,
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp),
-                        color = ChargeTheme.colors.accent,
-                        trackColor = ChargeTheme.colors.stroke,
-                    )
-                }
+                ChargeLinearProgress(
+                    progress = progress.takeIf { it > 0f && it < 1f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = ChargeTheme.colors.accent,
+                    trackColor = ChargeTheme.colors.stroke,
+                )
             }
             Column(
                 modifier = Modifier
@@ -260,7 +250,7 @@ fun ModuleInstallConsoleScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(ChargeTheme.dimens.radiusLg))
                         .background(ConsoleBg)
                         .padding(12.dp),
                 ) {

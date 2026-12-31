@@ -58,25 +58,25 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boo
     return from in tabRoutes && to in tabRoutes
 }
 
-private val tabEnter = fadeIn(animationSpec = ChargeMotion.effects())
-private val tabExit = fadeOut(animationSpec = ChargeMotion.effectsFast())
+private val tabEnter = fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM))
+private val tabExit = fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
 
 private val pushEnter = slideInHorizontally(
-    animationSpec = ChargeMotion.standardSpatial(),
-    initialOffsetX = { it / 5 },
-) + fadeIn(animationSpec = ChargeMotion.effects())
+    animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedDecelerate),
+    initialOffsetX = { it / 6 },
+) + fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM))
 private val pushExit = slideOutHorizontally(
-    animationSpec = ChargeMotion.standardSpatial(),
-    targetOffsetX = { -it / 10 },
-) + fadeOut(animationSpec = ChargeMotion.effectsFast())
+    animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedAccelerate),
+    targetOffsetX = { -it / 12 },
+) + fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
 private val popEnter = slideInHorizontally(
-    animationSpec = ChargeMotion.standardSpatial(),
-    initialOffsetX = { -it / 10 },
-) + fadeIn(animationSpec = ChargeMotion.effects())
+    animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedDecelerate),
+    initialOffsetX = { -it / 12 },
+) + fadeIn(animationSpec = tween(ChargeMotion.DURATION_MEDIUM))
 private val popExit = slideOutHorizontally(
-    animationSpec = ChargeMotion.standardSpatial(),
-    targetOffsetX = { it / 5 },
-) + fadeOut(animationSpec = ChargeMotion.effectsFast())
+    animationSpec = tween(ChargeMotion.DURATION_MEDIUM, easing = ChargeMotion.emphasizedAccelerate),
+    targetOffsetX = { it / 6 },
+) + fadeOut(animationSpec = tween(ChargeMotion.DURATION_SHORT))
 
 @Composable
 fun QscAppRoot(container: AppContainer) {

@@ -202,17 +202,42 @@ internal fun AppearanceLivePreviewCard(settings: ThemeSettings) {
                 ) {
                     repeat(4) { idx ->
                         val active = idx == 0
+                        val showLabel = !isMiuix || active
                         Row(
                             modifier = Modifier
                                 .height(16.dp)
                                 .clip(CircleShape)
-                                .background(if (active) colors.secondaryContainer else Color.Transparent)
+                                .background(
+                                    when {
+                                        active && isMiuix -> colors.accent.copy(alpha = 0.16f)
+                                        active -> colors.secondaryContainer
+                                        else -> Color.Transparent
+                                    },
+                                )
                                 .padding(horizontal = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            PreviewBar(7.dp, if (active) colors.onSecondaryContainer else colors.muted.copy(alpha = 0.5f), 7.dp)
-                            PreviewBar(12.dp, if (active) colors.onSecondaryContainer.copy(alpha = 0.7f) else colors.muted.copy(alpha = 0.35f), 4.dp)
+                            PreviewBar(
+                                7.dp,
+                                when {
+                                    active && isMiuix -> colors.accent
+                                    active -> colors.onSecondaryContainer
+                                    else -> colors.muted.copy(alpha = 0.5f)
+                                },
+                                7.dp,
+                            )
+                            if (showLabel) {
+                                PreviewBar(
+                                    12.dp,
+                                    when {
+                                        active && isMiuix -> colors.accent.copy(alpha = 0.7f)
+                                        active -> colors.onSecondaryContainer.copy(alpha = 0.7f)
+                                        else -> colors.muted.copy(alpha = 0.35f)
+                                    },
+                                    4.dp,
+                                )
+                            }
                         }
                     }
                 }

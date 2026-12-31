@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -187,40 +189,48 @@ data class ChargeMetricItem(
     val icon: ImageVector? = null,
 )
 
-/** 指标面板：同一张卡片里按行列出读数，避免四块独立卡片互相抢层次。 */
+/** 指标面板：Material 用独立填充卡片，HyperOS 用一张白卡片里的浅灰格子。 */
 @Composable
 fun ChargeMetricCards(
     metrics: List<ChargeMetricItem>,
     columns: Int = 3,
     compact: Boolean = false,
 ) {
-    ChargeCard {
+    val cols = columns.coerceAtLeast(1)
+    val gap = if (LocalUiStyle.current == UiStyle.Material) 8.dp else 4.dp
+    val grid: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(if (compact) 6.dp else 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .then(if (LocalUiStyle.current == UiStyle.Miuix) Modifier.padding(if (compact) 6.dp else 8.dp) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
-            metrics.chunked(columns.coerceAtLeast(1)).forEach { row ->
+            metrics.chunked(cols).forEach { row ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     row.forEach { item ->
                         ChargeMetricTile(
                             item = item,
                             compact = compact,
+                            standalone = LocalUiStyle.current == UiStyle.Material,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
-                    repeat(columns - row.size) {
+                    repeat(cols - row.size) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
+    }
+    if (LocalUiStyle.current == UiStyle.Miuix) {
+        ChargeCard { grid() }
+    } else {
+        grid()
     }
 }
 
@@ -228,6 +238,7 @@ fun ChargeMetricCards(
 private fun ChargeMetricTile(
     item: ChargeMetricItem,
     compact: Boolean = false,
+    standalone: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = ChargeTheme.colors
@@ -287,25 +298,23 @@ private fun ChargeMetricTile(
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
-            ChargeRollingText(value = item.value) { shown ->
-                Text(
-                    text = shown,
-                    style = if (compact) {
-                        if (LocalUiStyle.current == UiStyle.Material) {
-                            MaterialTheme.typography.titleMedium
-                        } else {
-                            ChargeTheme.typography.headline
-                        }
-                    } else if (LocalUiStyle.current == UiStyle.Material) {
-                        MaterialTheme.typography.titleLarge
+            Text(
+                text = item.value,
+                style = if (compact) {
+                    if (LocalUiStyle.current == UiStyle.Material) {
+                        MaterialTheme.typography.titleMedium
                     } else {
-                        ChargeTheme.typography.title
-                    },
-                    color = valueColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                        ChargeTheme.typography.headline
+                    }
+                } else if (LocalUiStyle.current == UiStyle.Material) {
+                    MaterialTheme.typography.titleLarge
+                } else {
+                    ChargeTheme.typography.title
+                },
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (!item.sublabel.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -326,17 +335,33 @@ private fun ChargeMetricTile(
             }
         }
     }
-    val cellShape = RoundedCornerShape(ChargeTheme.dimens.radiusMd)
+    val cellShape = RoundedCornerShape(if (standalone) ChargeTheme.dimens.radiusLg else ChargeTheme.dimens.radiusMd)
+    val tileColor = if (item.tone == MetricTone.Normal) {
+        if (standalone) {
+            colors.surface
+        } else {
+            colors.surfaceHigh
+        }
+    } else {
+        container
+    }
+    if (standalone) {
+        Card(
+            modifier = modifier,
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = tileColor,
+                contentColor = valueColor,
+            ),
+        ) {
+            tileContent()
+        }
+        return
+    }
     Column(
         modifier = modifier
             .clip(cellShape)
-            .background(
-                if (item.tone == MetricTone.Normal) {
-                    colors.surfaceHigh
-                } else {
-                    container
-                },
-            ),
+            .background(tileColor),
     ) {
         tileContent()
     }

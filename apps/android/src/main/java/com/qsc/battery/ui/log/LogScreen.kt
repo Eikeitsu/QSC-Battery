@@ -20,7 +20,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,6 +53,7 @@ import com.qsc.battery.ui.design.charge.ChargeChipGroup
 import com.qsc.battery.ui.design.charge.ChargeDialog
 import com.qsc.battery.ui.design.charge.ChargeIconButton
 import com.qsc.battery.ui.design.charge.ChargeListLeading
+import com.qsc.battery.ui.design.charge.ChargeListRow
 import com.qsc.battery.ui.design.charge.ChargePresets
 import com.qsc.battery.ui.design.charge.ChargeSegmentGroup
 import com.qsc.battery.ui.design.charge.ChargeSkeletonBox
@@ -475,7 +476,7 @@ private fun LogRuntimeRow(
     if (!isMiuix) {
         ListItem(
             colors = chargeListColors(),
-            overlineContent = {
+            supportingContent = {
                 Text(text = levelLabel, color = color)
             },
             trailingContent = if (entry.time.isNotBlank()) {
@@ -484,55 +485,22 @@ private fun LogRuntimeRow(
                 null
             },
             content = {
-                Text(text = entry.body, style = bodyStyle)
+                Text(
+                    text = entry.body,
+                    style = bodyStyle,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             },
         )
-        if (index < count - 1) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-        }
         return
     }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(color),
-            )
-            Text(
-                text = levelLabel,
-                style = ChargeTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
-                color = color,
-                modifier = Modifier.weight(1f),
-            )
-            if (entry.time.isNotBlank()) {
-                Text(
-                    text = entry.time,
-                    style = ChargeTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
-                    color = colors.muted,
-                )
-            }
-        }
-        Text(
-            text = entry.body,
-            style = bodyStyle,
-            color = colors.ink,
-        )
-    }
-    if (grouped && index < count - 1) {
-        HorizontalDivider(color = colors.stroke.copy(alpha = 0.6f))
-    }
+    ChargeListRow(
+        title = entry.body,
+        summary = levelLabel,
+        value = entry.time.takeIf { it.isNotBlank() },
+        iconTint = color,
+    )
 }
 
 @Composable
@@ -566,46 +534,13 @@ private fun EventTimelineRow(
             },
             content = { Text(text = chargeEventTypeLabel(event.type, messages)) },
         )
-        if (index < count - 1) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-        }
         return
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ChargeListLeading(
-            icon = chargeEventIcon(event.type),
-            tint = chargeEventTint(event.type),
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = chargeEventTypeLabel(event.type, messages),
-                    style = ChargeTheme.typography.body,
-                    color = colors.ink,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = event.timeText,
-                    style = ChargeTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
-                    color = colors.muted,
-                )
-            }
-            val sub = listOf(meta, chargeEventDetail(event, messages)).filter { it.isNotBlank() }.joinToString(" · ")
-            if (sub.isNotBlank()) {
-                Text(text = sub, style = ChargeTheme.typography.caption, color = colors.muted)
-            }
-        }
-    }
-    if (grouped && index < count - 1) {
-        HorizontalDivider(color = colors.stroke.copy(alpha = 0.6f))
-    }
+    ChargeListRow(
+        title = chargeEventTypeLabel(event.type, messages),
+        summary = sub.takeIf { it.isNotBlank() },
+        value = event.timeText,
+        leadingIcon = chargeEventIcon(event.type),
+        iconTint = chargeEventTint(event.type),
+    )
 }
